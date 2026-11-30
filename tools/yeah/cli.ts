@@ -8,7 +8,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { apply } from './apply.ts';
+import { apply, writeInstallRecord } from './apply.ts';
 import {
   CHECK_IDENTITIES,
   checkPrerequisites,
@@ -313,6 +313,13 @@ export function main(argv: string[]): number {
       return plan.exitCode;
     }
     if (plan.kind === 'no-op') {
+      // The tree already matches, but the record is what `check --identity recorded`
+      // compares against, so an absent or corrupt one is repaired here rather than
+      // leaving a home that install just called consistent failing its own check.
+      if (options.identity === 'recorded') {
+        const recordAbs = writeInstallRecord(options.home, options.project, payload.resolved);
+        if (recordAbs !== null) planLines.push(`record: ${recordAbs}`);
+      }
       planLines.push(`install: no changes; every owned destination matches sha=${resolved.shortSha}`);
       print(planLines);
       return 0;

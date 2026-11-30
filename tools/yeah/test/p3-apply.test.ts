@@ -10,7 +10,7 @@ import { apply } from '../apply.ts';
 import { TABLE_VERSION } from '../map.ts';
 import type { Plan } from '../plan.ts';
 import { materialize, resolveRef } from '../source.ts';
-import { YeahError } from '../util.ts';
+import { YeahError, EXIT_CODES } from '../util.ts';
 import {
   FIXTURE_TREE,
   PRODUCED_FILES,
@@ -127,15 +127,45 @@ test('install: a modified destination is replaced inside the owned root and name
 
     const target = path.join(home, ORCH, 'skills/brainstorming/SKILL.md');
     fs.writeFileSync(target, '# locally edited\n');
-    fs.writeFileSync(path.join(home, ORCH, 'agents/stray.md'), '# not ours\n');
 
     const run = runCli(args, env);
     assert.equal(run.code, 0, run.stdout);
     assert.match(run.stdout, /skills: replaced /);
     assert.match(run.stdout, /replaced: brainstorming\/SKILL\.md/);
-    assert.match(run.stdout, /removed: stray\.md/);
     assert.equal(fs.readFileSync(target, 'utf8'), '# brainstorming\n');
-    assert.equal(fs.existsSync(path.join(home, ORCH, 'agents/stray.md')), false);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('install: a path the payload does not explain stops the run with exit 5 and is never deleted', () => {
+  const root = tempDir('apply-foreign-root');
+  try {
+    const fx = makeRemote(path.join(root, 'src'));
+    const home = makeHome(root);
+    const project = makeProject(root);
+    const env = cliEnv(home);
+    const args = [...installArgs(fx, home, project), '--allow-extensions-root'];
+    assert.equal(runCli(args, env).code, 0);
+
+    // One stray file and one stray directory, both in framework-owned roots: the
+    // extensions root was the only one the first implementation guarded.
+    const strayFile = path.join(home, ORCH, 'agents/stray.md');
+    const strayDir = path.join(home, ORCH, 'workflows/my-templates');
+    const strayNested = path.join(strayDir, 'mine.md');
+    fs.writeFileSync(strayFile, '# not ours\n');
+    fs.mkdirSync(strayDir, { recursive: true });
+    fs.writeFileSync(strayNested, '# mine\n');
+
+    const run = runCli(args, env);
+    assert.equal(run.code, EXIT_CODES.foreign, run.stdout);
+    assert.match(run.stdout, /blocked \(foreign\): foreign path in .*agents: stray\.md/);
+    assert.match(run.stdout, /blocked \(foreign\): foreign path in .*workflows: my-templates/);
+    assert.match(run.stdout, /install: blocked .* exit=5/);
+
+    // Nothing was deleted, and nothing was written into the owned roots either.
+    assert.equal(fs.readFileSync(strayFile, 'utf8'), '# not ours\n');
+    assert.equal(fs.readFileSync(strayNested, 'utf8'), '# mine\n');
   } finally {
     cleanup(root);
   }
@@ -459,3 +489,119 @@ test('apply: a blocked plan is refused rather than partially executed', () => {
 });
 
 void PRODUCED_FILES;
+
+// The record is the only thing `check --identity recorded` can compare against, so
+// an install that leaves the tree healthy must leave a usable record behind, even
+// when it wrote no file: otherwise its own check fails on the home it just blessed.
+test('install: --identity recorded leaves a record behind even when the tree needed no change', () => {
+  const root = tempDir('apply-record-repair');
+  try {
+    const fx = makeRemote(path.join(root, 'src'));
+    const home = makeHome(root);
+    const project = makeProject(root);
+    const env = cliEnv(home);
+    const args = [...installArgs(fx, home, project), '--identity', 'recorded', '--allow-extensions-root'];
+
+    // First run writes the tree and the record.
+    assert.equal(runCli(args, env).code, 0);
+    const recordPath = path.join(home, ORCH, 'install-record.json');
+    assert.ok(fs.existsSync(recordPath));
+
+    // A lost record is repaired by a run that has nothing else to do.
+    fs.rmSync(recordPath);
+    const repaired = runCli(args, env);
+    assert.equal(repaired.code, 0, repaired.stdout);
+    assert.match(repaired.stdout, /install: no changes/);
+    assert.ok(fs.existsSync(recordPath), 'the absent record is rewritten');
+    const record = JSON.parse(fs.readFileSync(recordPath, 'utf8')) as Record<string, unknown>;
+    assert.equal(record.sha, fx.sha, 'the record names the payload that is actually installed');
+    assert.equal(record.tableVersion, TABLE_VERSION);
+
+    // A corrupt record is repaired too, and is reported as corruption, not absence.
+    fs.writeFileSync(recordPath, '{ not json\n');
+    const corruptCheck = runCli([...checkArgs(fx, home, project), '--identity', 'recorded'], env);
+    assert.match(corruptCheck.stdout, /install record corrupt: /, 'corruption is named as corruption');
+    assert.equal(corruptCheck.code, EXIT_CODES.drift, corruptCheck.stdout);
+
+    const rewritten = runCli(args, env);
+    assert.equal(rewritten.code, 0, rewritten.stdout);
+    assert.match(rewritten.stdout, /record: /, 'the corrupt record is rewritten');
+    assert.equal(
+      (JSON.parse(fs.readFileSync(recordPath, 'utf8')) as Record<string, unknown>).sha,
+      fx.sha,
+      'the corrupt record is replaced by a valid one',
+    );
+
+    // And the home now passes its own check.
+    const afterCheck = runCli([...checkArgs(fx, home, project), '--identity', 'recorded'], env);
+    assert.equal(afterCheck.code, 0, afterCheck.stdout);
+    assert.match(afterCheck.stdout, /check: pass /);
+  } finally {
+    cleanup(root);
+  }
+});
+
+// D1 regression: folder replacement must never delete a path the payload does not
+// explain. The extensions root is not special — any owned root holding a foreign
+// path stops the run, exits 5, and leaves the consumer's file exactly where it was.
+test('install: a foreign path in any owned root blocks the run and deletes nothing', () => {
+  const root = tempDir('apply-foreign-any-root');
+  try {
+    const fx = makeRemote(path.join(root, 'src'));
+    const home = makeHome(root);
+    const project = makeProject(root);
+    const env = cliEnv(home);
+    const args = [...installArgs(fx, home, project), '--allow-extensions-root'];
+    assert.equal(runCli(args, env).code, 0);
+
+    const strayTop = path.join(home, ORCH, 'workflows/scratch.md');
+    const strayNested = path.join(home, ORCH, 'agents/mine/notes.md');
+    fs.writeFileSync(strayTop, '# mine\n');
+    fs.mkdirSync(path.dirname(strayNested), { recursive: true });
+    fs.writeFileSync(strayNested, '# mine\n');
+    const homeBefore = hashTree(home);
+
+    const run = runCli(args, env);
+    assert.equal(run.code, EXIT_CODES.foreign, run.stdout);
+    assert.match(run.stdout, /blocked \(foreign\): /);
+    assert.match(run.stdout, /scratch\.md/);
+    assert.match(run.stdout, /notes\.md/);
+    assert.deepEqual(diffHashes(homeBefore, hashTree(home)), [], 'a blocked run writes and deletes nothing');
+    assert.equal(fs.readFileSync(strayTop, 'utf8'), '# mine\n');
+    assert.equal(fs.readFileSync(strayNested, 'utf8'), '# mine\n');
+
+    // `check` names the same stop condition and exits 5, not plain drift.
+    const check = runCli(checkArgs(fx, home, project), env);
+    assert.equal(check.code, EXIT_CODES.foreign, check.stdout);
+    assert.match(check.stdout, /stop condition: never deleted/);
+  } finally {
+    cleanup(root);
+  }
+});
+
+// D3 regression: the stale line must not print the same sha on both sides.
+test('check: the stale line reports the recorded sha against the current ref sha', () => {
+  const root = tempDir('apply-stale-line');
+  try {
+    const fx = makeRemote(path.join(root, 'src'));
+    const home = makeHome(root);
+    const project = makeProject(root);
+    const env = cliEnv(home);
+    const recorded = [...installArgs(fx, home, project), '--identity', 'recorded', '--allow-extensions-root'];
+    assert.equal(runCli(recorded, env).code, 0);
+
+    const nextSha = commitChange(fx, 'framework/agents/orchestrator.md', '# orchestrator v2\n');
+    assert.notEqual(nextSha, fx.sha, 'the fixture remote moved');
+
+    const check = runCli([...checkArgs(fx, home, project), '--identity', 'recorded'], env);
+    const staleLine = check.stdout.split('\n').find((line) => line.includes('is behind current ref '));
+    assert.ok(staleLine !== undefined, `a stale line is reported:\n${check.stdout}`);
+    const recordedSha = fx.sha.slice(0, 12);
+    const currentSha = nextSha.slice(0, 12);
+    assert.ok(staleLine.includes(`recorded ${recordedSha} `), `names the recorded sha: ${staleLine}`);
+    assert.ok(staleLine.includes(`current ref ${currentSha}`), `names the current ref sha: ${staleLine}`);
+    assert.notEqual(recordedSha, currentSha);
+  } finally {
+    cleanup(root);
+  }
+});

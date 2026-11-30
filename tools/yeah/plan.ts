@@ -65,6 +65,17 @@ export function listLimit(names: string[], limit = 10): string {
   return `${names.slice(0, limit).join(', ')} (+${names.length - limit} more)`;
 }
 
+// Every owned root holding a path the payload does not explain. Folder replacement
+// would delete those paths, so any of them is a stop condition, not just the
+// extensions root the first implementation checked.
+export function foreignRoots(report: Report): RootCheck[] {
+  return report.roots.filter((root) => root.foreign.length > 0 || root.foreignDirs.length > 0);
+}
+
+function foreignEntries(root: RootCheck): string[] {
+  return [...root.foreign, ...root.foreignDirs];
+}
+
 export function planApply(report: Report, options: PlanOptions = {}): Plan {
   const blocked: BlockedReason[] = [];
   const notes: string[] = [];
@@ -79,12 +90,10 @@ export function planApply(report: Report, options: PlanOptions = {}): Plan {
 
   // Unconditional stop conditions. A foreign file or a duplicated extension is a
   // question for the human, not something this tool resolves by writing or deleting.
-  if (report.extensions.foreign.length > 0) {
+  for (const root of foreignRoots(report)) {
     blocked.push({
       kind: 'foreign',
-      detail: `foreign file in ${report.extensions.destAbs}: ${listLimit(
-        report.extensions.foreign,
-      )} (stop condition: nothing is deleted)`,
+      detail: `foreign path in ${root.destAbs}: ${listLimit(foreignEntries(root))} (stop condition: nothing is deleted)`,
       exitCode: EXIT_CODES.foreign,
     });
   }
@@ -239,11 +248,9 @@ export function formatCheck(report: Report, options: CheckOptions = {}): CheckRe
     } else lines.push(`seed ${seed.id}: present (source copy) ${seed.destAbs}`);
   }
 
-  if (report.extensions.foreign.length > 0) {
+  for (const root of foreignRoots(report)) {
     lines.push(
-      `foreign file in extensions root ${report.extensions.destAbs}: ${listLimit(
-        report.extensions.foreign,
-      )} (stop condition: never deleted)`,
+      `foreign path in ${root.destAbs}: ${listLimit(foreignEntries(root))} (stop condition: never deleted)`,
     );
   }
   for (const duplicate of report.duplicates) {
@@ -255,8 +262,10 @@ export function formatCheck(report: Report, options: CheckOptions = {}): CheckRe
   if (report.identity === 'recorded') {
     if (!report.record.exists) {
       lines.push(`install record missing: ${report.record.path} (no recorded install to compare against)`);
+    } else if (report.record.corrupt) {
+      lines.push(`install record corrupt: ${report.record.path} (not readable as a record; install rewrites it)`);
     } else if (report.record.sha === null) {
-      lines.push(`install record unreadable: ${report.record.path}`);
+      lines.push(`install record has no sha: ${report.record.path} (install rewrites it)`);
     } else {
       lines.push(
         `install record: sha=${report.record.shortSha ?? report.record.sha.slice(0, 12)} installed=${
@@ -266,7 +275,7 @@ export function formatCheck(report: Report, options: CheckOptions = {}): CheckRe
     }
     if (report.stale?.isStale === true) {
       lines.push(
-        `stale: recorded ${report.stale.recordedSha.slice(0, 12)} is behind current ref ${sha}; a session would load the recorded copy until install runs`,
+        `stale: recorded ${report.stale.recordedSha.slice(0, 12)} is behind current ref ${report.stale.currentSha.slice(0, 12)}; a session would load the recorded copy until install runs`,
       );
     }
   }
@@ -275,11 +284,12 @@ export function formatCheck(report: Report, options: CheckOptions = {}): CheckRe
     report.roots.some((root) => root.status !== 'match') ||
     report.ownedFiles.some((file) => file.status !== 'match') ||
     report.seeds.some((seed) => !seed.present) ||
-    (report.identity === 'recorded' && (!report.record.exists || report.record.sha === null));
+    (report.identity === 'recorded' &&
+      (!report.record.exists || report.record.corrupt || report.record.sha === null));
 
   let exitCode = 0;
   if (report.prerequisites.missing.length > 0) exitCode = EXIT_CODES.prerequisite;
-  else if (report.extensions.foreign.length > 0) exitCode = EXIT_CODES.foreign;
+  else if (foreignRoots(report).length > 0) exitCode = EXIT_CODES.foreign;
   else if (report.duplicates.length > 0) exitCode = EXIT_CODES.duplicate;
   else if (drift) exitCode = EXIT_CODES.drift;
 

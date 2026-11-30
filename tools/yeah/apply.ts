@@ -4,7 +4,13 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { expectedFromPayload, inspectHome, type CheckIdentity, type Expected } from './inspect.ts';
+import {
+  expectedFromPayload,
+  inspectHome,
+  readInstallRecord,
+  type CheckIdentity,
+  type Expected,
+} from './inspect.ts';
 import {
   assertWritable,
   installRecordPath,
@@ -195,6 +201,33 @@ function writeSeed(action: WriteSeedAction, payload: Payload): SeedApplyResult {
   return { id: action.id, destAbs: action.destAbs, status: 'written' };
 }
 
+// The record is the archive `check --identity recorded` compares against, so it has
+// to exist whenever the home is consistent with the recorded identity. It is written
+// when absent, unreadable, sha-less, or naming a different sha than the one this run
+// installed; an already-matching record is left alone, which keeps `installedAt`
+// meaningful and a repeated install a true no-op. `resolved` is the payload that was
+// actually installed, never the newer ref a stale run only resolved.
+export function writeInstallRecord(
+  home: string,
+  project: string,
+  resolved: { sha: string; shortSha: string },
+  options: { now?: () => Date } = {},
+): string | null {
+  const existing = readInstallRecord(home);
+  if (existing.exists && !existing.corrupt && existing.sha === resolved.sha) return null;
+  const recordAbs = installRecordPath(home);
+  assertWritable(recordAbs, protectedRoots(home, project));
+  const now = options.now ? options.now() : new Date();
+  const record = {
+    tableVersion: TABLE_VERSION,
+    sha: resolved.sha,
+    shortSha: resolved.shortSha,
+    installedAt: now.toISOString(),
+  };
+  writeFileAtomic(recordAbs, `${JSON.stringify(record, null, 2)}\n`, 0o644);
+  return recordAbs;
+}
+
 // Re-inspect only what this run claimed to write: a deferred root is not this
 // run's responsibility, and a seed kept in place is not a failure.
 function verifyAfter(plan: Plan, expected: Expected, result: ApplyResult): string[] {
@@ -347,16 +380,12 @@ export function apply(
       result.files.some((file) => file.status === 'written') ||
       result.seeds.some((seed) => seed.status === 'written');
 
-    if (context.identity === 'recorded' && result.changed) {
-      const now = options.now ? options.now() : new Date();
-      const record = {
-        tableVersion: TABLE_VERSION,
-        sha: payload.resolved.sha,
-        shortSha: payload.resolved.shortSha,
-        installedAt: now.toISOString(),
-      };
-      writeFileAtomic(recordAbs, `${JSON.stringify(record, null, 2)}\n`, 0o644);
-      result.recordPath = recordAbs;
+    // A record that already matches is not rewritten: `changed` describes the tree.
+    if (context.identity === 'recorded') {
+      const writtenRecord = writeInstallRecord(context.home, context.project, payload.resolved, {
+        now: options.now,
+      });
+      if (writtenRecord !== null) result.recordPath = writtenRecord;
     }
 
     if (options.keepOldCopies !== true) {

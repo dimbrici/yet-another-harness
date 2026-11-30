@@ -172,6 +172,10 @@ export type SeedCheck = {
 export type RecordCheck = {
   path: string;
   exists: boolean;
+  // A record file that is present but cannot be read as a record is corruption,
+  // not absence: `check` says so, and `install` repairs it rather than reporting
+  // a fresh install as having no record at all.
+  corrupt: boolean;
   tableVersion: string | null;
   sha: string | null;
   shortSha: string | null;
@@ -208,7 +212,8 @@ export function readInstallRecord(home: string): RecordCheck {
   const asRecord = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
   return {
     path: recordPath,
-    exists: asRecord !== null,
+    exists: exists(recordPath),
+    corrupt: exists(recordPath) && asRecord === null,
     tableVersion: typeof asRecord?.tableVersion === 'string' ? asRecord.tableVersion : null,
     sha: typeof asRecord?.sha === 'string' ? asRecord.sha : null,
     shortSha: typeof asRecord?.shortSha === 'string' ? asRecord.shortSha : null,
