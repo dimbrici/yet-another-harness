@@ -1,9 +1,11 @@
-// P4 CLI: the two verbs, the report, and the exit codes. Direct invocation is the
-// supported entry point (`node tools/yeah/cli.ts <verb>`); P5's launcher is gated
-// on Gate 4 and is not built here.
+// yeah — install the machine-home payload from a git remote, and install, check
+// or preview the framework payload inside one consumer repository.
 //
-// Every run prints the resolved short sha, including runs that fail. When the ref
-// cannot be resolved at all, it prints `sha=unresolved` and says why.
+// Direct invocation is the supported entry point (`node tools/yeah/cli.ts <verb>`);
+// P5's launcher is gated on Gate 4 and is not built here.
+//
+// Every machine-home run prints the resolved short sha, including runs that fail.
+// When the ref cannot be resolved at all, it prints `sha=unresolved` and says why.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -18,12 +20,17 @@ import {
   type CheckIdentity,
 } from './inspect.ts';
 import { formatCheck, planApply, listLimit } from './plan.ts';
+import { repoExitCode, runCheck, runDiff, runInit, type RepoContext } from './repo.ts';
 import { materialize, resolveRef } from './source.ts';
 import { EXIT_CODES, YeahError, exitCodeFor, removeTree, run } from './util.ts';
 
 const REPO_DIR = path.resolve(import.meta.dirname, '..', '..');
 
-type Verbs = 'install' | 'check';
+// `install` and machine-home `check` reach a git remote; `init`, repo `check` and
+// `diff` work on one consumer repository from a local framework checkout.
+type Verbs = 'install' | 'check' | 'init' | 'diff';
+
+const REPO_VERBS: Verbs[] = ['init', 'diff'];
 
 type Options = {
   verb: Verbs;
@@ -32,9 +39,12 @@ type Options = {
   ref: string;
   home: string;
   project: string;
+  frameworkRepo: string;
   identity: CheckIdentity;
   allowExtensionsRoot: boolean;
   keepOldCopies: boolean;
+  dryRun: boolean;
+  overwrite: boolean;
   fault: string | null;
   help: boolean;
 };
@@ -46,7 +56,14 @@ export function usage(): string[] {
     'usage:',
     '  yeah install --identity <recorded|current-ref> [options]',
     '  yeah check   --identity <recorded|current-ref> [options]',
+    '  yeah init    [--project <dir>] [--framework <checkout>] [--ref <ref>]',
+    '               [--dry-run] [--overwrite]',
+    '  yeah check   [--project <dir>] [--framework <checkout>]   repo mode',
+    '  yeah diff    [--project <dir>] [--framework <checkout>] [--ref <ref>]   repo mode',
     '  yeah --help',
+    '',
+    'Without --identity, `check` inspects the consumer repository against its own',
+    'init-record.json and needs no remote. With --identity it is machine-home mode.',
     '',
     'options:',
     '  --identity <mode>       comparison identity. Required: Gate 2 (recorded sha',
@@ -57,7 +74,14 @@ export function usage(): string[] {
     '  --remote <path|url>     payload remote (default: origin URL of this repository)',
     '  --ref <ref>             ref to resolve (default: main)',
     '  --home <dir>            target home (default: $HOME)',
-    '  --project <dir>         consumer project for duplicate detection (default: cwd)',
+    '  --project <dir>         consumer project (default: cwd). Machine-home verbs use',
+    '                          it for duplicate detection; repo verbs install into it.',
+    '  --framework <dir>       local framework checkout repo verbs read (default: the',
+    '                          checkout this CLI runs from). Repo verbs never use a',
+    '                          network remote.',
+    '  --dry-run               repo verbs: print the complete plan and write nothing',
+    '  --overwrite             repo verbs: allow overwriting colliding files. The',
+    '                          routing file stays seed-only even with this flag.',
     '  --allow-extensions-root write the gated extensions root (Gate 1, QP-009 / T248).',
     '                          Without this the root is inspected and deferred;',
     '                          install never touches it and check still reports its drift.',
@@ -67,6 +91,16 @@ export function usage(): string[] {
     'exit codes:',
     ...Object.entries(EXIT_CODES).map(([kind, code]) => `  ${String(code).padStart(2)}  ${kind}`),
   ];
+}
+
+// One predicate for both the parse gate and the dispatch, so the two cannot drift.
+// The verb split (R4). `init` and `diff` are repo verbs outright. `check` is one
+// verb with two targets, told apart by `--identity`: machine-home `check` requires it
+// (Gate 2 is open, so this tool does not choose an identity), repo `check` takes it
+// never. One mode, one meaning — never an overloaded flag.
+function isRepoMode(options: Options): boolean {
+  if (options.verb === 'init' || options.verb === 'diff') return true;
+  return options.verb === 'check' && options.identity === null;
 }
 
 function takeValue(args: string[], index: number, flag: string): string {
@@ -88,15 +122,18 @@ export function parseArgs(argv: string[]): Options {
       ref: 'main',
       home: os.homedir(),
       project: process.cwd(),
+      frameworkRepo: REPO_DIR,
       identity: 'current-ref',
       allowExtensionsRoot: false,
       keepOldCopies: false,
+      dryRun: false,
+      overwrite: false,
       fault: null,
       help: true,
     };
   }
-  if (first !== 'install' && first !== 'check') {
-    throw new YeahError('usage', `unknown verb ${JSON.stringify(first)}; expected install or check`);
+  if (first !== 'install' && first !== 'check' && first !== 'init' && first !== 'diff') {
+    throw new YeahError('usage', `unknown verb ${JSON.stringify(first)}; expected install, check, init or diff`);
   }
 
   const options: Options = {
@@ -106,9 +143,12 @@ export function parseArgs(argv: string[]): Options {
     ref: 'main',
     home: os.homedir(),
     project: process.cwd(),
+    frameworkRepo: REPO_DIR,
     identity: null as unknown as CheckIdentity,
     allowExtensionsRoot: false,
     keepOldCopies: false,
+    dryRun: false,
+    overwrite: false,
     fault: null,
     help: false,
   };
@@ -131,6 +171,16 @@ export function parseArgs(argv: string[]): Options {
       case '--project':
         options.project = takeValue(argv, i, arg);
         i += 1;
+        break;
+      case '--framework':
+        options.frameworkRepo = takeValue(argv, i, arg);
+        i += 1;
+        break;
+      case '--dry-run':
+        options.dryRun = true;
+        break;
+      case '--overwrite':
+        options.overwrite = true;
         break;
       case '--identity': {
         const value = takeValue(argv, i, arg);
@@ -164,6 +214,25 @@ export function parseArgs(argv: string[]): Options {
   }
 
   if (options.help) return options;
+  if (isRepoMode(options)) {
+    // Repo mode: one consumer repository, no remote, no machine home.
+    if (options.remote !== '') {
+      throw new YeahError(
+        'usage',
+        `${options.verb} reads the local framework checkout given by --framework; --remote belongs to install and machine-home check`,
+      );
+    }
+    return options;
+  }
+  // Repo-only flags on a machine-home verb are a usage error, never silently ignored.
+  for (const flag of [options.dryRun ? '--dry-run' : '', options.overwrite ? '--overwrite' : '']) {
+    if (flag !== '') {
+      throw new YeahError(
+        'usage',
+        `${flag} applies to repo verbs (init, diff, repo check); ${options.verb} has no preview and no overwrite`,
+      );
+    }
+  }
   if (options.identity === null) {
     throw new YeahError(
       'usage',
@@ -203,6 +272,34 @@ function describeRepositories(options: Options): string[] {
   return [`yeah ${options.verb} identity=${options.identity}`, `remote=${options.remote}${origin}`, `ref=${options.ref}`];
 }
 
+function repoContext(options: Options): RepoContext {
+  return {
+    project: path.resolve(options.project),
+    frameworkRepo: path.resolve(options.frameworkRepo),
+    ref: options.ref,
+    dryRun: options.dryRun,
+    overwrite: options.overwrite,
+    now: () => new Date(),
+    sink: (line) => process.stdout.write(`${line}\n`),
+  };
+}
+
+// Repo mode runs before any machine-home prerequisite: it needs git and node, but
+// never a launcher directory or a remote (§R4, R9).
+function runRepoVerb(options: Options): number {
+  try {
+    const context = repoContext(options);
+    if (options.verb === 'init') return runInit(context).exitCode;
+    if (options.verb === 'diff') return runDiff(context).exitCode;
+    return runCheck(context).exitCode;
+  } catch (error) {
+    const kind = error instanceof YeahError ? error.kind : 'internal';
+    const message = error instanceof Error ? error.message : String(error);
+    print([`error (${kind}): ${message}`]);
+    return repoExitCode(error);
+  }
+}
+
 function stagingDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'yeah-stage-'));
 }
@@ -224,6 +321,10 @@ export function main(argv: string[]): number {
     print(usage());
     return 0;
   }
+
+  // Repo mode: `init`/`diff` always; `check` when no --identity was given, which
+  // is what makes repo `check` and machine-home `check` two distinguishable runs.
+  if (isRepoMode(options)) return runRepoVerb(options);
 
   const prerequisites = checkPrerequisites(options.home, process.env);
   if (prerequisites.missing.length > 0) {

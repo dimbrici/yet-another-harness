@@ -24,7 +24,12 @@ export type FixtureFile = { content: string; mode?: number };
 export const FIXTURE_TREE: Record<string, FixtureFile> = {
   'framework/agents/orchestrator.md': { content: '# orchestrator\n' },
   'framework/agents/executor.md': { content: '# executor\n' },
-  'framework/agents/orchestrator-routing.yaml': { content: 'roles:\n  planner: {}\n' },
+  // A real `role -> mapping` document: R7 judges the seed structurally, so the
+  // fixture's routing file must be one a repository would accept.
+  'framework/agents/orchestrator-routing.yaml': {
+    content:
+      'planning:\n  provider: fixture\n  model: fixture-models\nimplementation:\n  provider: fixture\n  model: fixture-model-i\n',
+  },
   'framework/workflows/make-plan.md': { content: '# make plan\n' },
   'framework/workflows/notes.txt': { content: 'not markdown\n' },
   'framework/workflows/templates/task.md': { content: '# task template\n' },
@@ -49,6 +54,10 @@ export const EXCLUDED_FROM_PAYLOAD = [
 ];
 
 export const SEED_SOURCE = 'framework/agents/orchestrator-routing.yaml';
+
+// The exact seed bytes the fixture ships, so tests assert against the payload
+// instead of retyping it (R7 judges this document structurally).
+export const SEED_CONTENT = FIXTURE_TREE[SEED_SOURCE].content;
 
 // Produced markdown in the six protected record paths, written into a consumer
 // space before an install so survival can be hashed.
@@ -294,4 +303,97 @@ export function checkArgs(
     'current-ref',
     ...extra,
   ];
+}
+
+// ---------------------------------------------------------------- repo mode
+
+// Repo mode reads a local framework checkout at a ref, so the fixture is a normal
+// (non-bare) repository whose working tree the tests commit to. Commits are made
+// through this helper so every fixture commit has an identity without touching a
+// developer's git config.
+export type FrameworkRepo = {
+  root: string;
+  repo: string;
+  commit: (message: string) => string;
+  sha: () => string;
+};
+
+export function makeFrameworkRepo(root: string = tempDir('framework-repo')): FrameworkRepo {
+  const repo = path.join(root, 'framework-checkout');
+  fs.mkdirSync(repo, { recursive: true });
+  writeTree(repo, FIXTURE_TREE);
+  git(['init', '--quiet'], repo);
+  const commit = (message: string): string => {
+    git(['add', '--all'], repo);
+    git(['commit', '--quiet', '-m', message], repo);
+    return git(['rev-parse', 'HEAD'], repo).trim();
+  };
+  const sha = (): string => git(['rev-parse', 'HEAD'], repo).trim();
+  commit('fixture payload');
+  return { root, repo, commit, sha };
+}
+
+// Writes or overwrites one file inside a framework checkout's working tree. The
+// caller commits afterwards, so the payload a verb sees is a committed tree.
+export function writeFrameworkFile(repo: string, rel: string, content: string, mode = 0o644): void {
+  const abs = path.join(repo, rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, content, { mode });
+  fs.chmodSync(abs, mode);
+}
+
+export function removeFrameworkFile(repo: string, rel: string): void {
+  fs.rmSync(path.join(repo, rel), { force: true });
+}
+
+// The repo-mode verbs: no remote, no machine home, no identity. `--project` and
+// `--framework` are explicit so a test never depends on the working directory or
+// on the checkout the CLI happens to live in.
+export function repoArgs(
+  verb: 'init' | 'check' | 'diff',
+  project: string,
+  frameworkRepo: string,
+  extra: string[] = [],
+): string[] {
+  return [verb, '--project', project, '--framework', frameworkRepo, ...extra];
+}
+
+export function makeRepoProject(root: string = tempDir('repo-project')): string {
+  const project = path.join(root, 'consumer');
+  fs.mkdirSync(project, { recursive: true });
+  return project;
+}
+
+export const INIT_RECORD = '.planning/orch/init-record.json';
+export const ROUTING_FILE = '.planning/orch/agents/orchestrator-routing.yaml';
+
+// The framework-owned set the fixture payload installs, as the R10 table states it
+// (the routing seed and the record are asserted separately because both are
+// special-cased).
+export const EXPECTED_INSTALLED = [
+  '.planning/orch/agents/executor.md',
+  '.planning/orch/agents/orchestrator.md',
+  '.planning/orch/agents/routing_lookup.py',
+  '.planning/orch/agents/start-agent.sh',
+  '.planning/orch/relay-lib.sh',
+  '.planning/orch/relay-template.sh',
+  '.planning/orch/skills/brainstorming/SKILL.md',
+  '.planning/orch/workflows/make-plan.md',
+  '.planning/orch/workflows/templates/task.md',
+];
+
+// Installed files that arrive with the executable bit, as the source tree declares
+// it for `framework/helpers/start-agent.sh` and the owned relay helpers.
+export const EXECUTABLE_INSTALLED = [
+  '.planning/orch/agents/start-agent.sh',
+  '.planning/orch/relay-lib.sh',
+  '.planning/orch/relay-template.sh',
+];
+
+export function readInitRecordFile(project: string): Record<string, unknown> {
+  return JSON.parse(fs.readFileSync(path.join(project, INIT_RECORD), 'utf8')) as Record<string, unknown>;
+}
+
+export function isExecutableFile(abs: string): boolean {
+  return (fs.lstatSync(abs).mode & 0o111) !== 0;
 }

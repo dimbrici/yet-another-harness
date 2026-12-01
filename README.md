@@ -33,8 +33,11 @@ The optional web-search extension needs a local SearXNG service; it is not requi
 Network use still needs separate authorization.
 
 You can inspect the roles, workflow rules, helper sources, and extension mechanisms in this checkout.
-This layout does not install, activate, deploy, or synchronize itself.
-No installer for this source layout is provided, and automated extension deployment is not available here.
+Two offline installers ship in this checkout, and neither one deploys extensions.
+`node tools/yeah/cli.ts init|check|diff` installs, verifies, and previews the framework payload inside one consumer repository under its `.planning/orch/`, recording what it placed in `<project>/.planning/orch/init-record.json`.
+`node tools/yeah/cli.ts install|check` still installs the machine-home payload from a git remote into `<home>/.pi/agent/orch/framework/`, unchanged.
+No launcher or PATH shim is installed while Gate 4 is open; invoke the CLI by path.
+Automated extension deployment is not available: extensions stay machine-home-scoped and `init` never writes an extensions root.
 Existing sync tooling expects the deployed global layout, not this source layout.
 Some extension checks depend on a local Pi loader; their presence does not establish portable validation or runtime readiness.
 Source files, installed copies, and already loaded extensions can differ.

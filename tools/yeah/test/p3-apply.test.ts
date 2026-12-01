@@ -14,6 +14,7 @@ import { YeahError, EXIT_CODES } from '../util.ts';
 import {
   FIXTURE_TREE,
   PRODUCED_FILES,
+  SEED_CONTENT,
   checkArgs,
   cleanup,
   cliEnv,
@@ -234,7 +235,7 @@ test('install: the seed is written only when absent, and space-edited content is
     const first = runCli(args, env);
     assert.equal(first.code, 0, first.stdout);
     assert.match(first.stdout, new RegExp(`seed routing: written .*orchestrator-routing\\.yaml`));
-    assert.equal(fs.readFileSync(seed, 'utf8'), 'roles:\n  planner: {}\n');
+    assert.equal(fs.readFileSync(seed, 'utf8'), SEED_CONTENT);
 
     // Space edits the seed, and another owned file drifts: the agents root is
     // replaced, the seed keeps the human's content.
@@ -251,7 +252,7 @@ test('install: the seed is written only when absent, and space-edited content is
     const third = runCli(args, env);
     assert.equal(third.code, 0, third.stdout);
     assert.match(third.stdout, /seed routing: written /);
-    assert.equal(fs.readFileSync(seed, 'utf8'), 'roles:\n  planner: {}\n');
+    assert.equal(fs.readFileSync(seed, 'utf8'), SEED_CONTENT);
 
     // A clean run therefore has nothing to do.
     const fourth = runCli(args, env);
