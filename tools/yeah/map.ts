@@ -378,3 +378,10 @@ export function tableSelfCheck(home: string, project: string): string[] {
 export function projectExtensionRoot(project: string): string {
   return path.join(path.resolve(project), '.pi/extensions');
 }
+
+// Repo mode touches one repository only, so it enforces the space-owned
+// directories of that repository and nothing about a machine home.
+export function projectProtectedRoots(project: string): string[] {
+  const base = path.resolve(project);
+  return PROTECTED_PATHS.map((rel) => path.join(base, rel));
+}
