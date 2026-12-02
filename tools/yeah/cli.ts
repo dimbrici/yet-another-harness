@@ -1,8 +1,9 @@
 // yeah — install the machine-home payload from a git remote, and install, check
 // or preview the framework payload inside one consumer repository.
 //
-// Direct invocation is the supported entry point (`node tools/yeah/cli.ts <verb>`);
-// P5's launcher is gated on Gate 4 and is not built here.
+// Direct invocation works (`node tools/yeah/cli.ts <verb>`); the installed launcher
+// (`yeah <verb>`) is the settled delivery form, cut into a bundle by
+// `tools/yeah/install-global.ts` and put on PATH with `npm install -g`.
 //
 // Every machine-home run prints the resolved short sha, including runs that fail.
 // When the ref cannot be resolved at all, it prints `sha=unresolved` and says why.

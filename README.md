@@ -36,7 +36,19 @@ You can inspect the roles, workflow rules, helper sources, and extension mechani
 Two offline installers ship in this checkout, and neither one deploys extensions.
 `node tools/yeah/cli.ts init|check|diff` installs, verifies, and previews the framework payload inside one consumer repository under its `.planning/orch/`, recording what it placed in `<project>/.planning/orch/init-record.json`.
 `node tools/yeah/cli.ts install|check` still installs the machine-home payload from a git remote into `<home>/.pi/agent/orch/framework/`, unchanged.
-No launcher or PATH shim is installed while Gate 4 is open; invoke the CLI by path.
+
+### Installing `yeah` for every directory
+
+`tools/yeah/install-global.ts` cuts a bundle that carries the tool and the framework payload it installs, so `yeah` works from a plain directory with no checkout behind it.
+The bundle root holds the `package.json` that declares `bin: { yeah: "bin/yeah" }`, and `.yeah-framework.json` names the commit it was cut from, so an installed root resolves the same shas a checkout does.
+
+1. `node tools/yeah/install-global.ts <this-checkout> <bundle-dir>` cuts the bundle and prints the framework file count, the short sha, and the destination.
+2. `npm install -g <bundle-dir>` links `yeah` into the global npm prefix.
+3. `yeah init|check|diff` then runs in any directory; the launcher passes the bundle's `framework/` as `--framework`, and `$YEAH_FRAMEWORK` names a different bundle root.
+
+`yeah` needs `node >= 24` for native TypeScript type stripping, and the tool ships as `.ts` sources the runtime strips at load.
+A runtime too old to strip types fails at module load with `ERR_UNKNOWN_FILE_EXTENSION` and exit 1, before any `yeah` code runs.
+A runtime that can load the tool but is older than 24 (node 23.6 strips types by default) exits 3 (`prerequisite`) and names the upgrade.
 Automated extension deployment is not available: extensions stay machine-home-scoped and `init` never writes an extensions root.
 Existing sync tooling expects the deployed global layout, not this source layout.
 Some extension checks depend on a local Pi loader; their presence does not establish portable validation or runtime readiness.
