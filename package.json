@@ -1,0 +1,38 @@
+{
+  "name": "@dimbrici/yeah",
+  "version": "0.1.0",
+  "description": "Install, check and preview the orch framework payload in a repository",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dimbrici/yet-another-harness.git"
+  },
+  "type": "module",
+  "bin": {
+    "yeah": "dist/yeah.js"
+  },
+  "files": [
+    "dist/",
+    ".yeah-framework.json",
+    "framework/agents/",
+    "framework/helpers/start-agent.sh",
+    "framework/helpers/routing_lookup.py",
+    "framework/helpers/relay-lib.sh",
+    "framework/helpers/relay-template.sh",
+    "framework/workflows/*.md",
+    "framework/workflows/templates/",
+    "framework/skills/"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "esbuild tools/yeah/bin.ts --bundle --platform=node --format=esm --target=node22 --define:import.meta.main=false --banner:js='#!/usr/bin/env node' --outfile=dist/yeah.js",
+    "prepack": "npm run build && node tools/yeah/write-marker.ts",
+    "postpack": "node tools/yeah/write-marker.ts --remove",
+    "test": "node --test tools/yeah/test/*.test.ts"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

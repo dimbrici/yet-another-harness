@@ -256,10 +256,23 @@ function pickFromSelection(
 // failure when a declared source is missing, so a broken ref can never be
 // installed as a silently smaller tree.
 export function collectPayload(repoRoot: string): RepoFile[] {
+  return collect(repoRoot, () => true);
+}
+
+// The repo-mode payload: everything collectPayload selects except the roots based
+// on the machine home (the extensions root), which repo mode never installs (R8).
+// The published package ships exactly these source paths, so a directory holding
+// only them is a complete repo-mode framework root.
+export function collectRepoPayload(repoRoot: string): RepoFile[] {
+  return collect(repoRoot, (root) => root.base !== 'home');
+}
+
+function collect(repoRoot: string, includeRoot: (root: OwnedRoot) => boolean): RepoFile[] {
   const table = loadOwnedTable();
   const seedSources = new Set(table.seeds.map((seed) => seed.source));
   const files: RepoFile[] = [];
   for (const root of table.roots) {
+    if (!includeRoot(root)) continue;
     for (const selection of root.selections) {
       for (const picked of pickFromSelection(repoRoot, selection, table.excluded, seedSources)) {
         files.push(describeRepoFile(repoRoot, picked.sourcePath, root.id, picked.relInRoot));

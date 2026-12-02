@@ -1,9 +1,8 @@
-// A9: the runtime floor and the launcher delivery form (R9).
+// A9: the runtime floor and the installed delivery form.
 //
-// `node >= 24` is required for native TypeScript type stripping; an older runtime
-// exits 3 (`prerequisite`) naming the upgrade. The launcher is a supported delivery
-// form, so the first init prints the installed invocation instead of claiming that no
-// launcher exists.
+// `node >= 22` is the user floor, because the published CLI is bundled JS. An older
+// runtime exits 3 (`prerequisite`) naming the upgrade. The first init prints the
+// installed invocation of the npm package (`npm i -g @dimbrici/yeah`).
 
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -21,27 +20,27 @@ import {
   tempDir,
 } from './fixture.ts';
 
-test('node floor: a runtime below 24 is refused with exit 3 and an upgrade message', () => {
+test('node floor: a runtime below 22 is refused with exit 3 and an upgrade message', () => {
   const root = tempDir('node-floor');
   try {
     const framework = makeFrameworkRepo(path.join(root, 'framework'));
     const project = makeRepoProject(path.join(root, 'project'));
     // The floor check reads process.versions.node, which a test cannot fake, so the
     // boundary is asserted on the exported predicate the verbs use.
-    for (const version of ['22.11.0', '18.20.4', '0.10.48']) {
+    for (const version of ['20.18.0', '18.20.4', '0.10.48']) {
       assert.throws(
         () => checkNodeFloor(version, () => {}),
         (error: unknown) => {
           assert.ok(error instanceof Error);
           assert.equal((error as { kind?: string }).kind, 'prerequisite');
-          assert.match(error.message, /node >= 24/);
+          assert.match(error.message, /node >= 22/);
           assert.match(error.message, /upgrade/);
           return true;
         },
         `${version} must be refused`,
       );
     }
-    for (const version of ['24.0.0', '25.1.2', '26.8.2']) {
+    for (const version of ['22.0.0', '24.0.0', '26.8.2']) {
       assert.doesNotThrow(() => checkNodeFloor(version, () => {}), `${version} must pass`);
     }
 
@@ -70,10 +69,7 @@ test('launcher: the first init prints the installed invocation', () => {
       .find((line) => line.startsWith('guidance: '));
     assert.ok(guidance, `no guidance line in: ${first.stdout}`);
     assert.ok(guidance.includes('yeah <verb>'), `guidance names the installed launcher: ${guidance}`);
-    assert.ok(
-      guidance.includes(path.join('tools', 'yeah', 'install-global.ts')),
-      `guidance names the packager: ${guidance}`,
-    );
+    assert.ok(guidance.includes('npm i -g @dimbrici/yeah'), `guidance names the npm package: ${guidance}`);
     assert.doesNotMatch(guidance, /no launcher/, `guidance claims no prohibition: ${guidance}`);
     assert.doesNotMatch(guidance, /Gate 4/, `guidance no longer cites the retired gate: ${guidance}`);
 
