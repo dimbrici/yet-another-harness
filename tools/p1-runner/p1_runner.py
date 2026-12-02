@@ -37,6 +37,10 @@ CREDENTIAL_MOUNT = f"{AGENT_DIR}/auth.json"
 WORKSPACE_MOUNT = "/workspace"
 PROBE_FLAG = "--probe-credential"
 
+# The deliverable never names a vendor, a model, or a credential value, so this file
+# cannot carry the audit vocabulary either. `names` reads it from a file handed in at
+# run time; see `--names-file`.
+
 # A per-trial configuration file never carries a credential value. A value may only be
 # referred to by environment variable name (`"$NAME"`), which the harness resolves at
 # run time from the container environment.
@@ -716,6 +720,46 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_names(args: argparse.Namespace) -> int:
+    """Report reserved vendor and model names found under the given paths.
+
+    The vocabulary comes from ``--names-file``, one name per line. It is not built
+    into this file: the deliverable must not spell those words anywhere.
+    """
+    names_file = Path(args.names_file)
+    if not names_file.is_file():
+        die(f"names file not found: {names_file}", 2)
+    names = [
+        line.strip().lower()
+        for line in names_file.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    if not names:
+        die(f"names file lists no names: {names_file}", 2)
+    hits: list[str] = []
+    for raw in args.paths:
+        root = Path(raw)
+        files = [root] if root.is_file() else sorted(root.rglob("*"))
+        for path in files:
+            if not path.is_file():
+                continue
+            try:
+                raw = path.read_bytes()[:SCAN_LIMIT]
+            except OSError:
+                continue
+            text = raw.decode("utf-8", errors="replace").lower()
+            found = [name for name in names if name in text]
+            if found:
+                hits.append(f"{path}: {','.join(found)}")
+    for hit in hits:
+        print(hit)
+    if hits:
+        print(f"names_result=dirty hits={len(hits)}")
+        return 1
+    print("names_result=clean")
+    return 0
+
+
 # ------------------------------------------------------------------------------- cli
 
 
@@ -803,6 +847,13 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--credential-file", help="credential file to compare by hash")
     scan.add_argument("--image", action="append", help="image to search (repeatable)")
     scan.set_defaults(handler=cmd_scan)
+
+    names = commands.add_parser(
+        "names", help="report reserved vendor or model names under a path"
+    )
+    names.add_argument("--names-file", required=True, help="one reserved name per line")
+    names.add_argument("paths", nargs="+", help="files or directories to read")
+    names.set_defaults(handler=cmd_names)
 
     return parser
 
