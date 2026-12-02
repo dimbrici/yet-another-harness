@@ -120,8 +120,10 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 | `docs/**` | Excluded from runtime payload; existing installed `.planning/docs/**` stays unchanged |
 | `README.md` | Excluded from runtime payload |
 | `package.json` | Package manifest only for `@dimbrici/yeah`; its `files` list ships the repo-mode payload, not an installed framework path |
+| `LICENSE` | MIT license for the repository and `@dimbrici/yeah`; npm packs it automatically; excluded from runtime payload |
 | `.gitignore` | Repository only; excluded from runtime payload |
 | `.github/workflows/release.yml` | Repository CI only; publishes `@dimbrici/yeah` on `v*` tags; excluded from runtime payload |
+| `.github/dependabot.yml` | Repository CI only; Dependabot updates for npm devDependencies and GitHub Actions; excluded from runtime payload |
 | Consumer `.planning/**` | Excluded from this source project's runtime payload; consumer-owned |
 
 The legacy reviewer template does not replace the [current review template](framework/workflows/templates/REVIEW-BRIEF-template.md).
@@ -142,3 +144,9 @@ Keep imported framework material lossless unless a separate change authorizes co
 Any change to layout, ownership, or placement must update this README in the same change.
 Deployment, sync changes, and consumer migrations need their own authorization.
 For the operating procedures and record ownership details, continue to [how it works](docs/how-it-works.md).
+
+## License
+
+The repository and the `@dimbrici/yeah` package are MIT-licensed; see [LICENSE](LICENSE).
+Bundled third-party skills keep their own license files, for example `framework/skills/reviewing-code-modularity-skill/LICENSE` (MIT).
+Those license files ship with the package.

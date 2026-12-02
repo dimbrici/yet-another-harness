@@ -2,7 +2,19 @@
   "name": "@dimbrici/yeah",
   "version": "0.1.0",
   "description": "Install, check and preview the orch framework payload in a repository",
-  "license": "UNLICENSED",
+  "keywords": [
+    "coding-agents",
+    "orchestration",
+    "cli",
+    "framework",
+    "installer"
+  ],
+  "author": "dimbrici",
+  "homepage": "https://github.com/dimbrici/yet-another-harness#readme",
+  "bugs": {
+    "url": "https://github.com/dimbrici/yet-another-harness/issues"
+  },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dimbrici/yet-another-harness.git"
@@ -23,6 +35,9 @@
     "framework/workflows/templates/",
     "framework/skills/"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22"
   },

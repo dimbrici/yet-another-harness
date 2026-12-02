@@ -187,6 +187,18 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     ok(init, 'yeah init');
     assert.equal(readInitRecordFile(projectA).sha, headSha, 'the init record names the packed commit');
     assert.match(init.stdout, /guidance: .*npm i -g @dimbrici\/yeah/, 'the first init names the npm package');
+    assert.ok(!dry.stdout.includes('is an installed copy of'), `default ref is not noisy: ${dry.stdout}`);
+    assert.ok(!init.stdout.includes('is an installed copy of'), `default ref is not noisy: ${init.stdout}`);
+
+    // A symbolic ref against the installed copy resolves to its one commit, and says so.
+    const projectRef = makeRepoProject(path.join(root, 'project-ref'));
+    const otherRef = sh(bin, ['init', '--project', projectRef, '--dry-run', '--ref', 'some-other-ref'], { env });
+    ok(otherRef, 'yeah init --dry-run --ref some-other-ref');
+    assert.ok(
+      otherRef.stdout.includes('--ref some-other-ref resolves to that commit'),
+      `a symbolic ref against an installed copy is named: ${otherRef.stdout}`,
+    );
+    assert.ok(otherRef.stdout.includes(`sha=${shortSha}`), `the note names the installed commit: ${otherRef.stdout}`);
 
     // Step 6: payload parity with a git root.
     const projectB = makeRepoProject(path.join(root, 'project-b'));

@@ -10,7 +10,9 @@
 // stdout, then — init only — stop conditions (exit 5, exit 6), then the writes,
 // then drift (exit 4). Nothing is written before its plan line was printed, and
 // `--dry-run` performs exactly the plan with zero writes (rule amendment:
-// "no unprinted fallback").
+// "no unprinted fallback"). Init and diff may print one `note:` line right after
+// their header, before the plan, when an installed copy resolves a symbolic
+// --ref; it is output only and changes no exit code or write.
 //
 // Machine-home `yeah install` is untouched: `apply.ts` `replaceRoot` keeps its
 // exclusive job and this module never calls it.
@@ -169,6 +171,15 @@ function destinationOf(file: RepoFile): string | null {
 // by the caller, so no verb leaves scratch state behind.
 export function payloadAtRef(frameworkRepo: string, ref: string): RepoPayload {
   return payloadOf(frameworkRepo, resolveInRepo(frameworkRepo, ref, `ref ${ref}`));
+}
+
+// An installed copy holds one commit, so any symbolic ref (`--ref v2`) silently
+// resolves to it. Say so once, on the run that does it. Null when the note would be
+// noise: a git checkout, a concrete sha, or a default/latest spelling (`main`, `HEAD`).
+function installedRefNote(frameworkRepo: string, ref: string, shortSha: string): string | null {
+  if (installedFrameworkSha(frameworkRepo) === null) return null;
+  if (/^[0-9a-f]{7,40}$/i.test(ref) || ref === 'main' || ref === 'HEAD') return null;
+  return `note: ${frameworkRepo} is an installed copy of ${shortSha}; --ref ${ref} resolves to that commit (install a newer @dimbrici/yeah, or pass --framework <checkout>, to use another ref)`;
 }
 
 // The payload at the commit a record names, for `check` and `diff`.
@@ -590,6 +601,8 @@ export function runInit(context: RepoContext): RepoRun {
     sink(
       `yeah init project=${project} framework=${context.frameworkRepo} ref=${context.ref} sha=${payload.shortSha}`,
     );
+    const refNote = installedRefNote(context.frameworkRepo, context.ref, payload.shortSha);
+    if (refNote !== null) sink(refNote);
     for (const line of planLines(context, plan)) sink(line);
 
     // R5 stop condition: an unrecorded path collision halts before any write.
@@ -760,6 +773,8 @@ export function runDiff(context: RepoContext): RepoRun {
     const retired = [...recorded].filter((rel) => !payloadRels.has(rel)).sort();
 
     sink(`yeah diff project=${project} framework=${context.frameworkRepo} ref=${context.ref} sha=${payload.shortSha}`);
+    const refNote = installedRefNote(context.frameworkRepo, context.ref, payload.shortSha);
+    if (refNote !== null) sink(refNote);
     for (const rel of added) sink(`added: ${rel}`);
     for (const rel of modified) sink(`modified: ${rel}`);
     for (const rel of retired) sink(`retired: ${rel}`);
