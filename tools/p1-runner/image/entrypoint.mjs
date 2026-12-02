@@ -35,8 +35,8 @@ import { dirname, join } from "node:path";
 const DEFAULT_CONFIG_PATH = "/trial/config.json";
 const DEFAULT_AGENT_DIR = "/p1/agent";
 const PROBE_FLAG = "--probe-credential";
-/** Credential variable names worth reporting the presence of. */
-const CREDENTIAL_ENV_PATTERN = /_(API_KEY|TOKEN)$/;
+/** Credential variable names worth reporting the presence of (spec Rule 1.4). */
+const CREDENTIAL_ENV_PATTERN = /^[A-Z0-9]+(?:_[A-Z0-9]+)*_API_KEY$/;
 /** Fields of `pi auth check --json` that are safe to print (no credential material). */
 const SAFE_AUTH_FIELDS = ["provider", "status", "method", "source"];
 
