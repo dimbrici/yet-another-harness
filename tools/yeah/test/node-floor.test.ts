@@ -1,9 +1,9 @@
-// A9: the runtime floor and the launcher boundary (R9).
+// A9: the runtime floor and the launcher delivery form (R9).
 //
 // `node >= 24` is required for native TypeScript type stripping; an older runtime
-// exits 3 (`prerequisite`) naming the upgrade. No launcher, shim, or wrapper is
-// installed while Gate 4 is open — the first init prints the fixed invocation
-// instead.
+// exits 3 (`prerequisite`) naming the upgrade. The launcher is a supported delivery
+// form, so the first init prints the installed invocation instead of claiming that no
+// launcher exists.
 
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -54,7 +54,7 @@ test('node floor: a runtime below 24 is refused with exit 3 and an upgrade messa
   }
 });
 
-test('launcher: no shim is installed and the first init prints the invocation', () => {
+test('launcher: the first init prints the installed invocation', () => {
   const root = tempDir('launcher-guidance');
   try {
     const framework = makeFrameworkRepo(path.join(root, 'framework'));
@@ -65,20 +65,24 @@ test('launcher: no shim is installed and the first init prints the invocation', 
 
     const first = runCli(repoArgs('init', project, framework.repo), cliEnv(home));
     assert.equal(first.code, 0, first.stdout);
-    const cliPath = path.join(framework.repo, 'tools', 'yeah', 'cli.ts');
     const guidance = first.stdout
       .split('\n')
-      .find((line) => line.startsWith('guidance: invoke it as '));
+      .find((line) => line.startsWith('guidance: '));
     assert.ok(guidance, `no guidance line in: ${first.stdout}`);
-    assert.ok(guidance.includes(`node ${cliPath} <verb>`), `guidance names the invocation: ${guidance}`);
-    assert.match(first.stdout, /no launcher or PATH shim is installed while Gate 4 is open/);
+    assert.ok(guidance.includes('yeah <verb>'), `guidance names the installed launcher: ${guidance}`);
+    assert.ok(
+      guidance.includes(path.join('tools', 'yeah', 'install-global.ts')),
+      `guidance names the packager: ${guidance}`,
+    );
+    assert.doesNotMatch(guidance, /no launcher/, `guidance claims no prohibition: ${guidance}`);
+    assert.doesNotMatch(guidance, /Gate 4/, `guidance no longer cites the retired gate: ${guidance}`);
 
-    // The human's PATH entry point gains nothing, on this run or a repeat one.
-    assert.deepEqual(fs.readdirSync(bin), [], 'no launcher was written into ~/.local/bin');
+    // Guidance is words only: init never writes a launcher into the home PATH dir.
+    assert.deepEqual(fs.readdirSync(bin), [], 'init wrote nothing into ~/.local/bin');
     const repeat = runCli(repoArgs('init', project, framework.repo), cliEnv(home));
     assert.equal(repeat.code, 0, repeat.stdout);
     assert.doesNotMatch(repeat.stdout, /^guidance: /m, 'guidance is first-init only');
-    assert.deepEqual(fs.readdirSync(bin), [], 'a repeat init installs no launcher either');
+    assert.deepEqual(fs.readdirSync(bin), [], 'a repeat init writes nothing into ~/.local/bin either');
   } finally {
     cleanup(root);
   }

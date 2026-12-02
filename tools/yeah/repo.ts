@@ -39,6 +39,7 @@ import { shortShaOf } from './source.ts';
 import {
   EXIT_CODES,
   YeahError,
+  copyTree,
   ensureDir,
   exists,
   isSymlink,
@@ -113,6 +114,13 @@ export function checkGitAvailable(): void {
   }
 }
 
+// Repo mode reaches a git checkout through git and an installed bundle without it,
+// so the prerequisite belongs to the root rather than to the verb: an installed root
+// names its one commit in a marker and needs no git binary at all.
+function requireGitUnlessInstalled(frameworkRepo: string): void {
+  if (installedFrameworkSha(frameworkRepo) === null) checkGitAvailable();
+}
+
 function assertProject(project: string): void {
   if (!exists(project) || !fs.statSync(project).isDirectory()) {
     throw new YeahError('prerequisite', `not a consumer repository: ${project} is not a directory`);
@@ -168,11 +176,60 @@ function payloadAtCommit(frameworkRepo: string, sha: string): RepoPayload {
   return payloadOf(frameworkRepo, resolveInRepo(frameworkRepo, sha, `the recorded commit ${sha}`));
 }
 
+// An installed framework root carries this file instead of git history: the
+// `install-global.ts` copy has no .git, so the commit it was cut from is recorded
+// here and read back rather than resolved through git.
+const INSTALLED_FRAMEWORK_MARKER = '.yeah-framework.json';
+
+// The commit an installed (non-git) framework root was cut from, or null when
+// the directory is a git checkout and must be resolved through git instead.
+function installedFrameworkSha(frameworkRepo: string): string | null {
+  // An install root carries the marker; `--framework` points at its `framework/`
+  // subdirectory, so the parent is checked too.
+  const candidates = [frameworkRepo, path.dirname(frameworkRepo)];
+  const markerAbs = candidates
+    .map((dir) => path.join(dir, INSTALLED_FRAMEWORK_MARKER))
+    .find((abs) => exists(abs));
+  if (markerAbs === undefined) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fs.readFileSync(markerAbs, 'utf8'));
+  } catch (error) {
+    throw new YeahError(
+      'prerequisite',
+      `framework root ${frameworkRepo} has an unreadable ${INSTALLED_FRAMEWORK_MARKER}: ${(error as Error).message}`,
+    );
+  }
+  const sha = (parsed as { sha?: unknown } | null)?.sha;
+  if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha)) {
+    throw new YeahError(
+      'prerequisite',
+      `framework root ${frameworkRepo} has an invalid ${INSTALLED_FRAMEWORK_MARKER}: expected {"sha":"<40 hex>"}`,
+    );
+  }
+  return sha;
+}
+
 // A commit this checkout must hold. Read back rather than trusted: a record naming
 // a commit the checkout no longer has is a prerequisite failure, not drift.
 function resolveInRepo(frameworkRepo: string, rev: string, what: string): string {
   if (!exists(frameworkRepo) || !fs.statSync(frameworkRepo).isDirectory()) {
     throw new YeahError('prerequisite', `framework checkout ${frameworkRepo} is not a directory`);
+  }
+  // An installed release root is not a git checkout. It carries exactly one
+  // commit, named in its marker, and every ref resolves to that commit.
+  const installed = installedFrameworkSha(frameworkRepo);
+  if (installed !== null) {
+    const wanted = rev.replace(/\^\{commit\}$/, '');
+    if (wanted === installed || wanted === shortShaOf(installed)) return installed;
+    // An installed root holds exactly one commit, so a symbolic ref (`main`,
+    // `HEAD`) names that commit too. Only a *different* concrete sha is a miss.
+    const looksLikeSha = /^[0-9a-f]{7,40}$/i.test(wanted);
+    if (!looksLikeSha) return installed;
+    throw new YeahError(
+      'prerequisite',
+      `framework root ${frameworkRepo} is an installed copy of ${shortShaOf(installed)} and does not resolve ${what}`,
+    );
   }
   const resolve = run('git', ['-C', frameworkRepo, 'rev-parse', '--verify', `${rev}^{commit}`]);
   if (resolve.code !== 0) {
@@ -187,17 +244,25 @@ function resolveInRepo(frameworkRepo: string, rev: string, what: string): string
 function payloadOf(frameworkRepo: string, sha: string): RepoPayload {
   const treeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yeah-repo-payload-'));
   try {
-    const archive = path.join(treeDir, 'payload.tar');
-    runOrThrow(
-      'prerequisite',
-      'framework archive',
-      'git',
-      ['-C', frameworkRepo, 'archive', '--format=tar', `--output=${archive}`, sha],
-    );
     const tree = path.join(treeDir, 'tree');
     ensureDir(tree);
-    runOrThrow('prerequisite', 'framework extract', 'tar', ['-xf', archive, '-C', tree]);
-    removeTree(archive);
+    if (installedFrameworkSha(frameworkRepo) !== null) {
+      // Already a plain directory: copy it, so nothing downstream has to care
+      // that the tree did not come out of git. The marker is dropped so the
+      // copied tree holds only payload content, as a git export would.
+      copyTree(frameworkRepo, tree);
+      removeTree(path.join(tree, INSTALLED_FRAMEWORK_MARKER));
+    } else {
+      const archive = path.join(treeDir, 'payload.tar');
+      runOrThrow(
+        'prerequisite',
+        'framework archive',
+        'git',
+        ['-C', frameworkRepo, 'archive', '--format=tar', `--output=${archive}`, sha],
+      );
+      runOrThrow('prerequisite', 'framework extract', 'tar', ['-xf', archive, '-C', tree]);
+      removeTree(archive);
+    }
 
     const entries: RepoEntry[] = [];
     let seed: RepoEntry | null = null;
@@ -515,7 +580,7 @@ function retireEntry(project: string, destRel: string): void {
 export function runInit(context: RepoContext): RepoRun {
   const { project, sink } = context;
   checkNodeFloor(process.versions.node, sink);
-  checkGitAvailable();
+  requireGitUnlessInstalled(context.frameworkRepo);
   assertProject(project);
 
   const payload = payloadAtRef(context.frameworkRepo, context.ref);
@@ -575,12 +640,13 @@ export function runInit(context: RepoContext): RepoRun {
       }
     }
 
-    // R9: no launcher is installed while Gate 4 is open; the first init states the
-    // supported invocation instead. "First" is the run that found no readable
-    // record, because a corrupt record has already lost that guidance.
+    // R9: the launcher is a supported delivery form, so the first init names the
+    // installed invocation and how the bundle that carries it is built. "First" is the
+    // run that found no readable record, because a corrupt record has already lost
+    // that guidance.
     if (!context.dryRun && plan.recordState !== 'valid') {
       sink(
-        `guidance: invoke it as \`node ${path.join(context.frameworkRepo, 'tools', 'yeah', 'cli.ts')} <verb>\`; no launcher or PATH shim is installed while Gate 4 is open`,
+        'guidance: invoke it as `yeah <verb>`; build the bundle with tools/yeah/install-global.ts and put the launcher on PATH with `npm install -g <bundle-dir>`',
       );
     }
 
@@ -602,7 +668,7 @@ export function runInit(context: RepoContext): RepoRun {
 export function runCheck(context: RepoContext): RepoRun {
   const { project, sink } = context;
   checkNodeFloor(process.versions.node, sink);
-  checkGitAvailable();
+  requireGitUnlessInstalled(context.frameworkRepo);
   assertProject(project);
 
   const state = readInitRecord(project);
@@ -671,7 +737,7 @@ export function runCheck(context: RepoContext): RepoRun {
 export function runDiff(context: RepoContext): RepoRun {
   const { project, sink } = context;
   checkNodeFloor(process.versions.node, sink);
-  checkGitAvailable();
+  requireGitUnlessInstalled(context.frameworkRepo);
   assertProject(project);
 
   const payload = payloadAtRef(context.frameworkRepo, context.ref);
