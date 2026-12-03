@@ -64,6 +64,8 @@ On every push to `main`, `.github/workflows/release.yml` runs release-please, wh
 Before 1.0, `feat` bumps the minor version, `fix` the patch version, and a breaking change (`!` or `BREAKING CHANGE:`) the minor version.
 Merging the release PR makes release-please tag `v<x.y.z>` and create the GitHub Release; the same workflow then tests, packs and smoke-installs the tarball from that tag and attaches `yeah.tgz` (the stable name behind the `latest/download` URL) and `dimbrici-yeah-<x.y.z>.tgz` to the release.
 It needs only the workflow's own `GITHUB_TOKEN`; there is no npm account, token, or registry step.
+The tarball job refuses a tag whose commit is not on `main`.
+The release PR is opened with `GITHUB_TOKEN`, so `checks.yml` does not run on it; it only touches `package.json`, `package-lock.json`, `CHANGELOG.md` and the manifest, and `main` requires no status checks, so it merges as is.
 If the tarball job fails, re-run that job, or run the workflow by hand (`workflow_dispatch`) with the release tag to rebuild and re-attach the tarball.
 Pull request titles must be Conventional Commits too, because a squash merge uses the title as the commit release-please reads; the `pr-title` check in `checks.yml` enforces this.
 One-time repository setting: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" must be on, or release-please cannot open its release PR.
