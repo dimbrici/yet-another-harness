@@ -43,6 +43,20 @@ repos:
         # no comments, so the inline allowlist pragma cannot go on that line.
         args: [--exclude-lines, '"bootstrap-sha": "[0-9a-f]{40}"']
 
+  # GitHub Actions. actionlint checks workflow syntax and expressions, and runs
+  # shellcheck over `run:` blocks when shellcheck is on PATH (it is on GitHub's
+  # runners). zizmor audits workflows and dependabot.yml for security problems:
+  # template injection, broad permissions, unpinned actions, persisted credentials.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.32.0
+    hooks:
+      - id: zizmor
+
   - repo: https://github.com/igorshubovych/markdownlint-cli
     rev: v0.50.0
     hooks:
