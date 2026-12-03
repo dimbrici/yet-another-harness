@@ -145,7 +145,7 @@ function trimMessage(message, keep) {
 
 /** Output of commands and tools: bulky, and the model can run the tool again. */
 const TOOL_OUTPUT_ROLES = new Set(["toolResult", "bashExecution"]);
-const isToolOutput = (m) => TOOL_OUTPUT_ROLES.has(m?.role);
+export const isToolOutput = (m) => TOOL_OUTPUT_ROLES.has(m?.role);
 const isAssistant = (m) => m?.role === "assistant";
 const SUMMARY_ROLES = new Set(["compactionSummary", "branchSummary"]);
 const isSummary = (m) => SUMMARY_ROLES.has(m?.role);
@@ -332,9 +332,10 @@ function budgetCut(message, need, store, targetChars, total) {
  * (see PASSES, then the budget passes for user messages and summaries), oldest message first
  * within each pass, outside the protected tail, until it fits or nothing is left to trim.
  * Messages are never removed or reordered. `store`, when given, keeps each cut so it can be
- * retrieved and re-applied on later calls.
+ * retrieved and re-applied on later calls. `pinned(message, index)` names messages that no pass
+ * may touch (see guard.ts).
  */
-export function guardMessages(messages, targetChars = DEFAULT_TARGET_CHARS, store) {
+export function guardMessages(messages, targetChars = DEFAULT_TARGET_CHARS, store, pinned = () => false) {
   if (!Number.isFinite(targetChars) || targetChars <= 0) return messages;
   let total = size(messages);
   if (total <= targetChars) return messages;
@@ -342,7 +343,7 @@ export function guardMessages(messages, targetChars = DEFAULT_TARGET_CHARS, stor
   const limit = Math.max(0, out.length - PROTECTED_TAIL);
   for (const pass of PASSES) {
     for (let i = 0; i < limit && total > targetChars; i++) {
-      if (!pass.applies(out[i])) continue;
+      if (!pass.applies(out[i]) || pinned(out[i], i)) continue;
       const next = pass.trim(out[i], pass.keep);
       if (next === out[i]) continue;
       total += size(next) - size(out[i]);

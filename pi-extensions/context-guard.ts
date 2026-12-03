@@ -76,15 +76,19 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("context", async (event) => {
     const target = resolveTarget(process.env.PI_REQUEST_GUARD_TARGET_CHARS);
-    const messages = guard(event.messages, { target, store });
-    if (messages === event.messages) return undefined;
+    const { messages, mode } = guard(event.messages, { target, store });
+    // "over": still above the hard limit after the emergency cut, sent as it is. Logged even when nothing changed.
+    const unchanged = messages === event.messages;
+    if (unchanged && mode !== "over") return undefined;
     try {
+      const size = requestSize(event.messages);
+      const what = unchanged ? `over ${size} chars (nothing cuttable)` : `trimmed ${size} -> ${requestSize(messages)} chars`;
       appendFileSync(
         join(homedir(), ".pi", "agent", "request-guard.log"),
-        `${new Date().toISOString()} pid=${process.pid} cwd=${process.cwd()} trimmed ${requestSize(event.messages)} -> ${requestSize(messages)} chars retrievals=${store.retrievals} mode=${(store as any).lastMode ?? "-"}\n`,
+        `${new Date().toISOString()} pid=${process.pid} cwd=${process.cwd()} ${what} retrievals=${store.retrievals} mode=${mode}\n`,
       );
     } catch {}
-    return { messages };
+    return messages === event.messages ? undefined : { messages };
   });
 
   pi.registerTool({

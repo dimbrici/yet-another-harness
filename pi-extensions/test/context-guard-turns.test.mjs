@@ -5,6 +5,14 @@ import { HARD_LIMIT_CHARS, guard, requestSize } from "../lib/context-guard/guard
 import { REASONING_TRIMMED } from "../lib/context-guard/trim.ts";
 import { Store } from "../lib/context-guard/store.ts";
 
+/** guard() returns { messages, mode }: the tests take the messages, and read the mode of the last call. */
+let lastMode;
+const runGuard = (messages, options) => {
+  const result = guard(messages, options);
+  lastMode = result.mode;
+  return result.messages;
+};
+
 /** Fake compressors: each returns a fixed short string, so tests do not depend on the real ones. */
 const fake = { code: () => "CODE", json: () => "JSON", listing: () => "LIST", log: () => "LOG" };
 const TARGET = 60_000;
@@ -47,7 +55,7 @@ describe("guard turn rule: signatures and frozen turns", () => {
     const store = new Store();
     const check = signatureChecker();
     const conv = [user("task one")];
-    const request = () => check(guard(clone(conv), { target: TARGET, store, compressors: fake }));
+    const request = () => check(runGuard(clone(conv), { target: TARGET, store, compressors: fake }));
     request();
     let n = 0;
     for (let k = 0; k < 3; k++) { conv.push(...pair(++n)); request(); }
@@ -64,12 +72,12 @@ describe("guard turn rule: signatures and frozen turns", () => {
     const history = [user("start"), ...pair(1), ...pair(2), ...pair(3), ...pair(4), { role: "assistant", content: [{ type: "text", text: "done" }] }, user("now")];
     const t = history.length - 1;
     const conv = history.slice();
-    const outs = [guard(clone(conv), { target: TARGET, store, compressors: fake })];
-    assert.equal(store.lastMode, "turn");
+    const outs = [runGuard(clone(conv), { target: TARGET, store, compressors: fake })];
+    assert.equal(lastMode, "turn");
     for (let k = 0; k < 4; k++) {
       conv.push(...pair(10 + k));
-      outs.push(guard(clone(conv), { target: TARGET, store, compressors: fake }));
-      assert.equal(store.lastMode, "reuse");
+      outs.push(runGuard(clone(conv), { target: TARGET, store, compressors: fake }));
+      assert.equal(lastMode, "reuse");
     }
     assert.ok(cutIndices(outs[0], history).some((i) => i < t), "the first turn request must cut the history");
     for (const out of outs) {
@@ -81,12 +89,12 @@ describe("guard turn rule: signatures and frozen turns", () => {
     const store = new Store();
     const done = { role: "assistant", content: [{ type: "text", text: "done" }] };
     const conv = [user("start"), ...pair(1), ...pair(2), ...pair(3), ...pair(4), ...pair(5), ...pair(6), ...pair(7), ...pair(8), done, user("turn two")];
-    const outA = guard(clone(conv), { target: TARGET, store, compressors: fake });
+    const outA = runGuard(clone(conv), { target: TARGET, store, compressors: fake });
     const cutA = cutIndices(outA, conv);
     assert.ok(cutA.length > 0, "turn two must cut old tool output");
     for (let k = 9; k <= 12; k++) conv.push(...pair(k));
     conv.push(done, user("turn three"));
-    const outB = guard(clone(conv), { target: TARGET, store, compressors: fake });
+    const outB = runGuard(clone(conv), { target: TARGET, store, compressors: fake });
     for (const i of cutA) assert.ok(isCut(outB, conv, i), `index ${i} cut in turn two must stay cut in turn three`);
     assert.ok(cutIndices(outB, conv).length > cutA.length, "turn three must cut more");
     assert.ok(requestSize(outB) < requestSize(conv), "the request is smaller than the raw history");
@@ -108,7 +116,7 @@ describe("guard turn rule: signatures and frozen turns", () => {
       { role: "assistant", content: [{ type: "text", text: "done" }] },                                        // 15
       user("next"),                                                                                            // 16
     ];
-    const out = guard(clone(messages), { target: 80_000, store, compressors: fake });
+    const out = runGuard(clone(messages), { target: 80_000, store, compressors: fake });
     assert.ok(isCut(out, messages, 2), "the first tool result must be cut for this test to mean anything");
     assert.ok(requestSize(out) <= 80_000);
     // Before the first changed message: signed thinking is kept.
@@ -136,39 +144,55 @@ describe("guard turn rule: signatures and frozen turns", () => {
   it("no user message: mode none, nothing is cut", () => {
     const store = new Store();
     const messages = [thinkingCall(1), toolLog(1), thinkingCall(2), toolLog(2), thinkingCall(3), toolLog(3)];
-    const out = guard(messages, { target: TARGET, store, compressors: fake });
+    const out = runGuard(messages, { target: TARGET, store, compressors: fake });
     assert.equal(out, messages);
-    assert.equal(store.lastMode, "none");
+    assert.equal(lastMode, "none");
   });
 
-  it("emergency: one turn past the hard limit is re-cut, then the next request reuses that result", () => {
+  it("emergency: a signed turn past the hard limit keeps its newest result, is sent over the limit, and is reported", () => {
     const store = new Store();
     const hardLimit = 80_000;
     const conv = [user("start")];
-    const guardNow = () => guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit });
+    const guardNow = () => runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit });
     for (let k = 1; k <= 4; k++) {
       conv.push(...pair(k));
       guardNow();
-      assert.equal(store.lastMode, k === 1 ? "turn" : "reuse");
+      assert.equal(lastMode, k === 1 ? "turn" : "reuse");
     }
     conv.push(...pair(5));
     const emergency = guardNow();
-    assert.equal(store.lastMode, "emergency");
+    assert.equal(lastMode, "over");
+    assert.ok(requestSize(emergency) > hardLimit, "the newest result is the latest step's, so nothing is cut to fit");
+    assert.equal(json(emergency[conv.length - 1]), json(conv[conv.length - 1]), "the newest result is byte-identical");
+  });
+
+  it("emergency: an unsigned turn that fits after the emergency cut is reused, byte for byte, by the next request of the turn", () => {
+    const store = new Store();
+    const hardLimit = 60_000;
+    const unsignedPair = (k) => [
+      { role: "assistant", content: [{ type: "toolCall", id: `c${k}`, name: "bash", arguments: { command: `run ${k}` } }] },
+      toolLog(k),
+    ];
+    const conv = [user("start")];
+    for (let k = 1; k <= 5; k++) conv.push(...unsignedPair(k));
+    const guardNow = () => runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit });
+    const emergency = guardNow();
+    assert.equal(lastMode, "emergency");
     assert.ok(requestSize(emergency) <= hardLimit, "the emergency result must fit the hard limit");
     assert.ok(cutIndices(emergency, conv).length > 0);
 
-    // A small follow-up keeps the frozen result within the hard limit, so it is reused.
+    // A small follow-up in the same turn keeps the frozen result within the hard limit, so it is reused.
     conv.push({ role: "assistant", content: [{ type: "text", text: "ok" }] }, { role: "toolResult", toolCallId: "t", toolName: "bash", content: [{ type: "text", text: "done" }], isError: false });
     const next = guardNow();
-    assert.equal(store.lastMode, "reuse");
+    assert.equal(lastMode, "reuse");
     assert.deepEqual(next.slice(0, emergency.length), emergency);
   });
 
   it("under target: the same reference is returned", () => {
     const store = new Store();
     const messages = [user("start"), thinkingCall(1), toolLog(1), user("next")];
-    assert.equal(guard(messages, { target: 1_000_000, store, compressors: fake }), messages);
-    assert.equal(guard(messages, { target: 1_000_000, store, compressors: fake }), messages);
+    assert.equal(runGuard(messages, { target: 1_000_000, store, compressors: fake }), messages);
+    assert.equal(runGuard(messages, { target: 1_000_000, store, compressors: fake }), messages);
   });
 });
 
@@ -187,8 +211,8 @@ describe("guard fix round 2", () => {
     const store = new Store();
     const conv = [user("go")];
     for (let n = 1; n <= 4; n++) conv.push(thinkingCall(n), toolLog(n, 240));
-    const out = guard(clone(conv), { target: 20_000, store, compressors: fake, hardLimit: 30_000 });
-    assert.equal(store.lastMode, "emergency");
+    const out = runGuard(clone(conv), { target: 20_000, store, compressors: fake, hardLimit: 30_000 });
+    assert.equal(lastMode, "over");
     const currentAssistants = conv.map((m, i) => [m, i]).filter(([m, i]) => i > 0 && m.role === "assistant");
     for (const [m, i] of currentAssistants) {
       assert.ok(hasSigned(out[i]), `assistant ${i} must keep its signed thinking`);
@@ -203,10 +227,10 @@ describe("guard fix round 2", () => {
     let n = 0;
     for (let ev = 0; ev < 3; ev++) {
       conv.push({ role: "assistant", content: [{ type: "text", text: "done" }] }, relayEvent(ev));
-      const out = guard(clone(conv), { target: TARGET, store, compressors: fake });
-      assert.equal(store.lastMode, "turn", `relay event ${ev} must start a turn`);
+      const out = runGuard(clone(conv), { target: TARGET, store, compressors: fake });
+      assert.equal(lastMode, "turn", `relay event ${ev} must start a turn`);
       if (ev > 0) assert.ok(requestSize(out) < requestSize(conv), `relay event ${ev} must cut old tool output`);
-      for (let k = 0; k < 4; k++) { conv.push(...pair(++n)); guard(clone(conv), { target: TARGET, store, compressors: fake }); }
+      for (let k = 0; k < 4; k++) { conv.push(...pair(++n)); runGuard(clone(conv), { target: TARGET, store, compressors: fake }); }
     }
   });
 
@@ -214,11 +238,11 @@ describe("guard fix round 2", () => {
     const store = new Store();
     const conv = [];
     for (let n = 1; n <= 6; n++) conv.push(...pair(n));
-    const first = guard(clone(conv), { target: TARGET, store, compressors: fake });
+    const first = runGuard(clone(conv), { target: TARGET, store, compressors: fake });
     assert.ok(requestSize(first) <= TARGET, "the fallback cut must reach the target");
     conv.push(...pair(7));
-    const second = guard(clone(conv), { target: TARGET, store, compressors: fake });
-    assert.equal(store.lastMode, "reuse");
+    const second = runGuard(clone(conv), { target: TARGET, store, compressors: fake });
+    assert.equal(lastMode, "reuse");
     assert.deepEqual(second.slice(0, first.length), first);
   });
 
@@ -226,11 +250,11 @@ describe("guard fix round 2", () => {
     const store = new Store();
     const m1 = [user("hi")];
     const a = clone(m1);
-    assert.equal(guard(a, { target: TARGET, store, compressors: fake }), a);
+    assert.equal(runGuard(a, { target: TARGET, store, compressors: fake }), a);
     const m2 = [user("hi"), { role: "assistant", content: [{ type: "text", text: "ok" }] }, { role: "toolResult", toolCallId: "x", toolName: "bash", content: [{ type: "text", text: "y" }], isError: false }];
     const b = clone(m2);
-    assert.equal(guard(b, { target: TARGET, store, compressors: fake }), b);
-    assert.equal(store.lastMode, "reuse");
+    assert.equal(runGuard(b, { target: TARGET, store, compressors: fake }), b);
+    assert.equal(lastMode, "reuse");
   });
 });
 
@@ -255,21 +279,22 @@ describe("guard fix round 3", () => {
       let last;
       for (let n = 1; n <= 12; n++) {
         conv.push(callWith(n, { api, sig }), toolLog(n));
-        last = guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
+        last = runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
       }
       assert.ok(requestSize(last) <= 80_000, `${api}: ${requestSize(last)} chars`);
     }
   });
 
-  it("A: with Anthropic-signed thinking the long turn keeps every signed block and stays under the limit", () => {
+  it("A: with Anthropic-signed thinking the long turn keeps every signed block and its newest result, and is reported over the limit", () => {
     const store = new Store();
     const conv = [user("go")];
     let last;
     for (let n = 1; n <= 12; n++) {
       conv.push(callWith(n), toolLog(n));
-      last = guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
+      last = runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
     }
-    assert.ok(requestSize(last) <= 80_000, `${requestSize(last)} chars`);
+    assert.equal(lastMode, "over");
+    assert.equal(json(last[conv.length - 1]), json(conv[conv.length - 1]), "the newest result is byte-identical");
     for (const m of last.filter((x) => x.role === "assistant")) assert.ok(hasSigned(m), "every signed block is kept");
   });
 
@@ -278,13 +303,13 @@ describe("guard fix round 3", () => {
     const history = [user("start"), ...pair(1), ...pair(2), ...pair(3), ...pair(4), user("turn two")];
     const t = history.length - 1;
     const conv = history.slice();
-    const first = guard(clone(conv), { target: TARGET, store, compressors: fake });
-    assert.equal(store.lastMode, "turn");
+    const first = runGuard(clone(conv), { target: TARGET, store, compressors: fake });
+    assert.equal(lastMode, "turn");
     conv.push(callWith(10), toolLog(10));
-    guard(clone(conv), { target: TARGET, store, compressors: fake });
+    runGuard(clone(conv), { target: TARGET, store, compressors: fake });
     conv.push(user("steer: also check X"));
-    const out = guard(clone(conv), { target: TARGET, store, compressors: fake });
-    assert.equal(store.lastMode, "reuse");
+    const out = runGuard(clone(conv), { target: TARGET, store, compressors: fake });
+    assert.equal(lastMode, "reuse");
     assert.equal(json(out.slice(0, t + 1)), json(first.slice(0, t + 1)));
     const ai = conv.length - 3;
     assert.deepEqual(out[ai].content.map((b) => b.type), ["thinking", "toolCall"]);
@@ -300,13 +325,13 @@ describe("guard fix round 3", () => {
     const heads = [];
     const modes = [];
     for (let n = 5; n <= 14; n++) {
-      if (n === 5) guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 150_000 });
+      if (n === 5) runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 150_000 });
       conv.push(...pair(n));
-      const out = guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 150_000 });
+      const out = runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 150_000 });
       heads.push(json(out.slice(0, u)));
-      modes.push(store.lastMode);
+      modes.push(lastMode);
     }
-    assert.ok(modes.includes("emergency"), "the scenario must reach the emergency stage");
+    assert.ok(modes.some((m) => m === "emergency" || m === "over"), "the scenario must reach the emergency stage");
     assert.ok(heads.every((h) => h === heads[0]), "the head must stay byte-identical");
   });
 
@@ -317,8 +342,8 @@ describe("guard fix round 3", () => {
     let emergencies = 0;
     for (let n = 1; n <= 12; n++) {
       conv.push(callWith(n, { sig: null }), toolLog(n));
-      last = guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
-      if (store.lastMode === "emergency") emergencies++;
+      last = runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
+      if (lastMode === "emergency") emergencies++;
       assert.ok(requestSize(last) <= 80_000, `request ${n}: ${requestSize(last)} chars`);
     }
     assert.ok(emergencies > 0, "the scenario must reach the emergency stage");
@@ -328,13 +353,13 @@ describe("guard fix round 3", () => {
     const store = new Store();
     const conv = [];
     for (let n = 1; n <= 3; n++) conv.push(callWith(n, { sig: null }), toolLog(n));
-    guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
+    runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
     let last;
     for (let n = 4; n <= 5; n++) {
       conv.push(callWith(n, { sig: null }), toolLog(n));
-      last = guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
+      last = runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
     }
-    assert.equal(store.lastMode, "emergency");
+    assert.equal(lastMode, "emergency");
     assert.ok(requestSize(last) <= 80_000, `${requestSize(last)} chars`);
   });
 });
@@ -367,7 +392,7 @@ describe("guard fix round 4", () => {
   it("P11: a finished turn's signed final answer keeps the bytes before it when a later turn starts", () => {
     const store = new Store();
     const check = signatureChecker();
-    const req = (conv) => check(guard(clone(conv), { target: TARGET, store, compressors: fake }));
+    const req = (conv) => check(runGuard(clone(conv), { target: TARGET, store, compressors: fake }));
     const fin = (n) => ({ role: "assistant", api: ANTH, content: [{ type: "thinking", thinking: "wrap", thinkingSignature: `final${n}` }, { type: "text", text: "done" }] });
     const conv = [user("one")];
     let n = 0;
@@ -386,15 +411,15 @@ describe("guard fix round 4", () => {
     const conv = [];
     for (let k = 0; k < 10; k++) conv.push(user("q" + k), { role: "assistant", api, content: [{ type: "text", text: ("answer " + k + " ").repeat(900) }] });
     conv.push(user("now"));
-    guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
+    runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
     const reasoning = { type: "thinking", thinking: "plan", thinkingSignature: JSON.stringify({ type: "reasoning", id: "rs_1", encrypted_content: "x" }) };
     const calls = Array.from({ length: 7 }, (_, i) => ({ type: "toolCall", id: `call_${i}|fc_${i}`, name: "read", arguments: { path: `f${i}` } }));
     const inFlight = { role: "assistant", api, content: [reasoning, ...calls] };
     const ai = conv.length;
     conv.push(inFlight);
     for (let i = 0; i < 7; i++) conv.push({ role: "toolResult", toolCallId: `call_${i}|fc_${i}`, toolName: "read", content: [{ type: "text", text: "x".repeat(4000) }], isError: false });
-    const out = guard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
-    assert.equal(store.lastMode, "emergency");
+    const out = runGuard(clone(conv), { target: TARGET, store, compressors: fake, hardLimit: 80_000 });
+    assert.equal(lastMode, "emergency");
     assert.equal(json(out[ai]), json(inFlight));
     assert.ok(requestSize(out) < requestSize(conv), "the request shrinks");
   });
