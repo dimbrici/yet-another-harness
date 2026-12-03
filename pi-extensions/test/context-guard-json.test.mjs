@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compress } from '../lib/context-guard/compress/json.mjs';
+import { compress } from '../lib/context-guard/compress/json.ts';
 
 // Test data helpers. Values are chosen so that no item is an accidental
 // "odd" item unless a test deliberately makes it one.

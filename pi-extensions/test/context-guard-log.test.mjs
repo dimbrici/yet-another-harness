@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { compress } from "../lib/context-guard/compress/log.mjs";
+import { compress } from "../lib/context-guard/compress/log.ts";
 
 // Digit-free, distinct labels so the default digit normalisation does not merge lines.
 const L = (i) => String(i).replace(/\d/g, (d) => "abcdefghij"[d]);

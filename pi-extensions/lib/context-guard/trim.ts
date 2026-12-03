@@ -11,7 +11,7 @@
  * lines, a reversible id in the marker, and the same cut again on later requests, so the
  * prompt prefix stays stable. Old observational-memory reflections go first.
  */
-import { hashId } from "./store.mjs";
+import { hashId } from "./store.ts";
 
 export const DEFAULT_TARGET_CHARS = 150_000;
 /** Newest messages left untouched: the model needs its latest turn and tool results intact. */

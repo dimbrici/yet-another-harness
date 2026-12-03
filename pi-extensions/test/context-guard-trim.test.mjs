@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DEFAULT_TARGET_CHARS, PROTECTED_TAIL, REASONING_TRIMMED, guardMessages, resolveTarget, trimMarker } from "../lib/context-guard/trim.mjs";
-import * as trim from "../lib/context-guard/trim.mjs";
-import { Store, hashId } from "../lib/context-guard/store.mjs";
-import { retrieve } from "../lib/context-guard/retrieve.mjs";
+import { DEFAULT_TARGET_CHARS, PROTECTED_TAIL, REASONING_TRIMMED, guardMessages, resolveTarget, trimMarker } from "../lib/context-guard/trim.ts";
+import * as trim from "../lib/context-guard/trim.ts";
+import { Store, hashId } from "../lib/context-guard/store.ts";
+import { retrieve } from "../lib/context-guard/retrieve.ts";
 import { registerHooks } from "node:module";
 
 const big = (n, ch = "x") => ch.repeat(n);
@@ -243,14 +243,14 @@ describe("details are not sent to the model", () => {
 
 describe("requestSize", () => {
   it("counts only what reaches the model: pi metadata is left out", async () => {
-    const { requestSize } = await import("../lib/context-guard/trim.mjs");
+    const { requestSize } = await import("../lib/context-guard/trim.ts");
     const bare = { role: "assistant", content: [{ type: "text", text: "hi" }] };
     const withMeta = { ...bare, usage: { input: 1, output: 2, cost: { total: 3 } }, responseId: "r".repeat(100), timestamp: 1, model: "m", api: "a", provider: "p", stopReason: "stop", details: { big: "x".repeat(1000) } };
     assert.equal(requestSize([withMeta]), requestSize([bare]));
   });
 
   it("still counts metadata-named keys nested inside content, such as tool arguments", async () => {
-    const { requestSize } = await import("../lib/context-guard/trim.mjs");
+    const { requestSize } = await import("../lib/context-guard/trim.ts");
     const call = (args) => ({ role: "assistant", content: [{ type: "toolCall", id: "c", name: "t", arguments: args }] });
     const small = requestSize([call({ a: "" })]);
     const nested = requestSize([call({ a: "", model: "x".repeat(100), details: "y".repeat(100) })]);

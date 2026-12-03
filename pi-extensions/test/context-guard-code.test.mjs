@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { compress } from "../lib/context-guard/compress/code.mjs";
+import { compress } from "../lib/context-guard/compress/code.ts";
 
 const JS_FILE = [
   'import fs from "node:fs";',
