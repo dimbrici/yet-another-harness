@@ -1,5 +1,5 @@
 /** Serves text that compressed out of older messages back to the model (context_retrieve). */
-import { hashId } from "./store.mjs";
+import { hashId } from "./store.ts";
 
 export const RETRIEVE_MAX_CHARS = 20_000;
 const CONTEXT = 3;

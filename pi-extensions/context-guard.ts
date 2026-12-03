@@ -2,8 +2,8 @@
  * Keep each request under the ~280 KB body limit of api.commandcode.ai. Old large tool
  * output is replaced by a short summary and a [compressed …] marker; the original stays
  * in memory and the model can fetch any part of it back with context_retrieve (see
- * lib/context-guard/guard.mjs). Oversized text that cannot be compressed is trimmed (see
- * lib/context-guard/trim.mjs): user messages and summaries are cut only as far as needed, on
+ * lib/context-guard/guard.ts). Oversized text that cannot be compressed is trimmed (see
+ * lib/context-guard/trim.ts): user messages and summaries are cut only as far as needed, on
  * whole lines, with the cut kept for later requests and retrievable by id (old observational-
  * memory reflections go first). Rewrites only the outgoing request; the session file is never
  * modified.
@@ -27,10 +27,10 @@ import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
-import { guard, requestSize } from "./lib/context-guard/guard.mjs";
-import { retrieve } from "./lib/context-guard/retrieve.mjs";
-import { Store } from "./lib/context-guard/store.mjs";
-import { resolveTarget } from "./lib/context-guard/trim.mjs";
+import { guard, requestSize } from "./lib/context-guard/guard.ts";
+import { retrieve } from "./lib/context-guard/retrieve.ts";
+import { Store } from "./lib/context-guard/store.ts";
+import { resolveTarget } from "./lib/context-guard/trim.ts";
 
 /** Every string inside a tool-call argument value, recursively. */
 function* stringsIn(value: any): Generator<string> {

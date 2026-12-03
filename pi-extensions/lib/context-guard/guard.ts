@@ -4,10 +4,10 @@
  * Pure apart from the store passed in. Messages are never removed, reordered or mutated.
  */
 import { createHash } from "node:crypto";
-import { COMPRESSORS } from "./compress/index.mjs";
-import { PROTECTED_TAIL, REASONING_TRIMMED, guardMessages, requestSize } from "./trim.mjs";
-import { route } from "./router.mjs";
-import { hashId } from "./store.mjs";
+import { COMPRESSORS } from "./compress/index.ts";
+import { PROTECTED_TAIL, REASONING_TRIMMED, guardMessages, requestSize } from "./trim.ts";
+import { route } from "./router.ts";
+import { hashId } from "./store.ts";
 
 /** Texts shorter than this are never compressed. */
 export const MIN_COMPRESS_CHARS = 2_000;
@@ -128,7 +128,7 @@ const turnStates = new WeakMap();
  *   2. Above target: compress old tool output (A, oldest first) down to 0.7 × target.
  *   3. Still above: collapse old tool output and tool-call strings to markers (A2, oldest
  *      first) down to 0.7 × target. Collapsed text is retrievable, so nothing is lost.
- *   4. Still above target: the priority trim in trim.mjs (B), which may cut user messages.
+ *   4. Still above target: the priority trim in trim.ts (B), which may cut user messages.
  * The newest PROTECTED_TAIL messages of `list` are never touched. Finally, signed reasoning
  * after the first changed message is dropped (see dropSignedThinking).
  */

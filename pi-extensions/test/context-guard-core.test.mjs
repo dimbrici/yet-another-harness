@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { PROTECTED_TAIL, guardMessages } from "../lib/context-guard/trim.mjs";
-import { MIN_COMPRESS_CHARS, compressText, guard, marker, requestSize } from "../lib/context-guard/guard.mjs";
-import { RETRIEVE_MAX_CHARS, retrieve } from "../lib/context-guard/retrieve.mjs";
-import { Store, hashId } from "../lib/context-guard/store.mjs";
-import { route } from "../lib/context-guard/router.mjs";
+import { PROTECTED_TAIL, guardMessages } from "../lib/context-guard/trim.ts";
+import { MIN_COMPRESS_CHARS, compressText, guard, marker, requestSize } from "../lib/context-guard/guard.ts";
+import { RETRIEVE_MAX_CHARS, retrieve } from "../lib/context-guard/retrieve.ts";
+import { Store, hashId } from "../lib/context-guard/store.ts";
+import { route } from "../lib/context-guard/router.ts";
 
 const big = (n, ch = "x") => ch.repeat(n);
 const toolResult = (n, toolName = "web") => ({

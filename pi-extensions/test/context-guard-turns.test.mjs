@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { HARD_LIMIT_CHARS, guard, requestSize } from "../lib/context-guard/guard.mjs";
-import { REASONING_TRIMMED } from "../lib/context-guard/trim.mjs";
-import { Store } from "../lib/context-guard/store.mjs";
+import { HARD_LIMIT_CHARS, guard, requestSize } from "../lib/context-guard/guard.ts";
+import { REASONING_TRIMMED } from "../lib/context-guard/trim.ts";
+import { Store } from "../lib/context-guard/store.ts";
 
 /** Fake compressors: each returns a fixed short string, so tests do not depend on the real ones. */
 const fake = { code: () => "CODE", json: () => "JSON", listing: () => "LIST", log: () => "LOG" };
