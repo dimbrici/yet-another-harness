@@ -25,3 +25,5 @@ Prohibited actions for this package (live/cluster/Git/network/install/secret/cus
 ## T5 — Delivery
 
 Report path + exact end-marker line (`IMPLEMENTATION_READY_FOR_REVIEW` / `IMPLEMENTATION_BLOCKED` / `BRIEF_REJECTED` per `EXECUTOR_AGENT.md`) + callback line. Risk tier.
+
+The brief tells the executor: the exact marker line is the first line of your final message, and that final message is the report or a summary pointing to the report file. The report file may also carry the marker, but never as the only place it appears. If blocked or asking a question, end the turn with a final message that says so; never stop silently.

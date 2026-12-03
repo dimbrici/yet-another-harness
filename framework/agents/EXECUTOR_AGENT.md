@@ -30,6 +30,8 @@ Every Executor report ends with exactly one marker defined here.
 
 A blocked or rejected report must never end with the ready marker.
 
+The final message of the Executor's turn is what the Orchestrator receives. Its first line is the exact marker line, and the message is the report or a summary pointing to the report file at the brief's report path. The report file may end with the same marker, but the marker never appears only in the file. If the Executor is blocked or has a question, it ends the turn with a final message that says so; it never stops silently.
+
 ## Skills
 
 The Executor cites and applies the code-quality skill:

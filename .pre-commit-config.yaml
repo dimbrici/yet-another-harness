@@ -128,4 +128,4 @@ repos:
         stages: [pre-push, manual]
         entry: >-
           bash -c 'ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh
-          exec node --test pi-extensions/test/*.test.mjs'
+          exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs'
