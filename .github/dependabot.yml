@@ -1,9 +1,14 @@
+# Weekly updates for npm devDependencies and the SHA-pinned GitHub Actions.
+# The cooldown waits a week after a release before proposing it, so a compromised
+# or broken release has time to be noticed and pulled first.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       dev-dependencies:
         dependency-type: development
@@ -11,3 +16,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
