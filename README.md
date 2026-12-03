@@ -76,6 +76,7 @@ Full guide: [docs/releasing.md](docs/releasing.md).
 The tree also includes an advisory [feature exploration skill](framework/skills/feature-exploration/SKILL.md).
 The Orchestrator document routes it: for a vague or consequential request the Orchestrator may offer it, and one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement.
 Its publication does not activate a fourth workflow or grant implementation authority.
+The tree also includes a [PR authoring skill](framework/skills/pr-authoring/SKILL.md) that governs a pull request as a document that teaches: what changed, why, and what else was possible, in plain words with each term of art defined where it first appears, plus a hard rule that nothing in the title, body, or commits describes the tooling that produced the change.
 
 ## Repository tour and ownership
 
