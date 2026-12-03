@@ -39,17 +39,18 @@ Two offline installers ship in this checkout, and neither one deploys extensions
 
 ### Installing `yeah`
 
-- Install: `npm i -g @dimbrici/yeah`.
-- One-off use without installing: `npx @dimbrici/yeah init`.
-- Upgrade: `npm i -g @dimbrici/yeah@latest`.
-- Uninstall: `npm rm -g @dimbrici/yeah`.
+- Install the latest release: `npm i -g https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz`.
+- Install a specific release: `npm i -g https://github.com/dimbrici/yet-another-harness/releases/download/v<x.y.z>/yeah.tgz`.
+- One-off use without installing: `npx -y https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz init`.
+- Upgrade: rerun the install command. Uninstall: `npm rm -g @dimbrici/yeah`.
 
 The package carries the bundled CLI (`dist/yeah.js`) and the repo-mode framework payload under `framework/`, plus `.yeah-framework.json` naming the commit it was built from.
 So an installed `yeah` resolves the same shas a checkout does, and needs no checkout, no git history, and no git binary for `init|check|diff`.
 By default `--framework` is the package itself; `$YEAH_FRAMEWORK` names another framework root, and an explicit `--framework` wins.
 `yeah --version` prints the version and the commit.
 `yeah` needs `node >= 22`; an older runtime exits 3 (`prerequisite`) and names the upgrade.
-Installing from git, `npm i -g github:dimbrici/yet-another-harness#v<x.y.z>`, works only once a git-install path is added; this release ships through the npm registry only.
+Installing straight from git (`npm i -g github:dimbrici/yet-another-harness`) is not supported: npm does not run `prepack` for git installs, so the bundle and marker would be missing.
+The package is not on the npm registry yet; moving there later (with npm trusted publishing) changes only the release workflow and these install lines.
 
 Automated extension deployment is not available: extensions stay machine-home-scoped and `init` never writes an extensions root.
 Existing sync tooling expects the deployed global layout, not this source layout.
@@ -58,11 +59,9 @@ Source files, installed copies, and already loaded extensions can differ.
 
 ### Releasing `yeah`
 
-Bump `version` in `package.json` with `npm version <x.y.z> --no-git-tag-version`.
-Commit the bump, tag that commit `v<x.y.z>`, and push the tag.
-The release workflow checks that the tag equals `v` plus the `package.json` version, runs the suite, and publishes with provenance through npm trusted publishing.
-Before the first tag, the maintainer configures the npm trusted publisher for `@dimbrici/yeah` on npmjs.com (repository `dimbrici/yet-another-harness`, workflow `release.yml`).
-If npmjs.com only allows that once the package exists, the very first version is published once by hand (`npm publish --access public` from a clean checkout of the tag), and every later tag publishes through the workflow.
+Bump `version` in `package.json` with `npm version <x.y.z> --no-git-tag-version`, commit the bump on `main`, then tag that commit and push the tag: `git tag v<x.y.z> && git push origin v<x.y.z>`.
+The pushed tag triggers `.github/workflows/release.yml`, which checks that the tag equals `v` plus the `package.json` version and that the tagged commit is on `main`, runs the suite, packs the tarball, installs and runs it, and creates the GitHub Release with `yeah.tgz` (the stable name behind the `latest/download` URL) and the versioned `dimbrici-yeah-<x.y.z>.tgz` attached.
+It needs only the workflow's own `GITHUB_TOKEN`; there is no npm account, token, or registry step.
 
 The tree also includes an advisory [feature exploration skill](framework/skills/feature-exploration/SKILL.md).
 The Orchestrator document routes it: for a vague or consequential request the Orchestrator may offer it, and one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement.
@@ -83,7 +82,7 @@ commit-message check. Commit messages follow Conventional Commits; see
 The `yeah` suite runs with `npm ci && npm test`; it needs the esbuild devDependency and, for the pack test, npm.
 CI runs it on Node 22 and 24, never in a hook.
 Running the `.ts` sources directly (`node tools/yeah/cli.ts <verb>`, the test suite) needs Node >= 23.6, which runs them with native type stripping; Node 22.18+ also strips types by default, which is what the Node 22 CI leg relies on.
-The user floor for the published package stays `node >= 22`.
+The user floor for the released package stays `node >= 22`.
 
 - Source `framework/agents/` contains role instructions and replaceable routing assignments.
 - Source `framework/workflows/` contains the three workflow rules, current templates, and a historical template.
@@ -122,7 +121,7 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 | `package.json` | Package manifest only for `@dimbrici/yeah`; its `files` list ships the repo-mode payload, not an installed framework path |
 | `LICENSE` | MIT license for the repository and `@dimbrici/yeah`; npm packs it automatically; excluded from runtime payload |
 | `.gitignore` | Repository only; excluded from runtime payload |
-| `.github/workflows/release.yml` | Repository CI only; publishes `@dimbrici/yeah` on `v*` tags; excluded from runtime payload |
+| `.github/workflows/release.yml` | Repository CI only; on `v*` tags attaches the `yeah` tarball to a GitHub Release; excluded from runtime payload |
 | `.github/dependabot.yml` | Repository CI only; Dependabot updates for npm devDependencies and GitHub Actions; excluded from runtime payload |
 | Consumer `.planning/**` | Excluded from this source project's runtime payload; consumer-owned |
 

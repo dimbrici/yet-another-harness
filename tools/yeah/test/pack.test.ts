@@ -186,7 +186,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     const init = sh(bin, ['init', '--project', projectA], { env });
     ok(init, 'yeah init');
     assert.equal(readInitRecordFile(projectA).sha, headSha, 'the init record names the packed commit');
-    assert.match(init.stdout, /guidance: .*npm i -g @dimbrici\/yeah/, 'the first init names the npm package');
+    assert.match(init.stdout, /guidance: .*npm i -g https:\/\/github\.com\/dimbrici\/yet-another-harness\/releases\/latest\/download\/yeah\.tgz/, 'the first init names the release tarball');
     assert.ok(!dry.stdout.includes('is an installed copy of'), `default ref is not noisy: ${dry.stdout}`);
     assert.ok(!init.stdout.includes('is an installed copy of'), `default ref is not noisy: ${init.stdout}`);
 

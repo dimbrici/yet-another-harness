@@ -1,8 +1,8 @@
 // A9: the runtime floor and the installed delivery form.
 //
-// `node >= 22` is the user floor, because the published CLI is bundled JS. An older
+// `node >= 22` is the user floor, because the released CLI is bundled JS. An older
 // runtime exits 3 (`prerequisite`) naming the upgrade. The first init prints the
-// installed invocation of the npm package (`npm i -g @dimbrici/yeah`).
+// install command for the release tarball.
 
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -69,7 +69,7 @@ test('launcher: the first init prints the installed invocation', () => {
       .find((line) => line.startsWith('guidance: '));
     assert.ok(guidance, `no guidance line in: ${first.stdout}`);
     assert.ok(guidance.includes('yeah <verb>'), `guidance names the installed launcher: ${guidance}`);
-    assert.ok(guidance.includes('npm i -g @dimbrici/yeah'), `guidance names the npm package: ${guidance}`);
+    assert.ok(guidance.includes('releases/latest/download/yeah.tgz'), `guidance names the release tarball: ${guidance}`);
     assert.doesNotMatch(guidance, /no launcher/, `guidance claims no prohibition: ${guidance}`);
     assert.doesNotMatch(guidance, /Gate 4/, `guidance no longer cites the retired gate: ${guidance}`);
 

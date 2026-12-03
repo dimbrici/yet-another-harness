@@ -261,7 +261,7 @@ export function collectPayload(repoRoot: string): RepoFile[] {
 
 // The repo-mode payload: everything collectPayload selects except the roots based
 // on the machine home (the extensions root), which repo mode never installs (R8).
-// The published package ships exactly these source paths, so a directory holding
+// The package tarball ships exactly these source paths, so a directory holding
 // only them is a complete repo-mode framework root.
 export function collectRepoPayload(repoRoot: string): RepoFile[] {
   return collect(repoRoot, (root) => root.base !== 'home');

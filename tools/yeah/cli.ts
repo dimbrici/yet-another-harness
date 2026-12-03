@@ -2,8 +2,9 @@
 // or preview the framework payload inside one consumer repository.
 //
 // Direct invocation works from a checkout (`node tools/yeah/cli.ts <verb>`). The
-// published form is the npm package `@dimbrici/yeah` (`npm i -g @dimbrici/yeah`),
-// whose `yeah` bin is `tools/yeah/bin.ts`, bundled to `dist/yeah.js`.
+// released form is the `@dimbrici/yeah` package tarball attached to each GitHub
+// Release (`npm i -g <release asset url>`), whose `yeah` bin is `tools/yeah/bin.ts`,
+// bundled to `dist/yeah.js`.
 //
 // Every machine-home run prints the resolved short sha, including runs that fail.
 // When the ref cannot be resolved at all, it prints `sha=unresolved` and says why.
@@ -299,7 +300,7 @@ function isGitCheckout(dir: string): boolean {
 
 // The payload remote for machine-home verbs: the origin of a git checkout of this
 // package, else the package.json `repository` field. A git checkout without an
-// origin has no remote at all; the package.json fallback is for the published
+// origin has no remote at all; the package.json fallback is for the installed
 // package only, so it never applies to a checkout.
 export function defaultRemote(root: string = packageRoot()): { url: string; source: string } | null {
   if (isGitCheckout(root)) {

@@ -187,7 +187,7 @@ function payloadAtCommit(frameworkRepo: string, sha: string): RepoPayload {
   return payloadOf(frameworkRepo, resolveInRepo(frameworkRepo, sha, `the recorded commit ${sha}`));
 }
 
-// An installed framework root (the published @dimbrici/yeah package) carries this
+// An installed framework root (an installed @dimbrici/yeah release tarball) carries this
 // file instead of git history; `prepack` writes it with the commit the package was
 // built from (tools/yeah/write-marker.ts), and it is read back here rather than
 // resolved through git.
@@ -655,12 +655,12 @@ export function runInit(context: RepoContext): RepoRun {
     }
 
     // R9: the launcher is a supported delivery form, so the first init names the
-    // installed invocation and how to install the published package that carries it.
+    // installed invocation and how to install the release tarball that carries it.
     // "First" is the run that found no readable record, because a corrupt record has
     // already lost that guidance.
     if (!context.dryRun && plan.recordState !== 'valid') {
       sink(
-        'guidance: invoke it as `yeah <verb>`; install it with `npm i -g @dimbrici/yeah`, or run it once with `npx @dimbrici/yeah <verb>`',
+        'guidance: invoke it as `yeah <verb>`; install it with `npm i -g https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz`',
       );
     }
 
