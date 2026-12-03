@@ -668,32 +668,58 @@ def scan_bundle(bundle: Path, credential_file: Path | None) -> list[str]:
     return failures
 
 
-def scan_image(image: str) -> list[str]:
-    """Search an image filesystem for secret shapes; return the failure lines."""
-    failures: list[str] = []
+# GNU grep exits 2 on every path it cannot read, and /proc, /sys and /dev are full
+# of them. Those pseudo-filesystems hold no image content, so the walk skips them
+# instead of reporting their errors as a failed scan.
+PSEUDO_FS_EXCLUDES = ("--exclude-dir=proc", "--exclude-dir=sys", "--exclude-dir=dev")
+
+
+def scan_image(image: str) -> tuple[list[str], list[str]]:
+    """Search an image filesystem for secret shapes.
+
+    Return ``(findings, scan_errors)``. A finding is a grep match. A scan error is
+    a grep run that failed or produced output that does not match its exit code.
+    Both are failures for the caller: an unreadable scan never means a clean image.
+    """
+    findings: list[str] = []
+    scan_errors: list[str] = []
     base = ["run", "--rm", "--platform", PLATFORM, "--entrypoint", "/bin/grep", image]
     for name, pattern in SECRET_PATTERNS:
-        argv = base + ["-rIlE", "-i", "-e", pattern.pattern, "/"]
+        argv = base + ["-rIlE", "-i", *PSEUDO_FS_EXCLUDES, "-e", pattern.pattern, "/"]
         proc = subprocess.run(
             ["docker", *argv], check=False, text=True, capture_output=True
         )
         hits = [line for line in proc.stdout.splitlines() if line.strip()]
-        if proc.returncode not in (0, 1):
-            failures.append(
-                f"{name}: scan failed ({proc.returncode}): {proc.stderr.strip()}"
+        if proc.returncode == 0 and hits:
+            print(f"{name}: {len(hits)} hit(s)")
+            for line in hits:
+                print(f"  {line}")
+            findings.append(f"{image}: {name}: {len(hits)} hit(s)")
+        elif proc.returncode == 1 and not hits:
+            print(f"{name}: no hits")
+        else:
+            # Exit 2 is a grep error; exit 0 without output, or exit 1 with output,
+            # cannot be classified. None of them proves absence, so fail closed.
+            message = (
+                f"{image}: {name}: scan error (exit {proc.returncode}, "
+                f"{len(hits)} unclassified line(s))"
             )
-            continue
-        print(f"{name}: {len(hits)} hit(s)")
-        for line in hits:
-            print(f"  {line}")
-        if hits:
-            failures.append(f"{name}: {len(hits)} hit(s) in {image}")
-    return failures
+            detail = proc.stderr.strip().splitlines()
+            if detail:
+                message = f"{message}: {detail[0]}"
+            print(message)
+            scan_errors.append(message)
+    return findings, scan_errors
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
-    """Scan a saved bundle and/or a built image for credential material."""
-    failures: list[str] = []
+    """Scan a saved bundle and/or a built image for credential material.
+
+    Exit 0 means clean, 1 means findings, 2 means the scan itself failed. A scan
+    error is never folded into a clean result.
+    """
+    findings: list[str] = []
+    scan_errors: list[str] = []
     if args.credential_file:
         credential_file = Path(args.credential_file)
         if not credential_file.is_file():
@@ -703,18 +729,29 @@ def cmd_scan(args: argparse.Namespace) -> int:
         credential_file = None
     if args.bundle:
         print(f"=== bundle {Path(args.bundle).resolve()}")
-        failures += scan_bundle(Path(args.bundle).resolve(), credential_file)
+        findings += scan_bundle(Path(args.bundle).resolve(), credential_file)
     for image in args.image or []:
         print(f"=== image {image}")
-        failures += scan_image(image)
+        image_findings, image_errors = scan_image(image)
+        findings += image_findings
+        scan_errors += image_errors
     if not args.bundle and not args.image:
         die("scan needs --bundle and/or --image", 2)
     scanned = len(list(Path(args.bundle).rglob("*"))) if args.bundle else 0
     scanned += len(args.image or [])
-    if failures:
-        print(f"scan_result=dirty failures={len(failures)}")
-        for failure in failures:
-            print(f"  - {failure}")
+    if scan_errors:
+        print(
+            f"scan_result=scan_error errors={len(scan_errors)} findings={len(findings)}"
+        )
+        for scan_error in scan_errors:
+            print(f"  - scan error: {scan_error}")
+        for finding in findings:
+            print(f"  - {finding}")
+        return 2
+    if findings:
+        print(f"scan_result=dirty failures={len(findings)}")
+        for finding in findings:
+            print(f"  - {finding}")
         return 1
     print(f"scan_result=clean entries={scanned}")
     return 0
