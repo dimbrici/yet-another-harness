@@ -749,7 +749,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
             print(f"  - {finding}")
         return 2
     if findings:
-        print(f"scan_result=dirty failures={len(findings)}")
+        print(f"scan_result=dirty findings={len(findings)}")
         for finding in findings:
             print(f"  - {finding}")
         return 1
