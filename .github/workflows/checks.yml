@@ -141,3 +141,11 @@ jobs:
             echo "::error::PR title is not a Conventional Commit (type(scope)!: subject): $TITLE"
             exit 1
           fi
+
+      - name: Check the PR title and body for AI credit
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          tools/check-commit-message.sh --text "$PR_TITLE"
+          tools/check-commit-message.sh --text "$PR_BODY"
