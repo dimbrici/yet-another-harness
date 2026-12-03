@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { DEFAULT_TARGET_CHARS, PROTECTED_TAIL, REASONING_TRIMMED, guardMessages, resolveTarget, trimMarker } from "../lib/context-guard/trim.mjs";
+import * as trim from "../lib/context-guard/trim.mjs";
+import { Store, hashId } from "../lib/context-guard/store.mjs";
+import { retrieve } from "../lib/context-guard/retrieve.mjs";
+import { registerHooks } from "node:module";
 
 const big = (n, ch = "x") => ch.repeat(n);
 const tool = (n) => ({ role: "toolResult", toolCallId: "c", content: [{ type: "text", text: big(n) }] });
@@ -71,13 +75,16 @@ describe("guardMessages last resort", () => {
     assert.equal(out[1], m[1]);
   });
 
-  it("shortens big tool-call arguments in old turns only", () => {
-    const old = { role: "assistant", content: [{ type: "toolCall", id: "c1", name: "write", arguments: { path: "f", content: big(40_000) } }] };
+  it("keeps tool-call arguments byte-identical while old reasoning is dropped", () => {
+    const args = { path: "f", content: big(40_000) };
+    const old = { role: "assistant", content: [{ type: "thinking", thinking: big(20_000), thinkingSignature: "sig" }, { type: "toolCall", id: "c1", name: "write", arguments: args }] };
     const recent = { role: "assistant", content: [{ type: "toolCall", id: "c9", name: "write", arguments: { content: big(40_000) } }] };
     const m = [old, ...tail().slice(0, 5), recent];
-    const out = guardMessages(m, 30_000);
-    assert.equal(out[0].content[0].arguments.path, "f");
-    assert.ok(out[0].content[0].arguments.content.length < 2_000);
+    const out = guardMessages(m, 50_000);
+    assert.deepEqual(out[0].content.map((b) => b.type), ["toolCall"]);
+    assert.equal(JSON.stringify(out[0].content[0].arguments), JSON.stringify(args));
+    assert.equal(out[0].content[0].arguments.content.length, 40_000);
+    assert.ok(!JSON.stringify(out[0].content[0].arguments).includes("hidden"));
     assert.equal(out[out.length - 1], recent);
   });
 
@@ -153,7 +160,7 @@ describe("text-only roles outside the message content", () => {
       const m = [summary(role, 300_000), ...tail()];
       const out = guardMessages(m, 80_000);
       assert.ok(size(out) <= 80_000, `size ${size(out)}`);
-      assert.match(out[0].summary, /client-side trim/);
+      assert.match(out[0].summary, /chars hidden; search them with context_retrieve id=/);
       assert.equal(out[0].role, role);
       assert.equal(out[0].tokensBefore, 1_000);
     });
@@ -176,7 +183,7 @@ describe("text-only roles outside the message content", () => {
     const out = guardMessages(m, 10_000);
     assert.ok(size(out) <= 10_000, `size ${size(out)}`);
     assert.equal(out[1], u);
-    assert.match(out[0].summary, /client-side trim/);
+    assert.match(out[0].summary, /chars hidden; search them with context_retrieve id=/);
   });
 });
 
@@ -261,5 +268,231 @@ describe("raw string tool-call arguments", () => {
     const m = [raw, ...Array.from({ length: PROTECTED_TAIL }, () => tool(10))];
     const out = guardMessages(m, 5_000);
     assert.equal(out[0].content[0].arguments, raw.content[0].arguments);
+  });
+});
+
+describe("budget cuts of user messages and summaries", () => {
+  const tail = () => Array.from({ length: PROTECTED_TAIL }, () => tool(10));
+  const hex12 = (k) => k.toString(16).padStart(12, "0");
+  const reflectionText = (k) => `reflection ${k} text ${"text ".repeat(37)}`;
+  const omLine = (k) => `[${hex12(k)}] ${reflectionText(k)}`;
+  const omSummary = (reflections, observations = 8) => {
+    const head = "These are condensed memories from earlier in this session.\nKeep them as context.\n\n## Reflections\n";
+    const refl = Array.from({ length: reflections }, (_, k) => omLine(k + 1)).join("\n");
+    const obs = Array.from({ length: observations }, (_, k) => `[${hex12(0x5a0000 + k)}] 2026-12-02T10:00:00.000Z [critical] observation ${k} keep this`).join("\n");
+    return `${head}${refl}\n\n## Observations\n${obs}\n`;
+  };
+  const compSummary = (summary) => ({ role: "compactionSummary", summary, tokensBefore: 1, timestamp: 1 });
+  const omMarkerRe = /\[(\d+) older reflections hidden; [^\]]*? context_retrieve id=([0-9a-f]{10}) grep=/;
+
+  it("drops the oldest OM reflections as whole lines and keeps the header and observations", () => {
+    const summary = omSummary(1500);
+    assert.ok(summary.length > 280_000, `fixture size ${summary.length}`);
+    const m = [compSummary(summary), ...tail()];
+    const out = trim.guardMessages(m, 150_000, new Store());
+    const text = out[0].summary;
+    assert.ok(size(out) <= 150_000, `size ${size(out)}`);
+    assert.ok(text.startsWith("These are condensed memories"));
+    assert.equal(text.slice(text.indexOf("## Observations")), summary.slice(summary.indexOf("## Observations")));
+    const found = omMarkerRe.exec(text);
+    assert.ok(found, "marker with id");
+    assert.equal(found[2], hashId(summary));
+    assert.ok(text.includes(omLine(1500)), "newest reflection kept");
+    assert.ok(!text.includes(omLine(1)), "oldest reflection hidden");
+    const sourceLines = new Set(summary.split("\n"));
+    for (const line of text.split("\n")) {
+      assert.ok(sourceLines.has(line) || /^\[\d+ older reflections hidden;/.test(line), `not a whole line: ${line.slice(0, 40)}`);
+    }
+    assert.ok(text.length > 90_000, `kept ${text.length}`);
+  });
+
+  it("keeps the hidden reflections retrievable by grep", () => {
+    const summary = omSummary(1500);
+    const store = new Store();
+    const out = trim.guardMessages([compSummary(summary), ...tail()], 150_000, store);
+    const id = omMarkerRe.exec(out[0].summary)[2];
+    const back = retrieve({ id, grep: reflectionText(1) }, store, () => []);
+    assert.ok(back.includes(reflectionText(1)), back.slice(0, 200));
+  });
+
+  it("cuts a long multi-line user message on whole lines and keeps it retrievable", () => {
+    const lines = Array.from({ length: 4000 }, (_, k) => `line ${k} ${"u".repeat(40)}`);
+    const text = lines.join("\n");
+    const store = new Store();
+    const m = [{ role: "user", content: [{ type: "text", text }] }, ...tail()];
+    const out = trim.guardMessages(m, 50_000, store);
+    const kept = out[0].content[0].text;
+    assert.ok(size(out) <= 50_000, `size ${size(out)}`);
+    assert.ok(!kept.includes("line 2000 "), "middle line is hidden");
+    const sourceLines = new Set(lines);
+    const markerRe = /^\[… \d+ lines, \d+ chars hidden; search them with context_retrieve id=([0-9a-f]{10}) grep="[^"]*" or lines="[^"]*"\]$/;
+    let id;
+    for (const line of kept.split("\n")) {
+      const hit = markerRe.exec(line);
+      if (hit) { id = hit[1]; continue; }
+      assert.ok(sourceLines.has(line), `not an input line: ${line.slice(0, 40)}`);
+    }
+    assert.equal(id, hashId(text));
+    const back = retrieve({ id, grep: "line 2000 " }, store, () => []);
+    assert.match(back, /line 2000 u/);
+  });
+
+  it("falls back to a character cut with the id marker for one giant line", () => {
+    const text = "g".repeat(200_000);
+    const m = [{ role: "user", content: text }, ...tail()];
+    const out = trim.guardMessages(m, 20_000, new Store());
+    const kept = out[0].content;
+    assert.ok(size(out) <= 20_000, `size ${size(out)}`);
+    assert.ok(kept.startsWith("ggg") && kept.endsWith("ggg"));
+    assert.match(kept, /\[… \d+ lines, \d+ chars hidden; search them with context_retrieve id=[0-9a-f]{10} grep="[^"]*" or lines="[^"]*"\]/);
+    assert.ok(kept.includes(`id=${hashId(text)} grep=`));
+  });
+
+  it("re-applies the stored cut when a later call has slightly larger other messages", () => {
+    const summary = omSummary(1500);
+    const store = new Store();
+    const mk = (extra) => [compSummary(summary), { role: "user", content: [{ type: "text", text: "x".repeat(extra) }] }, ...tail()];
+    const first = trim.guardMessages(mk(1_000), 150_000, store);
+    const second = trim.guardMessages(mk(1_200), 150_000, store);
+    assert.ok(size(second) <= 150_000, `size ${size(second)}`);
+    assert.ok(first[0].summary.length > 90_000, `kept ${first[0].summary.length}`);
+    assert.equal(second[0].summary, first[0].summary);
+  });
+
+  it("cutLines returns the text unchanged when nothing needs cutting", () => {
+    const text = Array.from({ length: 400 }, (_, k) => `row ${k} ${"v".repeat(40)}`).join("\n");
+    assert.equal(trim.cutLines(text, 0, "id"), text);
+    assert.equal(trim.cutLines(text, -5, "id"), text);
+    assert.equal(trim.cutOmSummary(text, 0, "id"), text);
+  });
+
+  it("cutLines keeps at least MIN_KEEP chars when the need is larger than the text", () => {
+    const text = Array.from({ length: 400 }, (_, k) => `row ${String(k).padStart(4, "0")} ${"v".repeat(40)}`).join("\n");
+    const cut = trim.cutLines(text, 1_000_000, "abc");
+    const kept = cut.split("\n").filter((l) => !l.startsWith("[… ")).join("\n");
+    assert.ok(kept.length >= 1_900 && kept.length <= 2_000, `kept ${kept.length}`);
+    assert.match(cut, /\[… \d+ lines, \d+ chars hidden; search them with context_retrieve id=abc grep="[^"]*" or lines="[^"]*"\]/);
+  });
+
+  it("cutOmSummary drops just enough old reflections and keeps the newest one", () => {
+    const summary = omSummary(10);
+    const cut = trim.cutOmSummary(summary, 500, "id1");
+    const found = /\[(\d+) older reflections hidden; /.exec(cut);
+    assert.ok(found, "marker");
+    assert.ok(summary.length - cut.length >= 500, `removed ${summary.length - cut.length}`);
+    assert.ok(cut.includes(omLine(10)));
+    assert.equal(cut.slice(cut.indexOf("## Observations")), summary.slice(summary.indexOf("## Observations")));
+  });
+
+  it("cutOmSummary with a need beyond all but the newest reflection still cuts the rest with cutLines", () => {
+    const summary = omSummary(3);
+    const cut = trim.cutOmSummary(summary, 1_000_000, "id2");
+    assert.match(cut, /\[2 older reflections hidden; /);
+    assert.ok(cut.includes(omLine(3)));
+    assert.ok(cut.length < summary.length);
+  });
+});
+
+describe("budget cut: never longer, marker wording, LRU", () => {
+  const tail = () => Array.from({ length: PROTECTED_TAIL }, () => tool(10));
+  const hex12 = (k) => k.toString(16).padStart(12, "0");
+  const reflectionText = (k) => `reflection ${k} text ${"text ".repeat(37)}`;
+  const compSummary = (summary) => ({ role: "compactionSummary", summary, tokensBefore: 1, timestamp: 1 });
+  const omSummary = (reflections, observations = 8) => {
+    const head = "These are condensed memories from earlier in this session.\nKeep them as context.\n\n## Reflections\n";
+    const refl = Array.from({ length: reflections }, (_, k) => `[${hex12(k + 1)}] ${reflectionText(k + 1)}`).join("\n");
+    const obs = Array.from({ length: observations }, (_, k) => `[${hex12(0x5a0000 + k)}] 2026-12-02T10:00:00.000Z [critical] observation ${k} keep this`).join("\n");
+    return `${head}${refl}\n\n## Observations\n${obs}\n`;
+  };
+
+  it("never returns an OM summary longer than its input", () => {
+    const head = ["# OM", "## Reflections", `[0123456789ab] ${"a".repeat(20)}`, `[0123456789ac] ${"b".repeat(20)}`, "## Observations", ""].join("\n");
+    const text = head + "x".repeat(1670 - head.length);
+    assert.equal(text.length, 1_670);
+    assert.equal(trim.cutOmSummary(text, 10, "abcdef0123"), text);
+  });
+
+  it("leaves a short summary unchanged and stores no trim form for it", () => {
+    const text = ["These are condensed memories.", "## Reflections", `[0123456789ab] ${"a".repeat(20)}`, `[0123456789ac] ${"b".repeat(20)}`, "## Observations", "x".repeat(1600)].join("\n");
+    const store = new Store();
+    const m = [compSummary(text), ...tail()];
+    const out = trim.guardMessages(m, 1_000, store);
+    assert.equal(out[0], m[0]);
+    assert.equal(store.form("trim", hashId(text)), undefined);
+  });
+
+  it("the OM marker tells the model the hidden text may hold what it needs", () => {
+    const out = trim.guardMessages([compSummary(omSummary(1500)), ...tail()], 150_000, new Store());
+    assert.match(out[0].summary, /\[\d+ older reflections hidden; they may hold facts, decisions or codes you need\. Search them with context_retrieve id=[0-9a-f]{10} grep="<word>" before saying something is unknown\]/);
+  });
+
+  it("the generic cut marker says how to search the hidden lines", () => {
+    const text = Array.from({ length: 4000 }, (_, k) => `line ${k} ${"u".repeat(40)}`).join("\n");
+    const out = trim.guardMessages([{ role: "user", content: text }, ...tail()], 50_000, new Store());
+    assert.match(out[0].content, /\[… \d+ lines, \d+ chars hidden; search them with context_retrieve id=[0-9a-f]{10} grep="<word>" or lines="a-b"\]/);
+  });
+
+  it("a reused trim form keeps its original alive while newer originals are added", () => {
+    const store = new Store({ maxOriginals: 3 });
+    const S = omSummary(1500);
+    const first = trim.guardMessages([compSummary(S), ...tail()], 150_000, store);
+    for (let i = 0; i < 6; i++) {
+      const reused = trim.guardMessages([compSummary(S), ...tail()], 150_000, store);
+      assert.equal(reused[0].summary, first[0].summary, `reuse ${i} is the stored form`);
+      const other = `other ${i} ${big(300_000, "o")}`;
+      trim.guardMessages([{ role: "user", content: [{ type: "text", text: other }] }, ...tail()], 150_000, store);
+    }
+    assert.ok(store.original(hashId(S)) !== undefined, "original still stored");
+    assert.match(retrieve({ id: hashId(S), lines: "1-1" }, store, () => []), /^L1: These are condensed memories/);
+  });
+});
+
+describe("extension: retrieval of relay, summary and branch texts after a reload", () => {
+  // context-guard.ts imports "typebox" and pi's package, which are not installed next to this repo:
+  // resolve both to a stub so the real extension file can be loaded and driven.
+  const stub = "data:text/javascript," + encodeURIComponent("export const Type = { Object: (x) => x, String: () => ({}), Optional: (x) => x, Number: () => ({}) };");
+  registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier === "typebox" || specifier.startsWith("@earendil-works/")) return { url: stub, shortCircuit: true, format: "module" };
+      return next(specifier, context);
+    },
+  });
+  const loadExtension = async () => (await import("../context-guard.ts")).default;
+  const connect = async (entries) => {
+    const extension = await loadExtension();
+    const tools = [];
+    extension({ on() {}, registerTool: (t) => tools.push(t) });
+    const retrieveTool = tools.find((t) => t.name === "context_retrieve");
+    const ctx = { sessionManager: { getBranch: () => entries } };
+    return (params) => retrieveTool.execute("call", params, undefined, undefined, ctx).then((r) => r.content[0].text);
+  };
+
+  it("finds the string content of a custom_message entry (relay) after the store forgot it", async () => {
+    const text = `RELAYTOKEN ${"relay body ".repeat(40)}`;
+    const run = await connect([{ type: "custom_message", customType: "relay", content: text, display: true }]);
+    assert.match(await run({ id: hashId(text) }), /RELAYTOKEN/);
+  });
+
+  it("finds the text blocks of a custom_message entry with array content", async () => {
+    const text = `ARRAYTOKEN ${"relay body ".repeat(40)}`;
+    const run = await connect([{ type: "custom_message", customType: "relay", content: [{ type: "text", text }], display: true }]);
+    assert.match(await run({ id: hashId(text) }), /ARRAYTOKEN/);
+  });
+
+  it("finds compaction and branch summaries", async () => {
+    const a = `COMPTOKEN ${"c".repeat(300)}`;
+    const b = `BRANCHTOKEN ${"b".repeat(300)}`;
+    const run = await connect([{ type: "compaction", summary: a }, { type: "branch_summary", summary: b }]);
+    assert.match(await run({ id: hashId(a) }), /COMPTOKEN/);
+    assert.match(await run({ id: hashId(b) }), /BRANCHTOKEN/);
+  });
+
+  it("promptGuidelines tells the model to search hidden text before saying it does not know", async () => {
+    const extension = await loadExtension();
+    const tools = [];
+    extension({ on() {}, registerTool: (t) => tools.push(t) });
+    const guidelines = tools.find((t) => t.name === "context_retrieve").promptGuidelines;
+    assert.equal(guidelines.length, 2);
+    assert.equal(guidelines[1], "If the conversation summary or any message says text is hidden, and the user asks about something you don't see, search the hidden text with context_retrieve (grep) before answering that you don't know.");
   });
 });

@@ -3,8 +3,10 @@
  * output is replaced by a short summary and a [compressed …] marker; the original stays
  * in memory and the model can fetch any part of it back with context_retrieve (see
  * lib/context-guard/guard.mjs). Oversized text that cannot be compressed is trimmed (see
- * lib/context-guard/trim.mjs). Rewrites only the outgoing request; the session file is
- * never modified.
+ * lib/context-guard/trim.mjs): user messages and summaries are cut only as far as needed, on
+ * whole lines, with the cut kept for later requests and retrievable by id (old observational-
+ * memory reflections go first). Rewrites only the outgoing request; the session file is never
+ * modified.
  *
  * PI_REQUEST_GUARD_TARGET_CHARS sets the serialized message size to shrink to
  * (default 150000, 0 disables).
@@ -38,14 +40,26 @@ function* stringsIn(value: any): Generator<string> {
 }
 
 /**
- * Text blocks, bash output and tool-call argument strings of one session entry, for finding a
- * compressed or collapsed original after a reload.
+ * Text blocks, plain-string content, bash output, tool-call argument strings and compaction and
+ * branch summaries of one session entry, for finding a compressed, collapsed or cut original
+ * after a reload.
  */
 function* branchTexts(ctx: any): Generator<string> {
   try {
     for (const entry of ctx.sessionManager.getBranch()) {
+      // Compaction and branch summaries and extension relays are session entries of their own, not messages.
+      if (entry?.type === "compaction" || entry?.type === "branch_summary") {
+        if (typeof entry.summary === "string") yield entry.summary;
+        continue;
+      }
+      if (entry?.type === "custom_message") {
+        if (typeof entry.content === "string") yield entry.content;
+        if (Array.isArray(entry.content)) for (const block of entry.content) if (typeof block?.text === "string") yield block.text;
+        continue;
+      }
       if (entry?.type !== "message") continue;
       const message = entry.message;
+      if (typeof message?.content === "string") yield message.content;
       if (Array.isArray(message?.content)) {
         for (const block of message.content) {
           if (typeof block?.text === "string") yield block.text;
@@ -67,7 +81,7 @@ export default function (pi: ExtensionAPI) {
     try {
       appendFileSync(
         join(homedir(), ".pi", "agent", "request-guard.log"),
-        `${new Date().toISOString()} pid=${process.pid} cwd=${process.cwd()} trimmed ${requestSize(event.messages)} -> ${requestSize(messages)} chars retrievals=${store.retrievals}\n`,
+        `${new Date().toISOString()} pid=${process.pid} cwd=${process.cwd()} trimmed ${requestSize(event.messages)} -> ${requestSize(messages)} chars retrievals=${store.retrievals} mode=${(store as any).lastMode ?? "-"}\n`,
       );
     } catch {}
     return { messages };
@@ -76,8 +90,11 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "context_retrieve",
     label: "Context retrieve",
-    description: "Get back text that was compressed or collapsed out of earlier messages in this conversation. Pass the id from a [compressed …], [old … output …] or [… chars hidden …] marker. Use lines (e.g. \"120-200\", \"120-\" to the end) or grep to fetch only the part you need. Output comes back in pages of about 20000 chars; when a page ends with \"offset=N\", call again with that offset to read the rest.",
-    promptGuidelines: ["Use context_retrieve with the id from a compressed or collapsed marker when you need text that was cut out of an earlier message; pass lines or grep to fetch only what you need, and follow the offset hint to read a long text in pages."],
+    description: "Get back text that was compressed, collapsed or cut out of earlier messages in this conversation. Pass the id from a [compressed …], [old … output …], [… N chars hidden …], [N older reflections hidden …] or [… N lines, M chars hidden …] marker. Use lines (e.g. \"120-200\", \"120-\" to the end) or grep to fetch only the part you need. Output comes back in pages of about 20000 chars; when a page ends with \"offset=N\", call again with that offset to read the rest.",
+    promptGuidelines: [
+      "Use context_retrieve with the id from a compressed or collapsed marker when you need text that was cut out of an earlier message; pass lines or grep to fetch only what you need, and follow the offset hint to read a long text in pages.",
+      "If the conversation summary or any message says text is hidden, and the user asks about something you don't see, search the hidden text with context_retrieve (grep) before answering that you don't know.",
+    ],
     parameters: Type.Object({
       id: Type.String(),
       lines: Type.Optional(Type.String()),

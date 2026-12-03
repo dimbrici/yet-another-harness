@@ -6,7 +6,12 @@
  * (long tool outputs) dies on a retry loop. This shrinks the oldest large text before
  * the request is sent. Messages are never removed or reordered, so every tool call keeps
  * its result. The session file is never modified.
+ *
+ * User messages and summaries are cut only as far as needed (budget passes, below): whole
+ * lines, a reversible id in the marker, and the same cut again on later requests, so the
+ * prompt prefix stays stable. Old observational-memory reflections go first.
  */
+import { hashId } from "./store.mjs";
 
 export const DEFAULT_TARGET_CHARS = 150_000;
 /** Newest messages left untouched: the model needs its latest turn and tool results intact. */
@@ -94,34 +99,15 @@ function trimBlock(block, keep) {
   return block;
 }
 
-/** Shortens long strings inside tool-call arguments (file bodies, patches) of an old turn. */
-function trimArguments(value, keep) {
-  if (typeof value === "string") return value.length >= MIN_TRIM_CHARS ? trimText(value, keep) : value;
-  if (Array.isArray(value)) {
-    let changed = false;
-    const next = value.map((v) => { const t = trimArguments(v, keep); if (t !== v) changed = true; return t; });
-    return changed ? next : value;
-  }
-  if (value && typeof value === "object") {
-    let changed = false;
-    const next = {};
-    for (const [k, v] of Object.entries(value)) { const t = trimArguments(v, keep); if (t !== v) changed = true; next[k] = t; }
-    return changed ? next : value;
-  }
-  return value;
-}
-
-/** Last resort for an old assistant turn: drop reasoning blocks and shorten tool-call arguments. */
-function dropReasoning(message, keep) {
+/**
+ * Last resort for an old assistant turn: drop reasoning blocks. Tool-call arguments are never
+ * rewritten: a model copies a marker in them as a real command or file body.
+ */
+function dropReasoning(message) {
   if (message.role !== "assistant" || !Array.isArray(message.content)) return message;
   let changed = false;
   let content = message.content.flatMap((block) => {
     if (block?.type === "thinking") { changed = true; return []; }
-    // Only object arguments: a raw string (partial JSON from an aborted stream) is left whole.
-    if (block?.type === "toolCall" && block.arguments && typeof block.arguments === "object") {
-      const args = trimArguments(block.arguments, keep);
-      if (args !== block.arguments) { changed = true; return [{ ...block, arguments: args }]; }
-    }
     return [block];
   });
   if (!changed) return message;
@@ -182,18 +168,173 @@ const PASSES = [
   { applies: isAssistant, keep: 600, trim: dropReasoning },
   { applies: isAssistant, keep: 1_500, trim: trimMessage },
   { applies: isAssistant, keep: 600, trim: trimMessage },
-  { applies: isUser, keep: 8_000, trim: trimMessage },
-  { applies: isUser, keep: 3_000, trim: trimMessage },
-  { applies: isSummary, keep: 8_000, trim: trimMessage },
-  { applies: isSummary, keep: 3_000, trim: trimMessage },
 ];
+
+/** Share of the target that budget passes cut down to: a bit more than needed, so the cut holds for many turns. */
+const BAND = 0.7;
+/** A budget cut never keeps less than this many chars of the text. */
+const MIN_KEEP = 2_000;
+/** Room kept free for the cut marker, so a cut of `need` chars removes at least `need`. */
+const MARKER_ROOM = 200;
+const HEAD_SHARE = 0.7;
+const REFLECTION_LINE = /^\[[0-9a-f]{12}\] /;
+const OM_HEADER = "## Reflections";
+
+/** Marker for a cut that drops whole lines (or characters of one line). */
+function cutMarker(lines, chars, id) {
+  return `[… ${lines} lines, ${chars} chars hidden; search them with context_retrieve id=${id} grep="<word>" or lines="a-b"]`;
+}
+
+/** Marker for OM reflections dropped from the "## Reflections" section. */
+function omMarker(count, id) {
+  return `[${count} older reflections hidden; they may hold facts, decisions or codes you need. Search them with context_retrieve id=${id} grep="<word>" before saying something is unknown]`;
+}
+
+/** Keeps head and tail characters around one marker, cut at character positions (no line breaks to use). */
+function charCut(text, kept, id) {
+  const headLen = Math.floor(kept * HEAD_SHARE);
+  const tailLen = kept - headLen;
+  const hidden = text.slice(headLen, text.length - tailLen);
+  return `${text.slice(0, headLen)}\n${cutMarker(hidden.split("\n").length, hidden.length, id)}\n${text.slice(text.length - tailLen)}`;
+}
+
+/** Chars to keep when cutting `need` chars off a text of `length` chars. */
+function keptFor(length, need) {
+  return Math.max(MIN_KEEP, length - need - MARKER_ROOM);
+}
+
+/**
+ * Removes at least `need` chars from `text` by dropping whole lines from the middle (about 70%
+ * of what is kept comes from the head, 30% from the tail) and putting one marker in their
+ * place. Every other line of the result is an exact line of the input. A text with no usable
+ * line breaks is cut by characters instead. Returns `text` itself when nothing can be cut.
+ */
+export function cutLines(text, need, id) {
+  const cut = cutLinesRaw(text, need, id);
+  return cut.length < text.length ? cut : text;
+}
+
+function cutLinesRaw(text, need, id) {
+  if (!(need > 0)) return text;
+  const kept = keptFor(text.length, need);
+  if (kept >= text.length) return text;
+  const lines = text.split("\n");
+  const headBudget = Math.floor(kept * HEAD_SHARE);
+  const tailBudget = kept - headBudget;
+  let headN = 0;
+  let headLen = 0;
+  while (headN < lines.length && headLen + lines[headN].length + 1 <= headBudget) headLen += lines[headN++].length + 1;
+  let tailN = 0;
+  let tailLen = 0;
+  while (tailN < lines.length - headN && tailLen + lines[lines.length - 1 - tailN].length + 1 <= tailBudget) {
+    tailLen += lines[lines.length - 1 - tailN].length + 1;
+    tailN++;
+  }
+  if (headN === 0 && tailN === 0) return charCut(text, kept, id);
+  const hiddenN = lines.length - headN - tailN;
+  if (hiddenN <= 0) return charCut(text, kept, id);
+  const hidden = lines.slice(headN, lines.length - tailN).join("\n");
+  const marker = cutMarker(hiddenN, hidden.length, id);
+  return [...lines.slice(0, headN), marker, ...lines.slice(lines.length - tailN)].join("\n");
+}
+
+/**
+ * Cuts an observational-memory summary: the oldest reflection lines go first, one marker line
+ * takes their place right after the "## Reflections" header (after an optional note line that
+ * starts with "("), and the newest reflection stays. The header, the instructions and the whole
+ * "## Observations" section are not touched. When dropping every reflection but the newest is
+ * still not enough, cutLines takes the rest. Text without at least two reflection lines is
+ * handed to cutLines.
+ */
+export function cutOmSummary(text, need, id) {
+  const cut = cutOmSummaryRaw(text, need, id);
+  return cut.length < text.length ? cut : text;
+}
+
+function cutOmSummaryRaw(text, need, id) {
+  if (!(need > 0)) return text;
+  const lines = text.split("\n");
+  const header = lines.indexOf(OM_HEADER);
+  if (header < 0) return cutLines(text, need, id);
+  let end = header + 1;
+  while (end < lines.length && !lines[end].startsWith("## ")) end++;
+  let first = header + 1;
+  if (first < end && lines[first].startsWith("(")) first++;
+  const reflections = [];
+  for (let k = first; k < end; k++) if (REFLECTION_LINE.test(lines[k])) reflections.push(k);
+  if (reflections.length < 2) return cutLines(text, need, id);
+
+  let dropped = 0;
+  let removed = 0;
+  let enough = false;
+  while (dropped < reflections.length - 1) {
+    removed += lines[reflections[dropped]].length + 1;
+    dropped++;
+    if (removed - omMarker(dropped, id).length - 1 >= need) { enough = true; break; }
+  }
+  const gone = new Set(reflections.slice(0, dropped));
+  const marker = omMarker(dropped, id);
+  const out = [];
+  lines.forEach((line, k) => {
+    if (k === first) out.push(marker);
+    if (!gone.has(k)) out.push(line);
+  });
+  const result = out.join("\n");
+  if (enough) return result;
+  const saved = removed - marker.length - 1;
+  return cutLines(result, need - saved, id);
+}
+
+/**
+ * Cuts `need` chars from the text of a message: the summary field of a summary, or the largest
+ * text block (or the content string) of a user message. Returns the message itself when there is
+ * nothing to cut.
+ */
+function budgetCut(message, need, store, targetChars, total) {
+  let text;
+  let withText;
+  if (isSummary(message)) {
+    text = message.summary;
+    withText = (t) => ({ ...message, summary: t });
+  } else if (typeof message.content === "string") {
+    text = message.content;
+    withText = (t) => ({ ...message, content: t });
+  } else if (Array.isArray(message.content)) {
+    let best = -1;
+    message.content.forEach((b, k) => {
+      if (b?.type === "text" && typeof b.text === "string" && (best < 0 || b.text.length > message.content[best].text.length)) best = k;
+    });
+    if (best < 0) return message;
+    text = message.content[best].text;
+    withText = (t) => ({ ...message, content: message.content.map((b, k) => (k === best ? { ...b, text: t } : b)) });
+  } else {
+    return message;
+  }
+  if (typeof text !== "string" || text.length < MIN_TRIM_CHARS) return message;
+
+  const id = hashId(text);
+  const sticky = store?.form("trim", id);
+  if (sticky) {
+    const candidate = withText(sticky.compressed);
+    if (total - size(message) + size(candidate) <= targetChars) {
+      store.remember("trim", text, sticky.compressed); // re-inserts the original as newest, so it outlives newer ones
+      return candidate;
+    }
+  }
+  const cut = isSummary(message) ? cutOmSummary(text, need, id) : cutLines(text, need, id);
+  if (cut.length >= text.length) return message;
+  store?.remember("trim", text, cut);
+  return withText(cut);
+}
 
 /**
  * Returns `messages` unchanged when they already fit `targetChars`, otherwise a copy shrunk
- * pass by pass (see PASSES), oldest message first within each pass, outside the protected
- * tail, until it fits or nothing is left to trim. Messages are never removed or reordered.
+ * (see PASSES, then the budget passes for user messages and summaries), oldest message first
+ * within each pass, outside the protected tail, until it fits or nothing is left to trim.
+ * Messages are never removed or reordered. `store`, when given, keeps each cut so it can be
+ * retrieved and re-applied on later calls.
  */
-export function guardMessages(messages, targetChars = DEFAULT_TARGET_CHARS) {
+export function guardMessages(messages, targetChars = DEFAULT_TARGET_CHARS, store) {
   if (!Number.isFinite(targetChars) || targetChars <= 0) return messages;
   let total = size(messages);
   if (total <= targetChars) return messages;
@@ -208,6 +349,16 @@ export function guardMessages(messages, targetChars = DEFAULT_TARGET_CHARS) {
       out[i] = next;
     }
     if (total <= targetChars) break;
+  }
+  const goal = BAND * targetChars;
+  for (const applies of [isUser, isSummary]) {
+    for (let i = 0; i < limit && total > targetChars; i++) {
+      if (!applies(out[i])) continue;
+      const next = budgetCut(out[i], total - goal, store, targetChars, total);
+      if (next === out[i]) continue;
+      total += size(next) - size(out[i]);
+      out[i] = next;
+    }
   }
   return out;
 }
