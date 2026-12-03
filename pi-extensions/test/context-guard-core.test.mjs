@@ -247,7 +247,8 @@ describe("guard", () => {
   });
 
   it("never touches the protected tail", () => {
-    const messages = [toolResult(5000, "read"), ...tailMessages(PROTECTED_TAIL - 1), toolResult(5000, "read")];
+    // The last user message starts the current turn, so the tool result after it is raw by design.
+    const messages = [toolResult(5000, "read"), ...tailMessages(PROTECTED_TAIL), toolResult(5000, "read")];
     const out = guard(messages, { target: 1000, store: new Store(), compressors: fake });
     assert.notEqual(out[0], messages[0]);
     assert.equal(out[messages.length - 1], messages[messages.length - 1]);
@@ -307,7 +308,7 @@ describe("guard", () => {
     assert.equal(out[3], messages[3]);
   });
 
-  it("collapses long tool-call arguments and tool output to markers when compression is not enough", () => {
+  it("collapses long tool output to markers, but never rewrites tool-call arguments", () => {
     const args = { path: "a.js", body: big(5000, "q") };
     const messages = [
       { role: "assistant", content: [{ type: "toolCall", id: "t1", name: "edit", arguments: args }] },
@@ -315,10 +316,9 @@ describe("guard", () => {
       ...tailMessages(6),
     ];
     const out = guard(messages, { target: 1000, store: new Store(), compressors: fake });
-    assert.equal(out[0].content[0].arguments.path, "a.js");
-    assert.equal(out[0].content[0].arguments.body, `[5000 chars hidden · context_retrieve id=${hashId(args.body)}]`);
+    assert.deepEqual(out[0].content[0].arguments, args);
     assert.equal(out[1].content[0].text, `[old read output: 1 lines, 400 chars hidden · context_retrieve id=${hashId(big(400))}]`);
-    assert.ok(requestSize(out) <= 1000);
+    assert.equal(requestSize(out) <= 1000, false, "arguments alone are over target, so the guard cannot reach it");
   });
 
   it("collapses bash output and reports bash as the tool name", () => {
@@ -339,16 +339,18 @@ describe("guard", () => {
     assert.equal(later[1], messages[1]);
   });
 
-  it("sticky: a collapsed tool-call argument stays collapsed when under target", () => {
+  it("sticky: tool-call arguments are byte-identical at every target", () => {
     const store = new Store();
+    const args = { body: big(2000, "q") };
     const messages = [
-      { role: "assistant", content: [{ type: "toolCall", id: "t1", name: "edit", arguments: { body: big(2000, "q") } }] },
+      { role: "assistant", content: [{ type: "toolCall", id: "t1", name: "edit", arguments: args }] },
       ...tailMessages(6),
     ];
     const first = guard(messages, { target: 300, store, compressors: fake });
     const later = guard(messages, { target: 1_000_000, store, compressors: fake });
-    assert.equal(later[0].content[0].arguments.body, first[0].content[0].arguments.body);
-    assert.match(later[0].content[0].arguments.body, /^\[2000 chars hidden · context_retrieve id=/);
+    assert.equal(first, messages);
+    assert.equal(later, messages);
+    assert.deepEqual(later[0].content[0].arguments, args);
   });
 
   it("a collapsed text is never compressed again", () => {
@@ -390,7 +392,7 @@ describe("guard", () => {
     assert.equal(out[0], messages[0]);
   });
 
-  it("forms are per role: a tool output and a write argument with the same text get their own forms", () => {
+  it("a tool output and a write argument with the same text: only the output is compressed", () => {
     const store = new Store();
     const text = big(2500, "k");
     const messages = [
@@ -399,14 +401,14 @@ describe("guard", () => {
       ...tailMessages(6),
     ];
     const first = guard(messages, { target: 1000, store, compressors: fake });
-    assert.equal(first[0].content[0].arguments.content, `[2500 chars hidden · context_retrieve id=${hashId(text)}]`);
-    assert.match(first[1].content[0].text, /^CODE\n\[compressed code: 1 lines/);
+    assert.equal(first[0].content[0].arguments.content, text);
+    assert.notEqual(first[1].content[0].text, text, "the tool output is cut");
     const later = guard(messages, { target: 1_000_000, store, compressors: fake });
     assert.equal(JSON.stringify(later[1]), JSON.stringify(first[1]));
-    assert.equal(later[0].content[0].arguments.content, first[0].content[0].arguments.content);
+    assert.equal(later[0].content[0].arguments.content, text);
   });
 
-  it("a collapsed tool output and a collapsed write argument with the same text keep their own stubs", () => {
+  it("a collapsed tool output keeps its stub, and a write argument with the same text is left whole", () => {
     const store = new Store();
     const text = big(1000, "k");
     const id = hashId(text);
@@ -417,10 +419,9 @@ describe("guard", () => {
     ];
     const first = guard(messages, { target: 600, store, compressors: fake });
     assert.equal(first[1].content[0].text, `[old read output: 1 lines, 1000 chars hidden · context_retrieve id=${id}]`);
-    assert.equal(first[0].content[0].arguments.content, `[1000 chars hidden · context_retrieve id=${id}]`);
+    assert.equal(first[0].content[0].arguments.content, text);
     const later = guard(messages, { target: 1_000_000, store, compressors: fake });
     assert.equal(later[1].content[0].text, first[1].content[0].text);
-    assert.equal(later[0].content[0].arguments.content, first[0].content[0].arguments.content);
     assert.equal(retrieve({ id }, store, () => []), text);
   });
 
@@ -440,6 +441,8 @@ describe("guard", () => {
   });
 
   it("a 400-message session ends within target, with every user message untouched", () => {
+    // Tool-call arguments are never rewritten, so the session's arguments must fit the target by
+    // themselves: each body here is 150 chars (under the collapse threshold), and only tool output is cut.
     const messages = [
       { role: "user", content: "start" },
       { role: "user", content: "details" },
@@ -447,13 +450,13 @@ describe("guard", () => {
     for (let i = 0; i < 200; i++) {
       messages.push({
         role: "assistant",
-        content: [{ type: "toolCall", id: `t${i}`, name: "edit", arguments: { path: `src/f${i}.js`, body: big(2000, String.fromCharCode(97 + (i % 26))) } }],
+        content: [{ type: "toolCall", id: `t${i}`, name: "edit", arguments: { path: `src/f${i}.js`, body: big(150, String.fromCharCode(97 + (i % 26))) } }],
       });
       messages.push({ role: "toolResult", toolCallId: `t${i}`, toolName: "web", content: [{ type: "text", text: `row ${i} ${big(3000)}` }], isError: false });
     }
     messages.push(...tailMessages(6));
-    const out = guard(messages, { target: 80_000, store: new Store(), compressors: fake });
-    assert.ok(requestSize(out) <= 80_000);
+    const out = guard(messages, { target: 100_000, store: new Store(), compressors: fake });
+    assert.ok(requestSize(out) <= 100_000);
     messages.forEach((m, i) => {
       if (m.role === "user") assert.equal(out[i], m, `user message ${i} must be untouched`);
     });
@@ -462,11 +465,12 @@ describe("guard", () => {
   it("trims user messages only when collapsing is not enough", () => {
     const messages = [{ role: "user", content: big(20_000) }, ...tailMessages(6)];
     const target = 4000;
-    const out = guard(messages, { target, store: new Store(), compressors: fake });
+    const store = new Store();
+    const out = guard(messages, { target, store, compressors: fake });
     assert.ok(requestSize(out) <= target);
     assert.equal(out.length, messages.length);
-    assert.match(out[0].content, /client-side trim/);
-    assert.deepEqual(out, guardMessages(messages, target));
+    assert.match(out[0].content, /context_retrieve id=[0-9a-f]{10}/);
+    assert.deepEqual(out, guardMessages(messages, target, store));
   });
 
   it("guard run twice, then again after appending, keeps collapsed messages byte-identical", () => {

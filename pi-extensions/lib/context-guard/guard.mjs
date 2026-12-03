@@ -3,20 +3,27 @@
  * summary plus a marker that names an id; context_retrieve returns the original by that id.
  * Pure apart from the store passed in. Messages are never removed, reordered or mutated.
  */
+import { createHash } from "node:crypto";
 import { COMPRESSORS } from "./compress/index.mjs";
-import { PROTECTED_TAIL, guardMessages, requestSize } from "./trim.mjs";
+import { PROTECTED_TAIL, REASONING_TRIMMED, guardMessages, requestSize } from "./trim.mjs";
 import { route } from "./router.mjs";
 import { hashId } from "./store.mjs";
 
 /** Texts shorter than this are never compressed. */
 export const MIN_COMPRESS_CHARS = 2_000;
-/** Tool output and tool-call string arguments longer than this are collapsed to a marker. */
+/** Tool output longer than this is collapsed to a marker. */
 export const COLLAPSE_MIN_CHARS = 300;
 const HEAD_TAIL_BUDGET = 1_500;
 /** Phases A and A2 stop once the request is at or below this share of the target. */
 const BAND = 0.7;
 /** A compressed text must come out under this share of its original length. */
 const KEEP_RATIO = 0.8;
+/**
+ * Above this size a turn is cut again (see guard). The provider drops connections for bodies of
+ * about 280 KB; the system prompt, the tool definitions and multi-byte UTF-8 take the rest of the
+ * room, so the limit on the message text sits well under that.
+ */
+export const HARD_LIMIT_CHARS = 190_000;
 
 export { requestSize };
 const lineCount = (text) => text.split("\n").length;
@@ -55,29 +62,12 @@ export function compressText(text, toolName, store, compressors = COMPRESSORS) {
   return result;
 }
 
-/** Replaces every string inside a tool-call argument value (recursively); same ref if none changed. */
-function mapStrings(value, fn) {
-  if (typeof value === "string") return fn(value);
-  if (Array.isArray(value)) {
-    let changed = false;
-    const next = value.map((v) => { const t = mapStrings(v, fn); if (t !== v) changed = true; return t; });
-    return changed ? next : value;
-  }
-  if (value && typeof value === "object") {
-    let changed = false;
-    const next = {};
-    for (const [k, v] of Object.entries(value)) { const t = mapStrings(v, fn); if (t !== v) changed = true; next[k] = t; }
-    return changed ? next : value;
-  }
-  return value;
-}
-
 /**
- * Applies `text` to each tool-output text (toolResult text blocks, bashExecution output) and
- * `arg` to each string inside assistant tool-call arguments. Returns the same message when
- * nothing changed. Only these three places are ever rewritten.
+ * Applies `text` to each tool-output text (toolResult text blocks, bashExecution output). Returns
+ * the same message when nothing changed. Tool-call arguments are never rewritten: models copy
+ * the markers as real commands or file bodies, so an argument must stay exactly as the model wrote it.
  */
-function rewriteMessage(message, { text, arg }) {
+function rewriteMessage(message, text) {
   if (message?.role === "toolResult" && Array.isArray(message.content)) {
     let changed = false;
     const content = message.content.map((block) => {
@@ -93,55 +83,30 @@ function rewriteMessage(message, { text, arg }) {
     const output = text(message.output, "bash");
     return output === message.output ? message : { ...message, output };
   }
-  if (message?.role === "assistant" && Array.isArray(message.content)) {
-    let changed = false;
-    const content = message.content.map((block) => {
-      // Only object arguments are rewritten: a string is raw partial JSON, which providers reject as an object.
-      if (block?.type !== "toolCall" || block.arguments === null || typeof block.arguments !== "object") return block;
-      const args = mapStrings(block.arguments, arg);
-      if (args === block.arguments) return block;
-      changed = true;
-      return { ...block, arguments: args };
-    });
-    return changed ? { ...message, content } : message;
-  }
   return message;
 }
 
-/** Re-applies whatever form a text got on an earlier turn, in the same role it got it. */
+const isToolOutput = (m) => m?.role === "toolResult" || m?.role === "bashExecution";
+
+/** Re-applies whatever form a text got on an earlier turn. */
 function stickyOne(message, store) {
-  return rewriteMessage(message, {
-    text: (s) => store.form("out", hashId(s))?.compressed ?? s,
-    arg: (s) => store.form("arg", hashId(s))?.compressed ?? s,
-  });
+  return rewriteMessage(message, (s) => store.form("out", hashId(s))?.compressed ?? s);
 }
 
-/** Phase A: compress tool output (never tool-call arguments, never a collapsed text). Built from out[i]. */
+/** Phase A: compress tool output. Built from out[i]. */
 function compressOne(message, store, compressors) {
-  return rewriteMessage(message, {
-    text: (s, toolName) => compressText(s, toolName, store, compressors),
-    arg: (s) => s,
-  });
+  return rewriteMessage(message, (s, toolName) => compressText(s, toolName, store, compressors));
 }
 
-/** Phase A2: replace long tool output and long tool-call strings with a one-line marker. */
+/** Phase A2: replace long tool output with a one-line marker. */
 function collapseText(text, toolName, store) {
   const stub = `[old ${toolName || "bash"} output: ${lineCount(text)} lines, ${text.length} chars hidden · context_retrieve id=${hashId(text)}]`;
   store.remember("out", text, stub, true);
   return stub;
 }
 
-function collapseArg(text, store) {
-  const stub = `[${text.length} chars hidden · context_retrieve id=${hashId(text)}]`;
-  store.remember("arg", text, stub, true);
-  return stub;
-}
-
 function collapseOne(message, store) {
-  return rewriteMessage(message, {
-    text: (s, toolName) => (s.length > COLLAPSE_MIN_CHARS ? collapseText(s, toolName, store) : s),
-    arg: (s) => (s.length > COLLAPSE_MIN_CHARS ? collapseArg(s, store) : s),
-  });
+  return rewriteMessage(message, (s, toolName) => (s.length > COLLAPSE_MIN_CHARS ? collapseText(s, toolName, store) : s));
 }
 
 /**
@@ -155,19 +120,21 @@ function apply(out, i, base, candidate, total) {
   return total + delta;
 }
 
+const turnStates = new WeakMap();
+
 /**
- * Shrinks `messages` toward `target` serialized characters.
+ * The pipeline that shrinks one history list toward `target` serialized characters:
  *   1. Sticky: every form already chosen for a text is re-applied, even when under target.
  *   2. Above target: compress old tool output (A, oldest first) down to 0.7 × target.
  *   3. Still above: collapse old tool output and tool-call strings to markers (A2, oldest
  *      first) down to 0.7 × target. Collapsed text is retrievable, so nothing is lost.
  *   4. Still above target: the priority trim in trim.mjs (B), which may cut user messages.
- * The newest PROTECTED_TAIL messages are never touched.
+ * The newest PROTECTED_TAIL messages of `list` are never touched. Finally, signed reasoning
+ * after the first changed message is dropped (see dropSignedThinking).
  */
-export function guard(messages, { target, store, compressors = COMPRESSORS } = {}) {
-  if (!(target > 0)) return messages;
-  const limit = Math.max(0, messages.length - PROTECTED_TAIL);
-  const out = messages.map((m, i) => (i < limit ? stickyOne(m, store) : m));
+function cutHistory(list, target, store, compressors, protect = PROTECTED_TAIL, turnStart = list.length - 1) {
+  const limit = Math.max(0, list.length - protect);
+  const out = list.map((m, i) => (i < limit ? stickyOne(m, store) : m));
   let total = requestSize(out);
   if (total > target) {
     const goal = BAND * target;
@@ -175,9 +142,146 @@ export function guard(messages, { target, store, compressors = COMPRESSORS } = {
       total = apply(out, i, out[i], compressOne(out[i], store, compressors), total);
     }
     for (let i = 0; i < limit && total > goal; i++) {
-      total = apply(out, i, messages[i], collapseOne(messages[i], store), total);
+      total = apply(out, i, list[i], collapseOne(list[i], store), total);
     }
   }
-  const result = total > target ? guardMessages(out, target) : out;
-  return result.some((m, i) => m !== messages[i]) ? result : messages;
+  const result = total > target ? guardMessages(out, target, store) : out;
+  return dropSignedThinking(list, result, turnStart);
+}
+
+/**
+ * APIs whose thinking signatures Anthropic verifies. Other providers reuse thinkingSignature for
+ * other data (DeepSeek's reasoning_content, OpenAI reasoning items), which is not validated.
+ */
+const SIGNING_APIS = new Set(["anthropic-messages", "bedrock-converse-stream"]);
+
+/** A block the provider verifies against the text before it: Anthropic signed thinking, or redacted thinking. */
+const isSignedBlock = (block, message) =>
+  block?.type === "redacted_thinking"
+  || (block?.type === "thinking" && SIGNING_APIS.has(message?.api) && Boolean(block.thinkingSignature || block.signature));
+
+const hasSignedBlock = (m) =>
+  m?.role === "assistant" && Array.isArray(m.content) && m.content.some((block) => isSignedBlock(block, m));
+
+/**
+ * Anthropic signs every thinking block over everything before it, so a signed block is only
+ * valid while the text before it is unchanged. For every assistant message at or after the first
+ * changed index, signed and redacted thinking is removed; the provider does not need a finished
+ * turn's reasoning. Assistant messages after `turnStart` (the current turn) are never touched.
+ * Unsigned thinking, text and tool calls stay. An assistant left with no content gets
+ * REASONING_TRIMMED. Returns `result` untouched when nothing changed.
+ */
+function dropSignedThinking(list, result, turnStart) {
+  const first = result.findIndex((m, i) => m !== list[i]);
+  if (first === -1) return result;
+  return result.map((message, i) => {
+    if (i < first || i > turnStart || !hasSignedBlock(message)) return message;
+    let content = message.content.filter((block) => !isSignedBlock(block, message));
+    if (content.length === 0) content = [{ type: "text", text: REASONING_TRIMMED }];
+    return { ...message, content };
+  });
+}
+
+function lastIndexWhere(list, predicate) {
+  for (let i = list.length - 1; i >= 0; i--) if (predicate(list[i], i)) return i;
+  return -1;
+}
+
+/**
+ * A turn starts at a message that is not the model's own output or a tool result, unless it
+ * directly follows a tool result. That case is a steering message: pi delivers it inside the
+ * same tool loop, and the provider merges it into the tool-result turn, so the turn goes on.
+ */
+const isTurnStart = (messages, t) =>
+  messages[t]?.role !== "assistant" && messages[t]?.role !== "toolResult" && (t === 0 || messages[t - 1]?.role !== "toolResult");
+
+const turnStartIndex = (messages) => lastIndexWhere(messages, (_, i) => isTurnStart(messages, i));
+
+const fingerprint = (list) => createHash("sha1").update(JSON.stringify(list)).digest("hex");
+
+/**
+ * A frozen cut of messages[0..n). `forms[i]` is set only where the cut changed message i, so a
+ * replay keeps the current message object everywhere else.
+ */
+function freeze(raw, out) {
+  return { n: raw.length, key: fingerprint(raw), forms: out.map((m, i) => (m !== raw[i] ? m : undefined)) };
+}
+
+const replay = (frozen, messages) => messages.map((m, i) => (i < frozen.n ? frozen.forms[i] ?? m : m));
+
+/**
+ * The emergency cut, for a list that is over `hard` after the normal cut. The current turn is
+ * everything after `turnStart`.
+ *   - If the current turn holds a signed block, the bytes before it are fixed: the list keeps
+ *     `base` (the cut already sent) and only tool output after the newest signed assistant is cut.
+ *   - Otherwise the whole list is re-cut outside its newest PROTECTED_TAIL, the head included,
+ *     and then the same tool-output cut runs if still over `hard`.
+ * Signed thinking is never dropped by this stage; it only changes tool output.
+ */
+function emergencyCut(messages, base, turnStart, target, hard, store, compressors) {
+  const currentSigned = messages.slice(turnStart + 1).some(hasSignedBlock);
+  // The current turn's assistant messages are never changed: cutHistory's trim passes may
+  // strip reasoning from them (the provider then rejects their tool calls), so they are restored.
+  const from = turnStart >= 0 ? turnStart : messages.length - 1;
+  const out = currentSigned ? base.slice() : cutHistory(messages, target, store, compressors, PROTECTED_TAIL, from);
+  for (let i = from + 1; i < out.length; i++) if (messages[i]?.role === "assistant") out[i] = messages[i];
+  let total = requestSize(out);
+  if (total <= hard) return out;
+  const newestSigned = Math.max(turnStart, lastIndexWhere(messages, hasSignedBlock));
+  for (const pass of [(m) => compressOne(m, store, compressors), (m) => collapseOne(m, store)]) {
+    for (let i = newestSigned + 1; i < out.length && total > hard; i++) {
+      if (!isToolOutput(messages[i])) continue;
+      total = apply(out, i, messages[i], pass(messages[i]), total);
+    }
+  }
+  return out;
+}
+
+/**
+ * Shrinks `messages` toward `target` serialized characters, cutting only at turn boundaries.
+ *
+ * A turn starts at a message that is not an assistant or tool result, unless it directly follows a
+ * tool result (a steering message, which continues the tool loop). The history up to and including
+ * that message (the "head") is cut by cutHistory, and the cut is frozen:
+ *   - later requests of the same turn replay the frozen cut onto the current messages, so the head
+ *     never changes while the turn's signed blocks depend on it;
+ *   - a new turn start decides new cuts on the new head.
+ * With no turn start, the whole list is cut to the target and that cut is frozen the same way.
+ * Signed thinking is an Anthropic (or Bedrock) signature only: other providers' thinkingSignature
+ * values are ignored. Signed thinking after the first changed message is dropped, except in the
+ * current turn: its assistant messages are never changed, by any stage.
+ * In every mode, if the result is still over `hard` (the larger of target and hardLimit), an
+ * emergency cut runs and its result is frozen. If the current turn holds a signed block, only tool
+ * output after the newest signed assistant is cut (earlier bytes are fixed by the signature), so the
+ * limit can be exceeded when one turn holds many signed tool calls.
+ * Under target with nothing cut, the same `messages` reference is returned.
+ * `store.lastMode` reports "turn", "reuse", "emergency" or "none" (no turn start) for logging.
+ */
+export function guard(messages, { target, store, compressors = COMPRESSORS, hardLimit = HARD_LIMIT_CHARS } = {}) {
+  if (!(target > 0)) return messages;
+  const hard = Math.max(target, hardLimit);
+  const turnStart = turnStartIndex(messages);
+  const frozen = turnStates.get(store);
+  let state;
+  let mode;
+  if (frozen && frozen.n <= messages.length && turnStart < frozen.n && fingerprint(messages.slice(0, frozen.n)) === frozen.key) {
+    state = frozen;
+    mode = "reuse";
+  } else if (turnStart >= 0) {
+    const head = messages.slice(0, turnStart + 1);
+    state = freeze(head, cutHistory(head, target, store, compressors));
+    mode = "turn";
+  } else {
+    state = freeze(messages, cutHistory(messages, target, store, compressors));
+    mode = "none";
+  }
+  let out = replay(state, messages);
+  if (requestSize(out) > hard) {
+    state = freeze(messages, emergencyCut(messages, out, turnStart, target, hard, store, compressors));
+    out = replay(state, messages);
+    mode = "emergency";
+  }
+  turnStates.set(store, state);
+  store.lastMode = mode;
+  return out.some((m, i) => m !== messages[i]) ? out : messages;
 }
