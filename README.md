@@ -48,9 +48,10 @@ The package carries the bundled CLI (`dist/yeah.js`) and the repo-mode framework
 So an installed `yeah` resolves the same shas a checkout does, and needs no checkout, no git history, and no git binary for `init|check|diff`.
 By default `--framework` is the package itself; `$YEAH_FRAMEWORK` names another framework root, and an explicit `--framework` wins.
 `yeah --version` prints the version and the commit.
-`yeah` needs `node >= 22`; an older runtime exits 3 (`prerequisite`) and names the upgrade.
+`yeah` needs `node >= 22`; `init`, `check` and `diff` exit 3 (`prerequisite`) on an older runtime and name the upgrade.
 Installing straight from git (`npm i -g github:dimbrici/yet-another-harness`) is not supported: npm does not run `prepack` for git installs, so the bundle and marker would be missing.
 The package is not on the npm registry yet; moving there later (with npm trusted publishing) changes only the release workflow and these install lines.
+Full guide, including the renaming plan: [docs/installation.md](docs/installation.md).
 
 Automated extension deployment is not available: extensions stay machine-home-scoped and `init` never writes an extensions root.
 Existing sync tooling expects the deployed global layout, not this source layout.
@@ -65,10 +66,12 @@ Before 1.0, `feat` bumps the minor version, `fix` the patch version, and a break
 Merging the release PR makes release-please tag `v<x.y.z>` and create the GitHub Release; the same workflow then tests, packs and smoke-installs the tarball from that tag and attaches `yeah.tgz` (the stable name behind the `latest/download` URL) and `dimbrici-yeah-<x.y.z>.tgz` to the release.
 It needs only the workflow's own `GITHUB_TOKEN`; there is no npm account, token, or registry step.
 The tarball job refuses a tag whose commit is not on `main`.
-The release PR is opened with `GITHUB_TOKEN`, so `checks.yml` does not run on it; it only touches `package.json`, `package-lock.json`, `CHANGELOG.md` and the manifest, and `main` requires no status checks, so it merges as is.
+The release PR is opened with `GITHUB_TOKEN`, so `checks.yml` does not run on it; it only touches `package.json`, `package-lock.json`, `CHANGELOG.md` and the manifest.
+If branch protection on `main` ever requires status checks, the release PR will need them run another way (a PAT or GitHub App token for release-please), because checks do not run on it.
 If the tarball job fails, re-run that job, or run the workflow by hand (`workflow_dispatch`) with the release tag to rebuild and re-attach the tarball.
 Pull request titles must be Conventional Commits too, because a squash merge uses the title as the commit release-please reads; the `pr-title` check in `checks.yml` enforces this.
 One-time repository setting: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" must be on, or release-please cannot open its release PR.
+Full guide: [docs/releasing.md](docs/releasing.md).
 
 The tree also includes an advisory [feature exploration skill](framework/skills/feature-exploration/SKILL.md).
 The Orchestrator document routes it: for a vague or consequential request the Orchestrator may offer it, and one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement.
@@ -129,10 +132,11 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 | `LICENSE` | MIT license for the repository and `@dimbrici/yeah`; npm packs it automatically; excluded from runtime payload |
 | `.gitignore` | Repository only; excluded from runtime payload |
 | `.github/workflows/release.yml` | Repository CI only; runs release-please on `main` and attaches the `yeah` tarball to each GitHub Release; excluded from runtime payload |
+| `.github/scripts/**` | Repository CI only; the release tarball's pack and smoke-install scripts, also run by the `release-dry-run` check; excluded from runtime payload |
 | `release-please-config.json` | Repository CI only; release-please settings for `@dimbrici/yeah`; excluded from runtime payload |
 | `.release-please-manifest.json` | Repository CI only; release-please's record of the last released version; excluded from runtime payload |
 | `CHANGELOG.md` | Written by release-please; excluded from runtime payload |
-| `.github/dependabot.yml` | Repository CI only; Dependabot updates for npm devDependencies and GitHub Actions; excluded from runtime payload |
+| `.github/dependabot.yml` | Repository CI only; weekly Dependabot updates, with a 7-day cooldown, for npm devDependencies and GitHub Actions; excluded from runtime payload |
 | Consumer `.planning/**` | Excluded from this source project's runtime payload; consumer-owned |
 
 The legacy reviewer template does not replace the [current review template](framework/workflows/templates/REVIEW-BRIEF-template.md).
