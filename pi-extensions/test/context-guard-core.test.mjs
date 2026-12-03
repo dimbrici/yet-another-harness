@@ -7,6 +7,9 @@ import { RETRIEVE_MAX_CHARS, retrieve } from "../lib/context-guard/retrieve.ts";
 import { Store, hashId } from "../lib/context-guard/store.ts";
 import { route } from "../lib/context-guard/router.ts";
 
+/** guard() returns { messages, mode }; these tests only take the messages. */
+const runGuard = (messages, options) => guard(messages, options).messages;
+
 const big = (n, ch = "x") => ch.repeat(n);
 const toolResult = (n, toolName = "web") => ({
   role: "toolResult", toolCallId: `c${n}`, toolName, content: [{ type: "text", text: big(n) }], isError: false,
@@ -158,7 +161,7 @@ describe("requestSize", () => {
 
   it("guard does not compress a message just because its details are large", () => {
     const messages = [{ ...toolResult(100), details: { diff: big(50_000) } }, ...tailMessages(2)];
-    assert.equal(guard(messages, { target: 1000, store: new Store(), compressors: fake }), messages);
+    assert.equal(runGuard(messages, { target: 1000, store: new Store(), compressors: fake }), messages);
   });
 });
 
@@ -226,8 +229,8 @@ describe("compressText", () => {
 describe("guard", () => {
   it("returns the same reference when under target", () => {
     const messages = [toolResult(100), ...tailMessages(2)];
-    assert.equal(guard(messages, { target: 1_000_000, store: new Store(), compressors: fake }), messages);
-    assert.equal(guard(messages, { target: 0, store: new Store(), compressors: fake }), messages);
+    assert.equal(runGuard(messages, { target: 1_000_000, store: new Store(), compressors: fake }), messages);
+    assert.equal(runGuard(messages, { target: 0, store: new Store(), compressors: fake }), messages);
   });
 
   it("compresses old toolResult text and bashExecution output, keeping other fields", () => {
@@ -237,7 +240,7 @@ describe("guard", () => {
       { role: "bashExecution", command: "ls", output: big(5000, "y"), exitCode: 0 },
       ...tailMessages(6),
     ];
-    const out = guard(messages, { target: 1500, store: new Store(), compressors: fake });
+    const out = runGuard(messages, { target: 1500, store: new Store(), compressors: fake });
     assert.match(out[1].content[0].text, /^CODE\n\[compressed code: 1 lines/);
     assert.equal(out[1].toolCallId, "c5000");
     assert.match(out[2].output, /^LOG\n\[compressed log: 1 lines/);
@@ -249,7 +252,7 @@ describe("guard", () => {
   it("never touches the protected tail", () => {
     // The last user message starts the current turn, so the tool result after it is raw by design.
     const messages = [toolResult(5000, "read"), ...tailMessages(PROTECTED_TAIL), toolResult(5000, "read")];
-    const out = guard(messages, { target: 1000, store: new Store(), compressors: fake });
+    const out = runGuard(messages, { target: 1000, store: new Store(), compressors: fake });
     assert.notEqual(out[0], messages[0]);
     assert.equal(out[messages.length - 1], messages[messages.length - 1]);
   });
@@ -258,8 +261,8 @@ describe("guard", () => {
     const user = { role: "user", content: big(5000) };
     const asst = { role: "assistant", content: [{ type: "text", text: big(5000) }] };
     const summary = { role: "compactionSummary", summary: big(5000) };
-    const messages = [user, asst, summary, toolResult(5000, "read"), ...tailMessages(6)];
-    const out = guard(messages, { target: 16_000, store: new Store(), compressors: fake });
+    const messages = [user, asst, summary, toolResult(5000, "read"), ...tailMessages(6), { role: "assistant", content: [{ type: "text", text: "done" }] }];
+    const out = runGuard(messages, { target: 16_000, store: new Store(), compressors: fake });
     assert.equal(out[0], user);
     assert.equal(out[1], asst);
     assert.equal(out[2], summary);
@@ -269,18 +272,18 @@ describe("guard", () => {
   it("does not mutate its input", () => {
     const messages = [toolResult(5000, "read"), { role: "bashExecution", command: "x", output: big(5000), exitCode: 0 }, ...tailMessages(6)];
     const before = structuredClone(messages);
-    guard(messages, { target: 1000, store: new Store(), compressors: fake });
+    runGuard(messages, { target: 1000, store: new Store(), compressors: fake });
     assert.deepEqual(messages, before);
   });
 
   it("gives identical JSON for the same input twice", () => {
     const messages = [toolResult(5000, "read"), toolResult(5000, "bash"), ...tailMessages(6)];
-    const a = JSON.stringify(guard(messages, { target: 3000, store: new Store(), compressors: fake }));
-    const b = JSON.stringify(guard(messages, { target: 3000, store: new Store(), compressors: fake }));
+    const a = JSON.stringify(runGuard(messages, { target: 3000, store: new Store(), compressors: fake }));
+    const b = JSON.stringify(runGuard(messages, { target: 3000, store: new Store(), compressors: fake }));
     assert.equal(a, b);
     const store = new Store();
-    const c = JSON.stringify(guard(messages, { target: 3000, store, compressors: fake }));
-    const d = JSON.stringify(guard(messages, { target: 3000, store, compressors: fake }));
+    const c = JSON.stringify(runGuard(messages, { target: 3000, store, compressors: fake }));
+    const d = JSON.stringify(runGuard(messages, { target: 3000, store, compressors: fake }));
     assert.equal(c, d);
     assert.equal(c, a);
   });
@@ -288,8 +291,8 @@ describe("guard", () => {
   it("keeps earlier compressed messages byte-identical when a message is appended", () => {
     const store = new Store();
     const messages = [toolResult(5000, "read"), toolResult(5000, "read"), toolResult(5000, "read"), ...tailMessages(6)];
-    const first = guard(messages, { target: 12_000, store, compressors: fake });
-    const second = guard([...messages, { role: "user", content: "next" }], { target: 12_000, store, compressors: fake });
+    const first = runGuard(messages, { target: 12_000, store, compressors: fake });
+    const second = runGuard([...messages, { role: "user", content: "next" }], { target: 12_000, store, compressors: fake });
     assert.notEqual(first[0], messages[0]);
     assert.equal(JSON.stringify(second[0]), JSON.stringify(first[0]));
     assert.equal(JSON.stringify(second[1]), JSON.stringify(first[1]));
@@ -300,7 +303,7 @@ describe("guard", () => {
       role: "toolResult", toolCallId: `c${i}`, toolName: "read", content: [{ type: "text", text: big(2500, "abcd"[i]) }], isError: false,
     }));
     const messages = [...results, ...tailMessages(6)];
-    const out = guard(messages, { target: 8000, store: new Store(), compressors: fake });
+    const out = runGuard(messages, { target: 8000, store: new Store(), compressors: fake });
     assert.ok(requestSize(out) <= 0.7 * 8000);
     assert.match(out[0].content[0].text, /^CODE/);
     assert.match(out[1].content[0].text, /^CODE/);
@@ -314,8 +317,9 @@ describe("guard", () => {
       { role: "assistant", content: [{ type: "toolCall", id: "t1", name: "edit", arguments: args }] },
       { role: "toolResult", toolCallId: "t2", toolName: "read", content: [{ type: "text", text: big(400) }], isError: false },
       ...tailMessages(6),
+      { role: "assistant", content: [{ type: "text", text: "done" }] },
     ];
-    const out = guard(messages, { target: 1000, store: new Store(), compressors: fake });
+    const out = runGuard(messages, { target: 1000, store: new Store(), compressors: fake });
     assert.deepEqual(out[0].content[0].arguments, args);
     assert.equal(out[1].content[0].text, `[old read output: 1 lines, 400 chars hidden · context_retrieve id=${hashId(big(400))}]`);
     assert.equal(requestSize(out) <= 1000, false, "arguments alone are over target, so the guard cannot reach it");
@@ -324,16 +328,16 @@ describe("guard", () => {
   it("collapses bash output and reports bash as the tool name", () => {
     const output = big(1000, "b");
     const messages = [{ role: "bashExecution", command: "c", output, exitCode: 0 }, ...tailMessages(6)];
-    const out = guard(messages, { target: 300, store: new Store(), compressors: fake });
+    const out = runGuard(messages, { target: 300, store: new Store(), compressors: fake });
     assert.match(out[0].output, /^\[old bash output: 1 lines, 1000 chars hidden · context_retrieve id=[0-9a-f]{10}\]$/);
   });
 
   it("sticky: under-target input after a compression still gets the compressed form", () => {
     const store = new Store();
     const messages = [toolResult(5000, "read"), ...tailMessages(6)];
-    const first = guard(messages, { target: 1000, store, compressors: fake });
+    const first = runGuard(messages, { target: 1000, store, compressors: fake });
     assert.notEqual(first[0], messages[0]);
-    const later = guard(messages, { target: 1_000_000, store, compressors: fake });
+    const later = runGuard(messages, { target: 1_000_000, store, compressors: fake });
     assert.notEqual(later, messages);
     assert.equal(JSON.stringify(later[0]), JSON.stringify(first[0]));
     assert.equal(later[1], messages[1]);
@@ -346,8 +350,8 @@ describe("guard", () => {
       { role: "assistant", content: [{ type: "toolCall", id: "t1", name: "edit", arguments: args }] },
       ...tailMessages(6),
     ];
-    const first = guard(messages, { target: 300, store, compressors: fake });
-    const later = guard(messages, { target: 1_000_000, store, compressors: fake });
+    const first = runGuard(messages, { target: 300, store, compressors: fake });
+    const later = runGuard(messages, { target: 1_000_000, store, compressors: fake });
     assert.equal(first, messages);
     assert.equal(later, messages);
     assert.deepEqual(later[0].content[0].arguments, args);
@@ -356,8 +360,8 @@ describe("guard", () => {
   it("a collapsed text is never compressed again", () => {
     const store = new Store();
     const messages = [toolResult(5000, "read"), ...tailMessages(6)];
-    const first = guard(messages, { target: 400, store, compressors: fake });
-    const second = guard(messages, { target: 400, store, compressors: { ...fake, code: () => "NEW" } });
+    const first = runGuard(messages, { target: 400, store, compressors: fake });
+    const second = runGuard(messages, { target: 400, store, compressors: { ...fake, code: () => "NEW" } });
     assert.match(first[0].content[0].text, /^\[old read output/);
     assert.equal(JSON.stringify(second[0]), JSON.stringify(first[0]));
   });
@@ -366,7 +370,7 @@ describe("guard", () => {
     const store = new Store();
     const block0 = big(1000, "a");
     const earlier = [{ role: "toolResult", toolCallId: "m", toolName: "read", content: [{ type: "text", text: block0 }], isError: false }, ...tailMessages(6)];
-    const first = guard(earlier, { target: 300, store, compressors: fake });
+    const first = runGuard(earlier, { target: 300, store, compressors: fake });
     const stub = first[0].content[0].text;
     assert.match(stub, /^\[old read output: 1 lines, 1000 chars hidden/);
     const block1 = big(5000, "c");
@@ -374,7 +378,7 @@ describe("guard", () => {
       { role: "toolResult", toolCallId: "m", toolName: "read", content: [{ type: "text", text: block0 }, { type: "text", text: block1 }], isError: false },
       ...tailMessages(6),
     ];
-    const second = guard(later, { target: 4000, store, compressors: fake });
+    const second = runGuard(later, { target: 4000, store, compressors: fake });
     assert.equal(second[0].content[0].text, stub);
     assert.match(second[0].content[1].text, /^CODE\n\[compressed code: 1 lines/);
   });
@@ -385,8 +389,9 @@ describe("guard", () => {
       { role: "assistant", content: [{ type: "toolCall", id: "t1", name: "edit", arguments: partial }] },
       toolResult(5000, "read"),
       ...tailMessages(6),
+      { role: "assistant", content: [{ type: "text", text: "done" }] },
     ];
-    const out = guard(messages, { target: 6000, store: new Store(), compressors: fake });
+    const out = runGuard(messages, { target: 6000, store: new Store(), compressors: fake });
     assert.ok(requestSize(out) <= 6000);
     assert.equal(out[0].content[0].arguments, partial);
     assert.equal(out[0], messages[0]);
@@ -399,11 +404,12 @@ describe("guard", () => {
       { role: "assistant", content: [{ type: "toolCall", id: "w", name: "write", arguments: { path: "a.md", content: text } }] },
       { role: "toolResult", toolCallId: "w", toolName: "read", content: [{ type: "text", text }], isError: false },
       ...tailMessages(6),
+      { role: "assistant", content: [{ type: "text", text: "done" }] },
     ];
-    const first = guard(messages, { target: 1000, store, compressors: fake });
+    const first = runGuard(messages, { target: 1000, store, compressors: fake });
     assert.equal(first[0].content[0].arguments.content, text);
     assert.notEqual(first[1].content[0].text, text, "the tool output is cut");
-    const later = guard(messages, { target: 1_000_000, store, compressors: fake });
+    const later = runGuard(messages, { target: 1_000_000, store, compressors: fake });
     assert.equal(JSON.stringify(later[1]), JSON.stringify(first[1]));
     assert.equal(later[0].content[0].arguments.content, text);
   });
@@ -416,11 +422,12 @@ describe("guard", () => {
       { role: "assistant", content: [{ type: "toolCall", id: "w", name: "write", arguments: { content: text } }] },
       { role: "toolResult", toolCallId: "w", toolName: "read", content: [{ type: "text", text }], isError: false },
       ...tailMessages(6),
+      { role: "assistant", content: [{ type: "text", text: "done" }] },
     ];
-    const first = guard(messages, { target: 600, store, compressors: fake });
+    const first = runGuard(messages, { target: 600, store, compressors: fake });
     assert.equal(first[1].content[0].text, `[old read output: 1 lines, 1000 chars hidden · context_retrieve id=${id}]`);
     assert.equal(first[0].content[0].arguments.content, text);
-    const later = guard(messages, { target: 1_000_000, store, compressors: fake });
+    const later = runGuard(messages, { target: 1_000_000, store, compressors: fake });
     assert.equal(later[1].content[0].text, first[1].content[0].text);
     assert.equal(retrieve({ id }, store, () => []), text);
   });
@@ -432,7 +439,7 @@ describe("guard", () => {
       { role: "toolResult", toolCallId: "c1", toolName: "web", content: [{ type: "text", text }], isError: false },
       ...tailMessages(6),
     ];
-    const out = guard(messages, { target: 80_000, store, compressors: fake });
+    const out = runGuard(messages, { target: 80_000, store, compressors: fake });
     const id = hashId(text);
     assert.ok(out[0].content[0].text.endsWith(marker(id, "plain", 1)));
     assert.ok(requestSize(out) <= 80_000);
@@ -455,7 +462,7 @@ describe("guard", () => {
       messages.push({ role: "toolResult", toolCallId: `t${i}`, toolName: "web", content: [{ type: "text", text: `row ${i} ${big(3000)}` }], isError: false });
     }
     messages.push(...tailMessages(6));
-    const out = guard(messages, { target: 100_000, store: new Store(), compressors: fake });
+    const out = runGuard(messages, { target: 100_000, store: new Store(), compressors: fake });
     assert.ok(requestSize(out) <= 100_000);
     messages.forEach((m, i) => {
       if (m.role === "user") assert.equal(out[i], m, `user message ${i} must be untouched`);
@@ -466,7 +473,7 @@ describe("guard", () => {
     const messages = [{ role: "user", content: big(20_000) }, ...tailMessages(6)];
     const target = 4000;
     const store = new Store();
-    const out = guard(messages, { target, store, compressors: fake });
+    const out = runGuard(messages, { target, store, compressors: fake });
     assert.ok(requestSize(out) <= target);
     assert.equal(out.length, messages.length);
     assert.match(out[0].content, /context_retrieve id=[0-9a-f]{10}/);
@@ -481,10 +488,10 @@ describe("guard", () => {
       { role: "assistant", content: [{ type: "toolCall", id: "b", name: "edit", arguments: { body: big(2000, "r") } }] },
       ...tailMessages(6),
     ];
-    const first = guard(messages, { target: 1200, store, compressors: fake });
-    const second = guard(messages, { target: 1200, store, compressors: fake });
+    const first = runGuard(messages, { target: 1200, store, compressors: fake });
+    const second = runGuard(messages, { target: 1200, store, compressors: fake });
     assert.equal(JSON.stringify(second), JSON.stringify(first));
-    const appended = guard([...messages, { role: "user", content: "next" }], { target: 1200, store, compressors: fake });
+    const appended = runGuard([...messages, { role: "user", content: "next" }], { target: 1200, store, compressors: fake });
     first.forEach((m, i) => {
       if (m !== messages[i]) assert.equal(JSON.stringify(appended[i]), JSON.stringify(m), `message ${i}`);
     });
@@ -502,7 +509,7 @@ describe("retrieve", () => {
     }
     messages.push(...tailMessages(6));
     const store = new Store();
-    const out = guard(messages, { target: 2000, store, compressors: fake });
+    const out = runGuard(messages, { target: 2000, store, compressors: fake });
     const ids = new Set();
     for (const m of out.slice(0, 4)) for (const [, id] of m.output.matchAll(ID_RE)) ids.add(id);
     assert.ok(ids.size > 0);
@@ -522,7 +529,7 @@ describe("retrieve", () => {
     }
     messages.push({ role: "toolResult", toolCallId: "long", toolName: "web", content: [{ type: "text", text: JSON.stringify({ rows: Array.from({ length: 3000 }, (_, i) => ({ i, v: "y".repeat(8) })) }) }], isError: false });
     messages.push(...tailMessages(6));
-    const out = guard(messages, { target: 3000, store: new Store(), compressors: fake });
+    const out = runGuard(messages, { target: 3000, store: new Store(), compressors: fake });
     const ids = new Set();
     for (const [, id] of JSON.stringify(out).matchAll(ID_RE)) ids.add(id);
     assert.ok(ids.size >= 5);

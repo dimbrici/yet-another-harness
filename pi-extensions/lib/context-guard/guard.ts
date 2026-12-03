@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { COMPRESSORS } from "./compress/index.ts";
-import { PROTECTED_TAIL, REASONING_TRIMMED, guardMessages, requestSize } from "./trim.ts";
+import { PROTECTED_TAIL, REASONING_TRIMMED, guardMessages, isToolOutput, requestSize } from "./trim.ts";
 import { route } from "./router.ts";
 import { hashId } from "./store.ts";
 
@@ -86,7 +86,24 @@ function rewriteMessage(message, text) {
   return message;
 }
 
-const isToolOutput = (m) => m?.role === "toolResult" || m?.role === "bashExecution";
+/**
+ * Messages the model must get back exactly as they were: every tool output after the last
+ * assistant message (the results of its latest step, including a parallel call and any steering or
+ * relay message that arrived before its next call), and every context_retrieve result, wherever it
+ * is. No stage cuts them, sticky forms included. A tool result always follows the assistant call
+ * that made it, so with no assistant message in the list nothing is pinned by the first rule.
+ * A context_retrieve result is pinned only in the current turn (at or after turnStart, or the
+ * whole list when there is no turn start); in an earlier finished turn it is ordinary tool output
+ * again, so retrievals do not pile up for good. `messages` is the full list; the predicate takes
+ * indices of it.
+ */
+function pinnedFor(messages, turnStart) {
+  const lastAssistant = lastIndexWhere(messages, (m) => m?.role === "assistant");
+  const retrieveFrom = Math.max(turnStart, 0);
+  return (m, i) =>
+    (lastAssistant >= 0 && i > lastAssistant && isToolOutput(m)) ||
+    (i >= retrieveFrom && m?.role === "toolResult" && m.toolName === "context_retrieve");
+}
 
 /** Re-applies whatever form a text got on an earlier turn. */
 function stickyOne(message, store) {
@@ -132,20 +149,22 @@ const turnStates = new WeakMap();
  * The newest PROTECTED_TAIL messages of `list` are never touched. Finally, signed reasoning
  * after the first changed message is dropped (see dropSignedThinking).
  */
-function cutHistory(list, target, store, compressors, protect = PROTECTED_TAIL, turnStart = list.length - 1) {
+function cutHistory(list, target, store, compressors, protect = PROTECTED_TAIL, turnStart = list.length - 1, pinned = () => false) {
   const limit = Math.max(0, list.length - protect);
-  const out = list.map((m, i) => (i < limit ? stickyOne(m, store) : m));
+  const out = list.map((m, i) => (i < limit && !pinned(m, i) ? stickyOne(m, store) : m));
   let total = requestSize(out);
   if (total > target) {
     const goal = BAND * target;
     for (let i = 0; i < limit && total > goal; i++) {
+      if (pinned(list[i], i)) continue;
       total = apply(out, i, out[i], compressOne(out[i], store, compressors), total);
     }
     for (let i = 0; i < limit && total > goal; i++) {
+      if (pinned(list[i], i)) continue;
       total = apply(out, i, list[i], collapseOne(list[i], store), total);
     }
   }
-  const result = total > target ? guardMessages(out, target, store) : out;
+  const result = total > target ? guardMessages(out, target, store, pinned) : out;
   return dropSignedThinking(list, result, turnStart);
 }
 
@@ -216,21 +235,24 @@ const replay = (frozen, messages) => messages.map((m, i) => (i < frozen.n ? froz
  *     `base` (the cut already sent) and only tool output after the newest signed assistant is cut.
  *   - Otherwise the whole list is re-cut outside its newest PROTECTED_TAIL, the head included,
  *     and then the same tool-output cut runs if still over `hard`.
- * Signed thinking is never dropped by this stage; it only changes tool output.
+ * Signed thinking is never dropped by this stage; it only changes tool output. Pinned messages
+ * (see pinnedFor) are never cut here either.
  */
-function emergencyCut(messages, base, turnStart, target, hard, store, compressors) {
+function emergencyCut(messages, base, turnStart, target, hard, store, compressors, pinned) {
   const currentSigned = messages.slice(turnStart + 1).some(hasSignedBlock);
   // The current turn's assistant messages are never changed: cutHistory's trim passes may
   // strip reasoning from them (the provider then rejects their tool calls), so they are restored.
   const from = turnStart >= 0 ? turnStart : messages.length - 1;
-  const out = currentSigned ? base.slice() : cutHistory(messages, target, store, compressors, PROTECTED_TAIL, from);
+  const out = currentSigned ? base.slice() : cutHistory(messages, target, store, compressors, PROTECTED_TAIL, from, pinned);
   for (let i = from + 1; i < out.length; i++) if (messages[i]?.role === "assistant") out[i] = messages[i];
   let total = requestSize(out);
   if (total <= hard) return out;
+  // In a turn with signed blocks this loop only reaches output after the newest signed assistant and
+  // before the last assistant message (pinned output is skipped below).
   const newestSigned = Math.max(turnStart, lastIndexWhere(messages, hasSignedBlock));
   for (const pass of [(m) => compressOne(m, store, compressors), (m) => collapseOne(m, store)]) {
     for (let i = newestSigned + 1; i < out.length && total > hard; i++) {
-      if (!isToolOutput(messages[i])) continue;
+      if (!isToolOutput(messages[i]) || pinned(messages[i], i)) continue;
       total = apply(out, i, messages[i], pass(messages[i]), total);
     }
   }
@@ -254,13 +276,17 @@ function emergencyCut(messages, base, turnStart, target, hard, store, compressor
  * emergency cut runs and its result is frozen. If the current turn holds a signed block, only tool
  * output after the newest signed assistant is cut (earlier bytes are fixed by the signature), so the
  * limit can be exceeded when one turn holds many signed tool calls.
- * Under target with nothing cut, the same `messages` reference is returned.
- * `store.lastMode` reports "turn", "reuse", "emergency" or "none" (no turn start) for logging.
+ * Pinned messages (every tool output after the last assistant message, and every context_retrieve
+ * result of the current turn) are never cut by any stage. If the result is still over `hard` after
+ * the emergency cut, it is sent as it is and reported as "over"; nothing else is cut to force it under.
+ * Returns { messages, mode }. Under target with nothing cut, `messages` is the same reference.
+ * mode is "turn", "reuse", "emergency", "over", "none" (no turn start), or "off" when target is 0.
  */
 export function guard(messages, { target, store, compressors = COMPRESSORS, hardLimit = HARD_LIMIT_CHARS } = {}) {
-  if (!(target > 0)) return messages;
+  if (!(target > 0)) return { messages, mode: "off" };
   const hard = Math.max(target, hardLimit);
   const turnStart = turnStartIndex(messages);
+  const pinned = pinnedFor(messages, turnStart);
   const frozen = turnStates.get(store);
   let state;
   let mode;
@@ -269,19 +295,18 @@ export function guard(messages, { target, store, compressors = COMPRESSORS, hard
     mode = "reuse";
   } else if (turnStart >= 0) {
     const head = messages.slice(0, turnStart + 1);
-    state = freeze(head, cutHistory(head, target, store, compressors));
+    state = freeze(head, cutHistory(head, target, store, compressors, PROTECTED_TAIL, turnStart, pinned));
     mode = "turn";
   } else {
-    state = freeze(messages, cutHistory(messages, target, store, compressors));
+    state = freeze(messages, cutHistory(messages, target, store, compressors, PROTECTED_TAIL, messages.length - 1, pinned));
     mode = "none";
   }
   let out = replay(state, messages);
   if (requestSize(out) > hard) {
-    state = freeze(messages, emergencyCut(messages, out, turnStart, target, hard, store, compressors));
+    state = freeze(messages, emergencyCut(messages, out, turnStart, target, hard, store, compressors, pinned));
     out = replay(state, messages);
-    mode = "emergency";
+    mode = requestSize(out) > hard ? "over" : "emergency";
   }
   turnStates.set(store, state);
-  store.lastMode = mode;
-  return out.some((m, i) => m !== messages[i]) ? out : messages;
+  return { messages: out.some((m, i) => m !== messages[i]) ? out : messages, mode };
 }
