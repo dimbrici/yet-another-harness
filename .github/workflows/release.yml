@@ -1,23 +1,67 @@
 name: release
 
-# A pushed v<x.y.z> tag builds the package tarball and attaches it to a GitHub
-# Release. Users install it with `npm i -g <release asset url>`; nothing is
-# published to the npm registry, so no npm account or token is involved.
+# release-please keeps one release PR open on main: it bumps package.json and writes
+# CHANGELOG.md from the Conventional Commits merged since the last release. Merging
+# that PR makes release-please tag v<x.y.z> and create the GitHub Release; the tarball
+# job below then builds @dimbrici/yeah from that tag and attaches it to the release.
+# Users install it with `npm i -g <release asset url>`; nothing is published to the
+# npm registry, so no npm account or token is involved.
+#
+# The tarball job lives in this workflow, not in one triggered by the tag: a tag
+# pushed with the workflow's own GITHUB_TOKEN does not start other workflows.
+#
+# workflow_dispatch with a tag rebuilds and re-attaches the tarball for an existing
+# release, e.g. after a failed tarball job whose run can no longer be re-run.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to (re)build the tarball for, e.g. v0.1.0
+        required: true
+
+# One release run at a time; never cancel one halfway through uploading.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
-  contents: write # create the GitHub Release and upload its assets
+  contents: read
 
 jobs:
-  release:
+  release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # tags, releases and the release branch
+      pull-requests: write # the release PR
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      # Full history: the ancestry check below needs origin/main and the tagged commit.
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  tarball:
+    needs: release-please
+    # always() lets a manual dispatch run this job although release-please was skipped.
+    if: >-
+      always() &&
+      ((github.event_name == 'push' && needs.release-please.outputs.release_created == 'true') ||
+       github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # upload assets to the release
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}
+    steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          ref: refs/tags/${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}
           # The job token can write releases; keep it out of .git/config so npm
           # lifecycle scripts cannot read it. gh gets it through GH_TOKEN instead.
           persist-credentials: false
@@ -27,14 +71,10 @@ jobs:
       - name: Tag matches package.json version
         run: |
           version="$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "tag $GITHUB_REF_NAME does not match package.json version v$version" >&2
+          if [ "$TAG" != "v$version" ]; then
+            echo "tag $TAG does not match package.json version v$version" >&2
             exit 1
           fi
-      - name: Tagged commit is on main
-        run: |
-          git fetch --no-tags origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "tag $GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main" >&2; exit 1; }
       - run: npm ci
       - run: npm test
       - name: Working tree is clean
@@ -56,7 +96,7 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_ENV, 'VERSIONED_TGZ=' + i.filename + '\n');
           "
           rm pack.json
-      - name: Smoke test the tarball before release
+      - name: Smoke test the tarball before upload
         run: |
           version="$(node -p "require('./package.json').version")"
           prefix="$(mktemp -d)"
@@ -68,24 +108,16 @@ jobs:
           esac
       # yeah.tgz is the stable asset name behind
       # https://github.com/<repo>/releases/latest/download/yeah.tgz; the versioned
-      # file is attached alongside it for anyone who pins by file name.
-      # A version with a hyphen (v0.2.0-rc.1) is a prerelease, which never becomes
-      # "latest". Re-running the job for a tag whose release exists re-uploads the assets.
-      - name: Create the GitHub Release
+      # file is attached alongside it for anyone who pins by file name. --clobber
+      # makes a re-run of this job replace the assets instead of failing.
+      - name: Upload to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" yeah.tgz "$VERSIONED_TGZ" --clobber
-          else
-            prerelease=""
-            case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-            gh release create "$GITHUB_REF_NAME" yeah.tgz "$VERSIONED_TGZ" --verify-tag --generate-notes --title "$GITHUB_REF_NAME" $prerelease
-          fi
+        run: gh release upload "$TAG" yeah.tgz "$VERSIONED_TGZ" --clobber
       - name: Smoke test the released asset
         run: |
           version="$(node -p "require('./package.json').version")"
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/yeah.tgz"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/yeah.tgz"
           for attempt in $(seq 1 5); do
             prefix="$(mktemp -d)"
             if npm i -g --prefix "$prefix" "$url" >/dev/null 2>&1; then

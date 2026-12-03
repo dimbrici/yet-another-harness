@@ -59,9 +59,14 @@ Source files, installed copies, and already loaded extensions can differ.
 
 ### Releasing `yeah`
 
-Bump `version` in `package.json` with `npm version <x.y.z> --no-git-tag-version`, commit the bump on `main`, then tag that commit and push the tag: `git tag v<x.y.z> && git push origin v<x.y.z>`.
-The pushed tag triggers `.github/workflows/release.yml`, which checks that the tag equals `v` plus the `package.json` version and that the tagged commit is on `main`, runs the suite, packs the tarball, installs and runs it, and creates the GitHub Release with `yeah.tgz` (the stable name behind the `latest/download` URL) and the versioned `dimbrici-yeah-<x.y.z>.tgz` attached.
+Releases are cut by release-please; nobody bumps versions or pushes tags by hand.
+On every push to `main`, `.github/workflows/release.yml` runs release-please, which keeps one release PR open that bumps `version` in `package.json` and writes `CHANGELOG.md` from the Conventional Commits merged since the last release.
+Before 1.0, `feat` bumps the minor version, `fix` the patch version, and a breaking change (`!` or `BREAKING CHANGE:`) the minor version.
+Merging the release PR makes release-please tag `v<x.y.z>` and create the GitHub Release; the same workflow then tests, packs and smoke-installs the tarball from that tag and attaches `yeah.tgz` (the stable name behind the `latest/download` URL) and `dimbrici-yeah-<x.y.z>.tgz` to the release.
 It needs only the workflow's own `GITHUB_TOKEN`; there is no npm account, token, or registry step.
+If the tarball job fails, re-run that job, or run the workflow by hand (`workflow_dispatch`) with the release tag to rebuild and re-attach the tarball.
+Pull request titles must be Conventional Commits too, because a squash merge uses the title as the commit release-please reads; the `pr-title` check in `checks.yml` enforces this.
+One-time repository setting: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" must be on, or release-please cannot open its release PR.
 
 The tree also includes an advisory [feature exploration skill](framework/skills/feature-exploration/SKILL.md).
 The Orchestrator document routes it: for a vague or consequential request the Orchestrator may offer it, and one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement.
@@ -121,7 +126,10 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 | `package.json` | Package manifest only for `@dimbrici/yeah`; its `files` list ships the repo-mode payload, not an installed framework path |
 | `LICENSE` | MIT license for the repository and `@dimbrici/yeah`; npm packs it automatically; excluded from runtime payload |
 | `.gitignore` | Repository only; excluded from runtime payload |
-| `.github/workflows/release.yml` | Repository CI only; on `v*` tags attaches the `yeah` tarball to a GitHub Release; excluded from runtime payload |
+| `.github/workflows/release.yml` | Repository CI only; runs release-please on `main` and attaches the `yeah` tarball to each GitHub Release; excluded from runtime payload |
+| `release-please-config.json` | Repository CI only; release-please settings for `@dimbrici/yeah`; excluded from runtime payload |
+| `.release-please-manifest.json` | Repository CI only; release-please's record of the last released version; excluded from runtime payload |
+| `CHANGELOG.md` | Written by release-please; excluded from runtime payload |
 | `.github/dependabot.yml` | Repository CI only; Dependabot updates for npm devDependencies and GitHub Actions; excluded from runtime payload |
 | Consumer `.planning/**` | Excluded from this source project's runtime payload; consumer-owned |
 
