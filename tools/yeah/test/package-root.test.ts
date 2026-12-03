@@ -100,7 +100,7 @@ test('defaultRemote: a git checkout without an origin returns null, not the repo
       name: '@dimbrici/yeah',
       repository: { type: 'git', url: 'git+https://example.com/a/b.git' },
     });
-    git(['init', '--quiet'], dir);
+    git(['init', '--quiet', '--initial-branch=main'], dir);
     assert.equal(defaultRemote(dir), null);
   } finally {
     cleanup(dir);
@@ -114,7 +114,7 @@ test('defaultRemote: a git checkout with an origin uses that origin', () => {
       name: '@dimbrici/yeah',
       repository: { type: 'git', url: 'git+https://example.com/a/b.git' },
     });
-    git(['init', '--quiet'], dir);
+    git(['init', '--quiet', '--initial-branch=main'], dir);
     git(['remote', 'add', 'origin', 'https://example.com/origin.git'], dir);
     const found = defaultRemote(dir);
     assert.ok(found !== null);

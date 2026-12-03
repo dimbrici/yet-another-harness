@@ -91,7 +91,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     }
     fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(copy, 'node_modules'), 'dir');
 
-    ok(sh('git', ['init', '-q'], { cwd: copy, env: GIT_ENV }), 'git init');
+    ok(sh('git', ['init', '-q', '--initial-branch=main'], { cwd: copy, env: GIT_ENV }), 'git init');
     ok(sh('git', ['add', '-A'], { cwd: copy, env: GIT_ENV }), 'git add');
     ok(sh('git', ['commit', '-q', '-m', 'pack-test'], { cwd: copy, env: GIT_ENV }), 'git commit');
     const sha = sh('git', ['-C', copy, 'rev-parse', 'HEAD'], { env: GIT_ENV });
