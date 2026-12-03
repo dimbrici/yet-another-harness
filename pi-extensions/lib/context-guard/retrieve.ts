@@ -1,0 +1,108 @@
+/** Serves text that compressed out of older messages back to the model (context_retrieve). */
+import { hashId } from "./store.ts";
+
+export const RETRIEVE_MAX_CHARS = 20_000;
+const CONTEXT = 3;
+/** "120-200", "120" (one line), "120-" (to the end). Negative starts parse and are rejected later. */
+const LINES_RE = /^\s*(-?\d+)\s*(-\s*(\d+)?\s*)?$/;
+
+/** Ids arrive as typed by the model: "id=" prefix, stray spaces and capitals are tolerated. */
+export function normalizeId(id) {
+  const trimmed = String(id ?? "").trim().toLowerCase();
+  return trimmed.startsWith("id=") ? trimmed.slice(3).trim() : trimmed;
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function makeRegExp(grep) {
+  try {
+    return new RegExp(grep, "i");
+  } catch {
+    return new RegExp(escapeRegExp(grep), "i");
+  }
+}
+
+/** Lines of `all` (1-based numbering) from the inclusive range, or an error message. */
+function sliceLines(all, lines) {
+  const m = LINES_RE.exec(lines);
+  if (!m) return `context_retrieve: lines must look like "120-200", "120" or "120-", got "${lines}"`;
+  const start = Number(m[1]);
+  if (start < 1) return "context_retrieve: lines start at 1";
+  const end = m[2] === undefined ? start : m[3] === undefined ? all.length : Number(m[3]);
+  if (end < start) return `context_retrieve: lines ${lines}: end before start`;
+  const picked = [];
+  for (let n = start; n <= Math.min(end, all.length); n++) picked.push({ n, text: all[n - 1] });
+  return picked;
+}
+
+/** Matching lines plus CONTEXT lines around each, with "…" between non-adjacent groups. */
+function grepLines(picked, pattern) {
+  const hits = [];
+  picked.forEach((line, k) => { if (pattern.test(line.text)) hits.push(k); });
+  if (hits.length === 0) return null;
+  const groups = [];
+  for (const k of hits) {
+    const from = Math.max(0, k - CONTEXT);
+    const to = Math.min(picked.length - 1, k + CONTEXT);
+    const last = groups[groups.length - 1];
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
+    else groups.push([from, to]);
+  }
+  const out = [];
+  groups.forEach(([from, to], g) => {
+    if (g > 0) out.push("…");
+    for (let k = from; k <= to; k++) out.push(`L${picked[k].n}: ${picked[k].text}`);
+  });
+  return out;
+}
+
+/**
+ * One page of the selected text. The trailer tells the model to repeat the same lines and grep
+ * with the next offset, so the next page is the same selection, not the whole original.
+ */
+function page(text, offset, { lines, grep }) {
+  const end = offset + RETRIEVE_MAX_CHARS;
+  const remaining = text.length - end;
+  const chunk = text.slice(offset, end);
+  if (remaining <= 0) return chunk;
+  const same = `the same id${lines !== undefined ? `, lines="${lines}"` : ""}${grep !== undefined ? `, grep="${grep}"` : ""}`;
+  return `${chunk}\n[… ${remaining} more chars; call context_retrieve again with ${same} and offset=${end}]`;
+}
+
+export function retrieve({ id, lines, grep, offset } = {}, store, branchTexts) {
+  const key = normalizeId(id);
+  let original = store.original(key);
+  if (original === undefined) {
+    for (const t of branchTexts()) {
+      if (typeof t === "string" && hashId(t) === key) { original = t; break; }
+    }
+  }
+  if (original === undefined) return `context_retrieve: id ${key} not found (the session may have changed)`;
+  const start = offset ?? 0;
+  if (!Number.isInteger(start) || start < 0) return `context_retrieve: offset must be a whole number, 0 or more, got ${start}`;
+
+  let text = original;
+  if (lines !== undefined || grep !== undefined) {
+    const all = original.split("\n");
+    let picked = all.map((t, k) => ({ n: k + 1, text: t }));
+    if (lines !== undefined) {
+      const sliced = sliceLines(all, lines);
+      if (typeof sliced === "string") return sliced;
+      if (sliced.length === 0) return `context_retrieve: lines ${lines} are outside 1-${all.length}`;
+      picked = sliced;
+    }
+    if (grep === undefined) {
+      text = picked.map((l) => `L${l.n}: ${l.text}`).join("\n");
+    } else {
+      const hits = grepLines(picked, makeRegExp(grep));
+      if (hits === null) return `context_retrieve: no line matches ${grep}`;
+      text = hits.join("\n");
+    }
+  }
+  if (text.length === 0) return "context_retrieve: the selected text is empty";
+  if (start >= text.length) return `context_retrieve: offset ${start} is at or past the end (${text.length} chars)`;
+  store.retrievals += 1;
+  return page(text, start, { lines, grep });
+}
