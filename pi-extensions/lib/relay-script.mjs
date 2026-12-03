@@ -33,30 +33,45 @@ export function briefMismatch(brief, reportPathGiven, reportPathNormalised, mark
 }
 
 /**
- * A watch-only relay. It reports a RELAY_EVENT when the agent has settled AND the
- * report carries the marker AND the report is newer than the arm-time stamp. The
- * freshness gate matters because a pre-existing stop report can already contain the
- * ready trailer, which used to settle the relay instantly as a false positive.
+ * A watch-only relay. Its main completion signal is the worker's TURN END: when the
+ * newest message in the worker's pi session file is an assistant message that stopped
+ * (not a tool call), written after the relay was armed, that final message IS the
+ * worker's report -- the way a subagent's final message is its result.
+ * `session-turn.mjs` reads it, saves it under FINAL_DIR, and labels it:
+ *   settled     -- the final message carries the dispatched marker. Exits.
+ *   turn_ended  -- it does not: the worker asked something, stopped early, or wrote a
+ *                  different marker. inspect-agent; the relay keeps watching, and
+ *                  every later turn end earns its own event (one per turn, never twice).
+ * A turn end is confirmed on a second look RELAY_SETTLE_SECONDS later, so a pause
+ * between tool calls is never mistaken for one.
  *
- * Beyond settling it reports three agent facts, and nothing else:
+ * The older gate stays as a fallback: a report file that carries the marker and is
+ * newer than the arm-time stamp, while the agent is not working, also settles. The
+ * freshness gate matters because a pre-existing report can already contain the marker.
+ *
+ * Beyond that it reports three agent facts, and nothing else:
  *   gone           -- the agent has left the herdr registry (3 confirmed reads in a row)
  *   provider_error -- the agent is blocked, which the in-agent provider-error hook
  *                     makes visible through herdr
  *   idle_no_delivery -- the agent has been CONTINUOUSLY idle/done for
- *                     IDLE_GRACE_SECONDS (default 180) without the settle gate
- *                     tripping. One event per gap, never repeated unless a working
- *                     turn comes in between (mirrors blocked_fired); it names what
- *                     is missing (report-missing vs marker-missing) and lists
- *                     task-matching files newer than the arm stamp. Plain idle
- *                     inside the grace period is idle by choice and is never alarmed.
+ *                     IDLE_GRACE_SECONDS (default 180) with neither gate tripping and
+ *                     no turn end reported in that gap (e.g. the session file could not
+ *                     be read). One event per gap; it names what is missing.
  * The relay never stops, extends or judges anything it watches, and it reads no run
  * folder.
+ *
+ * Waiting is bounded at every step. Between checks the relay blocks in
+ * `herdr agent wait --until <the states that would change something>`, so it reacts as
+ * soon as herdr sees a change, but always with `--timeout RELAY_WAIT_MS` (default
+ * 20000): with nothing happening it still ticks every 20 s, like the old poll. A wait
+ * that outlives RELAY_WAIT_CAP_SECONDS (default timeout + 10 s) is killed, and a wait
+ * that fails for any reason other than its timeout backs off RELAY_POLL_SECONDS, so a
+ * hung or failing herdr can neither stall the relay nor make it spin.
  *
  * Each event is written to the relay inbox first, so it survives even if the
  * Orchestrator is not listening yet. Only when that write fails does the relay fall
  * back to the older text prompt. Exactly one of the two paths runs per event, so an
- * event is never delivered twice; the settle branch never exits before one of them
- * has been attempted.
+ * event is never delivered twice.
  */
 export function relayScript(o) {
   return `#!/usr/bin/env bash
@@ -70,14 +85,97 @@ REPORT=${shellQuote(o.report)}
 MARKER=${shellQuote(o.marker)}
 TSK_ID=${shellQuote(o.tskId)}
 RELAY_LOG=${shellQuote(o.log)}
+NODE=${shellQuote(o.node ?? "node")}
+SESSION_TURN=${shellQuote(o.sessionTurn ?? "")}
+ARMED_AT=${shellQuote(o.armedAt ?? 0)}
+FINAL_DIR=${shellQuote(o.finalDir ?? "")}
 source ${shellQuote(o.relayLib)}
 STAMP=${shellQuote(o.stamp)}
+WAIT_MS="\${RELAY_WAIT_MS:-20000}"
+WAIT_CAP="\${RELAY_WAIT_CAP_SECONDS:-$(( WAIT_MS / 1000 + 10 ))}"
+WAIT_OUT="$STAMP.wait"
+[ -n "$FINAL_DIR" ] && mkdir -p "$FINAL_DIR"
 relay_log "armed (watch-only) stamp=$STAMP"
+
+# One event: inbox first, the text prompt only if the inbox write fails.
+emit() {  # $1=STATUS $2=WAIT_GET $3=REPORT [$4=extra]
+  if relay_emit_event "$TASK" "$AGENT" "$1" "$2" "$3" "\${4:-}"; then
+    relay_log "$1 event written to the relay inbox"
+  elif [ "$1" = settled ]; then
+    relay_settle "$TASK" "$AGENT" "$3"
+  else
+    relay_fire_status "$TASK" "$AGENT" "$1" "$2" "$3" "\${4:-}"
+  fi
+}
+
+# The worker's pi session file, as herdr reports it; empty when unknown.
+relay_session() {
+  herdr agent get "$1" 2>/dev/null | python3 -c "
+import sys, json
+try:
+    print(json.load(sys.stdin)['result']['agent'].get('agent_session', {}).get('value', '') or '')
+except Exception:
+    pass
+" 2>/dev/null
+}
+
+# Block until herdr reports one of the given states -- bounded no matter what herdr does.
+relay_await() {  # herdr --until arguments
+  herdr agent wait "$AGENT" "$@" --timeout "$WAIT_MS" >"$WAIT_OUT" 2>&1 &
+  local w=$!
+  ( sleep "$WAIT_CAP"; kill "$w" 2>/dev/null ) &
+  local k=$!
+  wait "$w"
+  local rc=$?
+  pkill -P "$k" 2>/dev/null
+  kill "$k" 2>/dev/null
+  wait "$k" 2>/dev/null
+  if [ "$rc" -ne 0 ] && ! grep -q '"timeout"' "$WAIT_OUT" 2>/dev/null; then
+    # agent_not_found, a socket error, or killed at the cap: back off, never spin.
+    relay_log "wait ended rc=$rc without a state match; backing off"
+    ${POLL}
+  fi
+}
+
+# Has the worker ended a NEW turn? Its final message is the report.
+turn_end_check() {
+  [ -n "$SESSION_TURN" ] || return 0
+  local session line id status final stop excerpt extra
+  session=$(relay_session "$AGENT")
+  [ -n "$session" ] || return 0
+  line=$("$NODE" "$SESSION_TURN" "$session" "$ARMED_AT" "$MARKER" "$FINAL_DIR" "$TASK" 2>>"\${RELAY_LOG:-/dev/null}")
+  [ -n "$line" ] || return 0
+  IFS=$'\\t' read -r id status final stop excerpt <<<"$line"
+  [ "$id" = "$last_seen" ] && return 0
+  if [ "$id" != "$candidate" ]; then
+    # First sighting: look again after a short pause before believing it.
+    candidate=$id
+    relay_log "turn end seen id=$id status=$status; confirming"
+    sleep "\${RELAY_SETTLE_SECONDS:-2}"
+    skip_wait=yes
+    return 0
+  fi
+  last_seen=$id
+  idle_fired=yes
+  [ "$final" = "-" ] && final=$REPORT
+  if [ "$status" = settled ]; then
+    extra="STOP=$stop EXCERPT=$excerpt"
+  else
+    extra="STOP=$stop EXPECTED_MARKER='$MARKER' NOT_FOUND EXCERPT=$excerpt"
+  fi
+  emit "$status" "$st" "$final" "$extra"
+  [ "$status" = settled ] && exit 0
+  return 0
+}
+
 prev=""
 gone_reads=0
 blocked_fired=no
 idle_fired=no
 idle_since=""
+last_seen=""
+candidate=""
+skip_wait=no
 while true; do
   st=$(relay_state "$AGENT"); dm=no; fresh=no
   if [ -f "$REPORT" ] && grep -qF "$MARKER" "$REPORT" 2>/dev/null; then
@@ -85,11 +183,7 @@ while true; do
     [ "$REPORT" -nt "$STAMP" ] && fresh=yes
   fi
   if [ "$dm" = yes ] && [ "$fresh" = yes ] && [ "$st" != "working" ]; then
-    if relay_emit_event "$TASK" "$AGENT" settled done "$REPORT"; then
-      relay_log "settled event written to the relay inbox"
-    else
-      relay_settle "$TASK" "$AGENT" "$REPORT"
-    fi
+    emit settled done "$REPORT"
     exit 0
   fi
   if [ "$st" = gone ]; then
@@ -101,11 +195,7 @@ while true; do
     fi
     relay_log "state=gone confirmed_reads=$gone_reads"
     if [ "$gone_reads" -ge 3 ]; then
-      if relay_emit_event "$TASK" "$AGENT" gone unknown "$REPORT" "GONE_READS=$gone_reads"; then
-        relay_log "gone event written to the relay inbox"
-      else
-        relay_fire_status "$TASK" "$AGENT" gone unknown "$REPORT" "GONE_READS=$gone_reads"
-      fi
+      emit gone unknown "$REPORT" "GONE_READS=$gone_reads"
       exit 0
     fi
   else
@@ -113,11 +203,7 @@ while true; do
     if [ "$st" = blocked ]; then
       idle_since=""
       if [ "$blocked_fired" = no ]; then
-        if relay_emit_event "$TASK" "$AGENT" provider_error blocked "$REPORT" "LABEL=$(relay_blocked_label "$AGENT")"; then
-          relay_log "provider_error event written to the relay inbox"
-        else
-          relay_fire_status "$TASK" "$AGENT" provider_error blocked "$REPORT" "LABEL=$(relay_blocked_label "$AGENT")"
-        fi
+        emit provider_error blocked "$REPORT" "LABEL=$(relay_blocked_label "$AGENT")"
         blocked_fired=yes
       fi
     elif [ "$st" = working ]; then
@@ -125,17 +211,14 @@ while true; do
       idle_fired=no
       idle_since=""
     elif [ "$st" = idle ] || [ "$st" = done ]; then
+      turn_end_check
       # Idle-without-delivery: one inspect-agent event per idle/done gap, once the
-      # gap has held continuously past the grace period. Only a working turn rearms it.
+      # gap has held continuously past the grace period with nothing reported.
       if [ -z "$idle_since" ]; then idle_since=$(date +%s); fi
-      if [ "$idle_fired" = no ] && [ $(( $(date +%s) - idle_since )) -ge ${IDLE_GRACE} ]; then
+      if [ "$idle_fired" = no ] && [ "$skip_wait" = no ] && [ $(( $(date +%s) - idle_since )) -ge ${IDLE_GRACE} ]; then
         if [ -f "$REPORT" ] && [ "$REPORT" -nt "$STAMP" ]; then missing=marker-missing; else missing=report-missing; fi
         matches=$(find "$(dirname "$REPORT")" -maxdepth 1 -name "$TASK*" -newer "$STAMP" 2>/dev/null | tr '\\n' ' ')
-        if relay_emit_event "$TASK" "$AGENT" idle_no_delivery "$st" "$REPORT" "MISSING=$missing MATCHES=$matches"; then
-          relay_log "idle_no_delivery event written to the relay inbox"
-        else
-          relay_fire_status "$TASK" "$AGENT" idle_no_delivery "$st" "$REPORT" "MISSING=$missing MATCHES=$matches"
-        fi
+        emit idle_no_delivery "$st" "$REPORT" "MISSING=$missing MATCHES=$matches"
         idle_fired=yes
       fi
     else
@@ -146,7 +229,17 @@ while true; do
     relay_log "state=$st marker=$dm fresh=$fresh"
     prev="$st"
   fi
-  ${POLL}
+  if [ "$skip_wait" = yes ]; then
+    skip_wait=no
+    continue
+  fi
+  case "$st" in
+    working) relay_await --until idle --until done --until blocked ;;
+    idle|done) relay_await --until working --until blocked ;;
+    blocked) relay_await --until working --until idle --until done ;;
+    gone) ${POLL} ;;
+    *) relay_await --until working --until idle --until done --until blocked ;;
+  esac
 done
 `;
 }
