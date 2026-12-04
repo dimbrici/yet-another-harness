@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/dimbrici/yet-another-harness/compare/v0.1.0...v0.2.0) (2026-12-04)
+
+
+### Features
+
+* **checks:** reject AI credit and co-author trailers ([#27](https://github.com/dimbrici/yet-another-harness/issues/27)) ([9a38e0a](https://github.com/dimbrici/yet-another-harness/commit/9a38e0a9a456a1d84aa83353b508ed4f23839fb6))
+
 ## 0.1.0 (2026-12-03)
 
 
