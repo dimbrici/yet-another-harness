@@ -223,6 +223,7 @@ the point of reading the model back at all. Never a prefix, never a substring.
 | `the brief ... does not literally contain reportPath ... and marker` | P1 single-sourcing check |
 | `relayTask ... still has a live watcher` | pick a unique `relayTask` |
 | `an agent named 'x' already exists` | stop it first, or pick another name |
+| `could not confirm that no agent named 'x' exists` | herdr did not answer `agent get` (timeout or error); check herdr, then dispatch again |
 | `give either pane ... or tabLabel` | neither supplied |
 | `the loaded orch_dispatch predates the brief cross-check` | session predates the change: run `/reload` |
 
@@ -282,6 +283,13 @@ wait carries `--timeout RELAY_WAIT_MS`: with nothing happening it still ticks ev
 that outlives `RELAY_WAIT_CAP_SECONDS` is killed, and a wait that fails for any reason
 but its timeout backs off `RELAY_POLL_SECONDS`, so a hung or failing herdr can neither
 stall the relay nor make it spin. The longest gap between two checks is about 30 s.
+Every other herdr call the relay makes, including the `agent get` reads inside
+`relay-lib.sh`, is killed after `RELAY_HERDR_CAP_SECONDS` (default 15) and counts as a
+failed read.
+
+A turn end settles only when the first non-empty line of the final message starts with
+the marker. The worker's excerpt and the expected marker are single-quoted on the event
+line, so text from the worker cannot pose as another field.
 
 Each event is **written to the relay inbox first** (durable, survives the Orchestrator
 not listening yet); only if that write fails does it fall back to the older text
@@ -296,6 +304,7 @@ prompt. Exactly one of the two paths runs, so an event is never delivered twice.
 | `idle_no_delivery` | Continuously idle/done past the grace period with no gate tripped and no turn end reported (e.g. the session file was unreadable). Names what is missing (`report-missing` vs `marker-missing`). One event per gap. |
 
 Tunables: `RELAY_WAIT_MS` (default 20000), `RELAY_WAIT_CAP_SECONDS` (default wait + 10),
+`RELAY_HERDR_CAP_SECONDS` (default 15),
 `RELAY_POLL_SECONDS` (back-off, default 20), `RELAY_SETTLE_SECONDS` (default 2),
 `IDLE_GRACE_SECONDS` (default 180).
 
@@ -320,7 +329,8 @@ settled, and a settled worker is often already gone from the registry.
 | `agents` | ✅ | Agent names to inspect. |
 
 Nothing is cached: state and model come from Herdr and from each agent's own pi
-session file. Per agent it reports `exists`, `state`, `pane`, `cwd`, `model`, and — if
+session file. Per agent it reports `exists` (`true`, `false`, or `"unknown"` with a
+`lookupError` when herdr did not answer), `state`, `pane`, `cwd`, `model`, and — if
 a relay was armed for it — the relay `script`/`task`/`alive`, plus
 `report { path, present, markerSeen, newerThanStamp, mtime }`.
 
@@ -343,7 +353,9 @@ a relay event is only a **trigger to go and look**.
 It **verifies disappearance instead of assuming the quit worked**: `/quit` via
 `herdr pane run`, then poll `herdr agent get` every `1500 ms` until gone or timed out.
 Only then is the pane closed. Outcomes: `already gone`, `gone`, `STILL PRESENT after
-timeout`, plus `paneClosed` / `paneCloseError`.
+timeout`, `UNKNOWN, not stopped` (herdr did not answer the first `agent get`), plus
+`paneClosed` / `paneCloseError`. Only herdr's own `agent_not_found` counts as gone: a
+read that timed out or failed never does.
 
 ---
 
@@ -395,6 +407,7 @@ sequenceDiagram
 | `RUN_COMMAND_RUNS_DIR` | `$ORCH_HOME/runs/run-command` | run_command run folders. |
 | `RELAY_WAIT_MS` | `20000` | herdr wait timeout: the relay's idle tick. |
 | `RELAY_WAIT_CAP_SECONDS` | wait + 10 | Hard cap: a herdr wait older than this is killed. |
+| `RELAY_HERDR_CAP_SECONDS` | `15` | Hard cap on every other herdr call the relay makes. |
 | `RELAY_POLL_SECONDS` | `20` | Back-off after a failed wait; tick while the agent is gone. |
 | `RELAY_SETTLE_SECONDS` | `2` | Pause before confirming a turn end. |
 | `IDLE_GRACE_SECONDS` | `180` | Idle-without-delivery grace period. |

@@ -35,6 +35,7 @@ import { spawn } from "node:child_process";
 // separate statement because the import-shape test pins the relayScript import line.
 import { relayScript } from "./lib/relay-script.mjs";
 import { briefMismatch } from "./lib/relay-script.mjs";
+import { readAgentGet } from "./lib/herdr-agent.mjs";
 // Lane state (relay scripts, with their stamps and logs) is resolved per REPO rather
 // than from one project's hardcoded /tmp path. See ./lib/orch-home.mjs for the
 // convention and for how to pin a repo to a legacy directory.
@@ -203,10 +204,17 @@ async function orchestratorOnly(pi: ExtensionAPI): Promise<string | null> {
   return null;
 }
 
-async function agentInfo(pi: ExtensionAPI, target: string): Promise<HerdrAgent | undefined> {
-  const result = await sh(pi, "herdr", ["agent", "get", target]);
-  if (result.code !== 0) return undefined;
-  return asJson(result.stdout)?.result?.agent;
+type AgentLookup =
+  | { state: "found"; agent: HerdrAgent }
+  | { state: "absent" }
+  | { state: "unknown"; detail: string };
+
+/**
+ * Ask herdr about one agent. Only herdr's own agent_not_found is "absent": a call that
+ * timed out or failed is "unknown", never proof that the agent is gone.
+ */
+async function agentLookup(pi: ExtensionAPI, target: string): Promise<AgentLookup> {
+  return readAgentGet(await sh(pi, "herdr", ["agent", "get", target]));
 }
 
 /** Read the model pi actually chose, out of the live agent's session file. */
@@ -375,8 +383,9 @@ async function pollTurn(
   let state = "unknown";
   let model: string | undefined;
   while (Date.now() < deadline) {
-    const info = await agentInfo(pi, name);
-    if (info) {
+    const found = await agentLookup(pi, name);
+    if (found.state === "found") {
+      const info = found.agent;
       state = info.agent_status ?? "unknown";
       model = model ?? modelFromSession(info.agent_session?.value);
       if (model && (state === "working" || state === "blocked" || state === "done")) break;
@@ -513,11 +522,17 @@ export default function (pi: ExtensionAPI) {
         if (!pane) throw new Error("could not read the new tab's root pane id from herdr");
       }
 
-      const existing = await agentInfo(pi, params.agent);
-      if (existing) {
+      const existing = await agentLookup(pi, params.agent);
+      if (existing.state === "found") {
         throw new Error(
-          `an agent named '${params.agent}' already exists (state ${existing.agent_status ?? "?"}); ` +
+          `an agent named '${params.agent}' already exists (state ${existing.agent.agent_status ?? "?"}); ` +
             "refusing to replace it. Stop it first, or pick another name.",
+        );
+      }
+      if (existing.state === "unknown") {
+        throw new Error(
+          `could not confirm that no agent named '${params.agent}' exists (${existing.detail}); ` +
+            "refusing to start one that might replace it. Check herdr and dispatch again.",
         );
       }
 
@@ -692,13 +707,16 @@ export default function (pi: ExtensionAPI) {
       const lines: string[] = [];
 
       for (const name of params.agents) {
-        const info = await agentInfo(pi, name);
+        const found = await agentLookup(pi, name);
+        const info = found.state === "found" ? found.agent : undefined;
         const relay = relays[name];
         const model = modelFromSession(info?.agent_session?.value);
         const row: any = {
           agent: name,
-          exists: Boolean(info),
-          state: info?.agent_status ?? "gone",
+          // "unknown" when herdr did not answer: that is not the same as gone.
+          exists: found.state === "found" ? true : found.state === "absent" ? false : "unknown",
+          state: info?.agent_status ?? (found.state === "absent" ? "gone" : "unknown"),
+          ...(found.state === "unknown" ? { lookupError: found.detail } : {}),
           pane: info?.pane_id ?? null,
           cwd: info?.cwd ?? null,
           model: model ?? null,
@@ -764,13 +782,20 @@ export default function (pi: ExtensionAPI) {
       const details: any[] = [];
 
       for (const name of params.agents) {
-        const before = await agentInfo(pi, name);
+        const lookup = await agentLookup(pi, name);
+        const before = lookup.state === "found" ? lookup.agent : undefined;
         const pane = before?.pane_id;
         const row: any = { agent: name, found: Boolean(before), pane: pane ?? null };
 
-        if (!before) {
+        if (lookup.state === "absent") {
           row.outcome = "already gone";
           lines.push(`${name}: already gone`);
+          details.push(row);
+          continue;
+        }
+        if (lookup.state === "unknown") {
+          row.outcome = `UNKNOWN, not stopped: ${lookup.detail}`;
+          lines.push(`${name}: ${row.outcome}`);
           details.push(row);
           continue;
         }
@@ -780,7 +805,7 @@ export default function (pi: ExtensionAPI) {
         const deadline = Date.now() + timeout;
         let gone = false;
         while (Date.now() < deadline) {
-          if (!(await agentInfo(pi, name))) {
+          if ((await agentLookup(pi, name)).state === "absent") {
             gone = true;
             break;
           }

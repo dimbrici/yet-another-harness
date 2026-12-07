@@ -94,6 +94,30 @@ STAMP=${shellQuote(o.stamp)}
 WAIT_MS="\${RELAY_WAIT_MS:-20000}"
 WAIT_CAP="\${RELAY_WAIT_CAP_SECONDS:-$(( WAIT_MS / 1000 + 10 ))}"
 WAIT_OUT="$STAMP.wait"
+HERDR_CAP="\${RELAY_HERDR_CAP_SECONDS:-15}"
+
+# Every herdr call -- here and in the sourced relay-lib -- goes through this function,
+# so a herdr that stops answering costs at most HERDR_CAP seconds per call, never the
+# lane. A call cut off at the cap fails like any other unreadable answer.
+herdr() {
+  command herdr "$@" &
+  local h=$!
+  ( sleep "$HERDR_CAP"; kill "$h" ) >/dev/null 2>&1 &
+  local k=$!
+  wait "$h"
+  local rc=$?
+  pkill -P "$k" 2>/dev/null
+  kill "$k" 2>/dev/null
+  wait "$k" 2>/dev/null
+  return "$rc"
+}
+
+# Quote a value the way this script's own KEY='value' lines are quoted, so text from
+# the worker can never pose as another field of the event line.
+sq() {
+  local q="'"
+  printf '%s' "$q\${1//$q/$q\\\\$q$q}$q"
+}
 [ -n "$FINAL_DIR" ] && mkdir -p "$FINAL_DIR"
 relay_log "armed (watch-only) stamp=$STAMP"
 
@@ -121,7 +145,8 @@ except Exception:
 
 # Block until herdr reports one of the given states -- bounded no matter what herdr does.
 relay_await() {  # herdr --until arguments
-  herdr agent wait "$AGENT" "$@" --timeout "$WAIT_MS" >"$WAIT_OUT" 2>&1 &
+  # \`command\`: this wait has its own, longer cap below.
+  command herdr agent wait "$AGENT" "$@" --timeout "$WAIT_MS" >"$WAIT_OUT" 2>&1 &
   local w=$!
   ( sleep "$WAIT_CAP"; kill "$w" 2>/dev/null ) &
   local k=$!
@@ -159,9 +184,9 @@ turn_end_check() {
   idle_fired=yes
   [ "$final" = "-" ] && final=$REPORT
   if [ "$status" = settled ]; then
-    extra="STOP=$stop EXCERPT=$excerpt"
+    extra="STOP=$stop EXCERPT=$(sq "$excerpt")"
   else
-    extra="STOP=$stop EXPECTED_MARKER='$MARKER' NOT_FOUND EXCERPT=$excerpt"
+    extra="STOP=$stop EXPECTED_MARKER=$(sq "$MARKER") NOT_FOUND EXCERPT=$(sq "$excerpt")"
   fi
   emit "$status" "$st" "$final" "$extra"
   [ "$status" = settled ] && exit 0

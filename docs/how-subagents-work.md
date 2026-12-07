@@ -76,7 +76,7 @@ Entries that are not messages (model changes, compactions, custom entries) are s
 
 Between two tool calls the session can look finished for a moment. So the relay acts on a turn end only when the same message is still the newest one 2 seconds later (`RELAY_SETTLE_SECONDS`).
 
-Once confirmed, the relay saves the final message to `/tmp/orch/<repo>/relay/<task>-turns/<task>-turn-<id>.md` and checks it for the dispatched marker:
+Once confirmed, the relay saves the final message to `/tmp/orch/<repo>/relay/<task>-turns/<task>-turn-<id>.md`, once per turn, and checks whether its first non-empty line starts with the dispatched marker. Markdown emphasis such as `**` before the marker is fine. A marker quoted further down ("should I write READY: T9 even though tests fail?") does not count:
 
 - With the marker, the event is `settled`, the saved file is the report, and the relay exits.
 - Without it, the event is `turn_ended` and the relay keeps watching.
@@ -107,7 +107,7 @@ stateDiagram-v2
 Each event arrives as one line, for example:
 
 ```text
-RELAY_EVENT: TASK=T9-IMPL AGENT=t9_executor STATUS=turn_ended WAIT_GET=idle ARTIFACT_OR_REPORT=/tmp/orch/<repo>/relay/T9-IMPL-turns/T9-IMPL-turn-1934279a.md TSK_ID=T9 ORCHESTRATOR_ACTION=inspect-agent RELAY_LOG=... STOP=stop EXPECTED_MARKER='IMPLEMENTATION_READY_FOR_REVIEW: T9' NOT_FOUND EXCERPT=I need the staging URL before I can run the smoke test.
+RELAY_EVENT: TASK=T9-IMPL AGENT=t9_executor STATUS=turn_ended WAIT_GET=idle ARTIFACT_OR_REPORT=/tmp/orch/<repo>/relay/T9-IMPL-turns/T9-IMPL-turn-1934279a.md TSK_ID=T9 ORCHESTRATOR_ACTION=inspect-agent RELAY_LOG=... STOP=stop EXPECTED_MARKER='IMPLEMENTATION_READY_FOR_REVIEW: T9' NOT_FOUND EXCERPT='I need the staging URL before I can run the smoke test.'
 ```
 
 | Status | When the relay files it | Relay afterwards | What the Orchestrator does |
@@ -132,7 +132,7 @@ sequenceDiagram
 
   W->>W: ends turn: "Done, all tests pass." (no marker)
   R->>R: confirm turn end, save final message
-  R-->>O: turn_ended, EXPECTED_MARKER='...' NOT_FOUND, EXCERPT=Done, all tests pass.
+  R-->>O: turn_ended, EXPECTED_MARKER='...' NOT_FOUND, EXCERPT='Done, all tests pass.'
   Note over R: keeps watching
   O->>O: read the saved final message
   alt work looks complete
@@ -156,8 +156,9 @@ The same path covers a worker who prints a slightly wrong marker, or one who sto
 |---|---|---|
 | Relay between checks | `herdr agent wait --timeout 20000` (`RELAY_WAIT_MS`) | The relay checks again, so with nothing happening it still looks every 20 s. |
 | Relay, if herdr ignores its own timeout | killed after 30 s (`RELAY_WAIT_CAP_SECONDS`) | The relay checks again. |
+| Every other herdr call the relay makes (`agent get`, prompts) | killed after 15 s (`RELAY_HERDR_CAP_SECONDS`) | The call counts as a failed read: unknown, never gone. |
 | Relay, if herdr fails at once | sleeps 20 s (`RELAY_POLL_SECONDS`) | The relay cannot spin on a broken herdr. |
-| Every command `orch_dispatch` runs | 60 s default (`DEFAULT_EXEC_MS`) | The command is killed and reported as a failure, never as success. |
+| Every command `orch_dispatch` runs | 60 s default (`DEFAULT_EXEC_MS`) | The command is killed and reported as a failure, never as success. A timed-out `herdr agent get` means "unknown", never "gone": dispatch refuses to start, and `orch_stop` reports the agent as not stopped. |
 
 ## Compared with in-process subagents
 
@@ -183,6 +184,7 @@ These variables are read by the relay when it starts:
 | `RELAY_SETTLE_SECONDS` | 2 | How long a turn end must stay the newest message before it counts |
 | `RELAY_WAIT_MS` | 20000 | `herdr agent wait` timeout between checks |
 | `RELAY_WAIT_CAP_SECONDS` | wait timeout + 10 | When a wait that ignored its timeout is killed |
+| `RELAY_HERDR_CAP_SECONDS` | 15 | When any other herdr call is killed |
 | `RELAY_POLL_SECONDS` | 20 | Back-off after a wait that failed at once |
 | `IDLE_GRACE_SECONDS` | 180 | Idle time before `idle_no_delivery` |
 | `ORCH_EVENTS_DIR` | `/tmp/orch/<repo>/relay-inbox` | Where events are filed |
