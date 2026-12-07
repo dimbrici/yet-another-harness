@@ -4,7 +4,7 @@ Target size: ~40 lines. The Orchestrator fills each section; anything not listed
 
 ## P1 — Task (what to produce)
 
-- Package/lane id, brief output path, exact end-marker line.
+- Package/lane id, brief output path, exact end-marker line. The planner puts that marker line first in its final message, followed by a short summary pointing to the brief; if blocked or asking a question, it ends the turn with a final message that says so.
 - Downstream report path (exact, passed verbatim to `orch_dispatch` `reportPath`) + the full outcome-marker set the report must carry.
 - One paragraph of intent: what change and why. No implementation instructions.
 
@@ -20,7 +20,7 @@ Target size: ~40 lines. The Orchestrator fills each section; anything not listed
 
 ## P4 — Contract shape to author
 
-- Acceptance-row families the brief must contain, proof bounds to set, interpreter/PATH lines, report gate + marker, callback line.
+- Acceptance-row families the brief must contain, proof bounds to set, interpreter/PATH lines, report gate + marker (first line of the worker's final message, per `BRIEF_RULES.md` item 6), callback line.
 
 ## FORBIDDEN in planner briefs (gate rejects; Orchestrator never rewrites)
 

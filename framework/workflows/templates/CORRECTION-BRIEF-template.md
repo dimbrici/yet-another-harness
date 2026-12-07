@@ -7,13 +7,13 @@ Authorship and the links-only correction exception are defined in `.planning/orc
 - Package/lane id.
 - The original task brief: link by path. Unchanged and authoritative; the revision addresses only the recorded blocking findings and their direct consequences.
 - Links to the recorded findings: the review report path, and for each blocking finding the recorded reproduction artifact (exact command + output, failing test, hash or diff, or `path:line` relationship — per the evidence gate).
-- Report path + the `EXECUTOR_AGENT.md` end-marker line and callback line.
+- Report path + the `EXECUTOR_AGENT.md` end-marker line and callback line. The marker line is the first line of the executor's final message (`EXECUTOR_AGENT.md`, Markers).
 
 ## C2 — For the fresh reviewer (readiness check 5)
 
 - The original review brief: link by path.
 - The same links: the revision report, the recorded blocking findings and their reproductions.
-- Report path + the `REVIEWER_AGENT.md` end-marker line and callback line.
+- Report path + the `REVIEWER_AGENT.md` end-marker line and callback line. The marker line is the first line of the reviewer's final message (`REVIEWER_AGENT.md`, Markers).
 
 ## Rules inherited
 

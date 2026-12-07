@@ -24,6 +24,9 @@ import { afterEach, beforeEach, describe, test } from "node:test";
 
 import { relayScript, shellQuote, briefMismatch } from "../lib/relay-script.mjs";
 import { findRelayLib as relayLib, RELAY_LIB_HINT } from "./orch-test-home.mjs";
+import { forAll, gen } from "./property.mjs";
+
+const SESSION_TURN = join(import.meta.dirname, "..", "lib", "session-turn.mjs");
 
 const RELAY_LIB_SOURCE = relayLib();
 
@@ -33,8 +36,20 @@ beforeEach(() => {
   box = makeBox();
 });
 
+// The relay runs in its own process group, so killing the group also takes the
+// children it may be waiting on (a herdr wait, the guard's sleep). Killing the bash
+// process alone left those writing into the box while teardown removed it.
+function killRelay(relay) {
+  if (!relay || relay.exitCode !== null) return;
+  try {
+    process.kill(-relay.pid, "SIGKILL");
+  } catch {
+    relay.kill("SIGKILL");
+  }
+}
+
 afterEach(() => {
-  if (box.relay?.exitCode === null) box.relay.kill("SIGKILL");
+  killRelay(box.relay);
   // The inbox starts unwritable on purpose: make it removable again before teardown.
   for (const sub of ["pending", "processed"]) {
     try {
@@ -56,7 +71,12 @@ function makeBox() {
     log: join(root, "relay.log"),
     lib: join(root, "relay-lib.sh"),
     inbox: join(root, "inbox"),
+    session: join(root, "session.jsonl"),
+    waitsFile: join(root, "waits.log"),
+    finalDir: join(root, "final"),
+    armedAt: Date.now() - 1000,
   };
+  mkdirSync(box.finalDir);
   mkdirSync(box.binDir);
   // Every test owns its inbox: without this a relay would write into the production
   // directory. It starts unwritable, so the generated relay falls back to the text
@@ -97,17 +117,33 @@ if [ "$2" = "prompt" ]; then
   printf '%s\\t%s\\n' "$3" "$4" >> "${box.promptsFile}"
   exit 0
 fi
+if [ "$2" = "wait" ]; then
+  # Real herdr blocks until the state matches; the stub times out at once, as herdr
+  # does on --timeout: exit 1 with a timeout error. Two failure modes on demand:
+  # a wait that never returns, and one that fails instantly with a non-timeout error.
+  shift 2
+  printf '%s\\n' "$*" >> "${box.waitsFile}"
+  if [ -f "${box.root}/wait-hangs" ]; then exec sleep 1000; fi
+  if [ -f "${box.root}/wait-fails" ]; then
+    printf '{"error":{"code":"agent_not_found","message":"agent target not found"}}\\n'
+    exit 1
+  fi
+  sleep 0.05
+  printf '{"error":{"code":"timeout","message":"timed out waiting for agent status"}}\\n'
+  exit 1
+fi
 exit 0
 `,
     "utf8",
   );
   chmodSync(join(box.binDir, "herdr"), 0o755);
-  writeFileSync(box.stateFile, JSON.stringify({ result: { agent: { agent_status: "working" } } }), "utf8");
+  const withSession = (agent) => ({ ...agent, agent_session: { agent: "pi", kind: "path", value: box.session } });
+  writeFileSync(box.stateFile, JSON.stringify({ result: { agent: withSession({ agent_status: "working" }) } }), "utf8");
   writeFileSync(box.stamp, "", "utf8");
   box.prompts = () =>
     existsPrompts(box) ? readFileSync(box.promptsFile, "utf8").trim().split("\n").filter(Boolean) : [];
   box.state = (agent) => {
-    writeFileSync(box.stateFile, JSON.stringify({ result: { agent } }), "utf8");
+    writeFileSync(box.stateFile, JSON.stringify({ result: { agent: withSession(agent) } }), "utf8");
   };
   box.gone = () =>
     writeFileSync(box.stateFile, JSON.stringify({ error: { code: "agent_not_found", message: "no such agent" } }), "utf8");
@@ -116,6 +152,17 @@ exit 0
     writeFileSync(box.report, `body\n${marker}\n`, "utf8");
     spawnSync("touch", ["-t", "203001010000.00", box.report]);
   };
+  // Session entries in the shape pi writes; each call appends one.
+  let entryCount = 0;
+  const append = (message) => {
+    entryCount += 1;
+    const entry = { type: "message", id: `e${entryCount}`, timestamp: new Date().toISOString(), message };
+    writeFileSync(box.session, `${JSON.stringify(entry)}\n`, { flag: "a" });
+    return entry.id;
+  };
+  box.turnEnd = (text, stopReason = "stop") => append({ role: "assistant", content: [{ type: "text", text }], stopReason });
+  box.toolCall = () => append({ role: "assistant", content: [{ type: "toolCall", name: "bash" }], stopReason: "toolUse" });
+  box.waits = () => (existsSync(box.waitsFile) ? readFileSync(box.waitsFile, "utf8").trim().split("\n").filter(Boolean) : []);
   box.relay = startRelay(box);
   // Attached at once, so a relay that exits before the test looks is still awaited.
   box.relayExit = new Promise((done) => box.relay.on("exit", done));
@@ -151,6 +198,10 @@ function startRelay(box, extraEnv = {}) {
       relayLib: box.lib,
       stamp: box.stamp,
       log: box.log,
+      node: process.execPath,
+      sessionTurn: SESSION_TURN,
+      armedAt: box.armedAt,
+      finalDir: box.finalDir,
     }),
     "utf8",
   );
@@ -160,10 +211,12 @@ function startRelay(box, extraEnv = {}) {
       ...process.env,
       PATH: `${box.binDir}:${process.env.PATH}`,
       RELAY_POLL_SECONDS: "0.1",
+      RELAY_SETTLE_SECONDS: "0",
       ORCH_EVENTS_DIR: box.inbox,
       ...extraEnv,
     },
     stdio: "ignore",
+    detached: true,
   });
   return relay;
 }
@@ -172,7 +225,7 @@ function startRelay(box, extraEnv = {}) {
 // IDLE_GRACE_SECONDS for the idle-without-delivery tests). The old relay is killed
 // first so only one watcher ever writes to the box's log and prompt record.
 function restartRelay(box, extraEnv) {
-  box.relay.kill("SIGKILL");
+  killRelay(box.relay);
   box.relay = startRelay(box, extraEnv);
   box.relayExit = new Promise((done) => box.relay.on("exit", done));
 }
@@ -545,6 +598,23 @@ describe("briefMismatch (orch_dispatch pre-submit cross-check)", () => {
     assert.match(text, /allowUnmatchedBrief: Type\.Optional\(\s*Type\.Boolean/);
   });
 
+  test("orch-dispatch.ts never runs a command without a timeout", () => {
+    const text = readFileSync(join(import.meta.dirname, "..", "orch-dispatch.ts"), "utf8");
+    const body = text.slice(text.indexOf("async function sh("), text.indexOf("async function shOk("));
+    assert.match(body, /timeout \?\? DEFAULT_EXEC_MS/, "sh() must fall back to a default timeout");
+    assert.match(text, /const DEFAULT_EXEC_MS = \d/);
+    const ready = text.slice(text.indexOf("async function waitReady("), text.indexOf("async function pollTurn("));
+    assert.match(ready, /timeoutMs \+ \d/, "waitReady must cap the exec just past herdr's own --timeout");
+  });
+
+  test("orch-dispatch.ts passes the turn-end reader to the relay", () => {
+    const text = readFileSync(join(import.meta.dirname, "..", "orch-dispatch.ts"), "utf8");
+    assert.match(text, /sessionTurn: /);
+    assert.match(text, /node: process\.execPath/);
+    assert.match(text, /armedAt[,:]/);
+    assert.match(text, /finalDir: /);
+  });
+
   test("orch-dispatch.ts refuses a relayTask whose watcher is still alive", () => {
     const text = readFileSync(join(import.meta.dirname, "..", "orch-dispatch.ts"), "utf8");
     const refusal = text.indexOf("relayTask ${params.relayTask} still has a live watcher");
@@ -552,5 +622,136 @@ describe("briefMismatch (orch_dispatch pre-submit cross-check)", () => {
     assert.ok(refusal !== -1, "the duplicate-relayTask refusal is missing");
     assert.ok(text.indexOf("existsSync(liveWatch) && (await relayAlive(pi, liveWatch))") < firstHerdrWork);
     assert.ok(refusal < firstHerdrWork, "refusal must precede the first herdr tab/agent call");
+  });
+});
+
+// --- turn end as the completion signal --------------------------------------------
+//
+// The worker's final message is its report: the relay reads it out of the worker's
+// pi session file, so completion no longer depends on a report file at an agreed path.
+
+describe("turn end is the completion signal", () => {
+  test("a final message carrying the marker settles, with the saved message as the report", async () => {
+    box.openInbox();
+    const id = box.turnEnd("READY: T9\nall green");
+    box.state({ agent_status: "done" });
+    await box.relayExit;
+    const events = box.inboxEvents();
+    assert.equal(events.length, 1, JSON.stringify(events));
+    assert.equal(events[0].status, "settled");
+    assert.equal(events[0].orchestrator_action, "update-tsk-board");
+    const saved = join(box.finalDir, `T9-IMPL-turn-${id}.md`);
+    assert.equal(events[0].artifact_or_report, saved);
+    assert.equal(readFileSync(saved, "utf8"), "READY: T9\nall green");
+    assert.ok(!existsSync(box.report), "no report file was needed");
+  });
+
+  test("a final message without the marker files ONE turn_ended event and keeps watching", async () => {
+    box.openInbox();
+    restartRelay(box, { IDLE_GRACE_SECONDS: "0" });
+    const id = box.turnEnd("I need a decision on the schema before I continue.");
+    box.state({ agent_status: "idle" });
+    await waitFor(() => box.inboxEvents().length >= 1);
+    await new Promise((done) => setTimeout(done, 500));
+    const events = box.inboxEvents();
+    assert.equal(events.length, 1, `one event, and no idle_no_delivery on top: ${JSON.stringify(events)}`);
+    assert.equal(events[0].status, "turn_ended");
+    assert.equal(events[0].orchestrator_action, "inspect-agent");
+    const saved = join(box.finalDir, `T9-IMPL-turn-${id}.md`);
+    assert.equal(events[0].artifact_or_report, saved);
+    assert.match(
+      events[0].extra,
+      /^STOP=stop EXPECTED_MARKER='READY: T9' NOT_FOUND EXCERPT=I need a decision on the schema before I continue\.$/,
+    );
+    assert.equal(box.relay.exitCode, null, "turn_ended must not end the watch");
+  });
+
+  test("a turn still calling tools files nothing", async () => {
+    box.openInbox();
+    box.turnEnd("an earlier answer");
+    box.toolCall();
+    box.state({ agent_status: "idle" });
+    await new Promise((done) => setTimeout(done, 600));
+    assert.deepEqual(box.inboxEvents(), []);
+  });
+
+  test("a stopped message while herdr still says working files nothing", async () => {
+    box.openInbox();
+    box.turnEnd("READY: T9");
+    box.state({ agent_status: "working" });
+    await new Promise((done) => setTimeout(done, 600));
+    assert.deepEqual(box.inboxEvents(), []);
+    assert.equal(box.relay.exitCode, null);
+  });
+
+  test("the relay waits on herdr's state instead of sleeping", async () => {
+    box.state({ agent_status: "working" });
+    await waitFor(() => box.waits().some((line) => line.includes("--until idle")));
+    box.state({ agent_status: "idle" });
+    await waitFor(() => box.waits().some((line) => line.includes("--until working")));
+    const whileWorking = box.waits().find((line) => line.includes("--until idle"));
+    assert.match(whileWorking, /^t9_executor --until idle --until done --until blocked --timeout \d+$/);
+    const whileIdle = box.waits().find((line) => line.includes("--until working"));
+    assert.match(whileIdle, /^t9_executor --until working --until blocked --timeout \d+$/);
+  });
+
+  test("a herdr wait that never returns is cut off, and the turn end is still reported", async () => {
+    box.openInbox();
+    writeFileSync(join(box.root, "wait-hangs"), "");
+    restartRelay(box, { RELAY_WAIT_CAP_SECONDS: "0.3" });
+    box.state({ agent_status: "working" });
+    await waitFor(() => box.waits().length >= 1);
+    box.turnEnd("READY: T9");
+    box.state({ agent_status: "idle" });
+    await box.relayExit;
+    assert.equal(box.inboxEvents().filter((event) => event.status === "settled").length, 1);
+  });
+
+  test("a herdr wait that fails at once backs off instead of spinning", async () => {
+    writeFileSync(join(box.root, "wait-fails"), "");
+    restartRelay(box, { RELAY_POLL_SECONDS: "0.3" });
+    box.state({ agent_status: "working" });
+    await new Promise((done) => setTimeout(done, 1200));
+    const calls = box.waits().length;
+    assert.ok(calls >= 1 && calls <= 6, `expected a few waits paced by the back-off, got ${calls}`);
+  });
+
+  test("property: one turn_ended per unmarked turn, then exactly one settled, then exit", async () => {
+    // Model: a worker runs a random sequence of turns. Each turn works, may call tools,
+    // and ends with a final message that does or does not carry the marker. The relay
+    // must report every turn end exactly once and stop at the first marked one.
+    const cases = [];
+    forAll(
+      gen.array(gen.record({ marked: gen.bool(), tools: gen.int(0, 2) }), 4),
+      (turns) => cases.push(turns),
+      { runs: 6 },
+    );
+    for (const turns of cases) {
+      const relayBox = makeBox();
+      try {
+        relayBox.openInbox();
+        restartRelay(relayBox, {});
+        const firstMarked = turns.findIndex((turn) => turn.marked);
+        const played = firstMarked === -1 ? turns : turns.slice(0, firstMarked + 1);
+        for (const [index, turn] of played.entries()) {
+          relayBox.state({ agent_status: "working" });
+          for (let call = 0; call < turn.tools; call += 1) relayBox.toolCall();
+          relayBox.turnEnd(turn.marked ? `READY: T9 turn ${index}` : `question ${index}`);
+          relayBox.state({ agent_status: "idle" });
+          await waitFor(() => relayBox.inboxEvents().length === index + 1);
+        }
+        const statuses = relayBox
+          .inboxEvents()
+          .sort((a, b) => a.ts.localeCompare(b.ts) || a.id.localeCompare(b.id))
+          .map((event) => event.status);
+        const expected = played.map((turn) => (turn.marked ? "settled" : "turn_ended"));
+        assert.deepEqual([...statuses].sort(), [...expected].sort(), JSON.stringify({ turns, statuses }));
+        if (firstMarked !== -1) await relayBox.relayExit;
+        else assert.equal(relayBox.relay.exitCode, null, "no marked turn: still watching");
+      } finally {
+        killRelay(relayBox.relay);
+        rmSync(relayBox.root, { recursive: true, force: true });
+      }
+    }
   });
 });

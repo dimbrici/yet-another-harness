@@ -86,3 +86,5 @@ REVIEW_INSUFFICIENT: <ID> REQUIRED_CAPABILITY=<capability> REASON=<reason> REPOR
 ```
 
 `REVIEW_INSUFFICIENT` marks a capability gap shown by the work itself (RC12), never a refusal on routing or model grounds.
+
+The review file still ends with its marker (RC8). After writing it, the reviewer ends its turn with a final message whose first line is the same exact marker line, followed by a short summary pointing to the review file; the Orchestrator receives that message, so the marker never appears only in the file. If the reviewer is blocked or has a question, it ends the turn with a final message that says so; it never stops silently.

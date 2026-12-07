@@ -21,6 +21,7 @@ Short, package-specific. The reviewer's standing rules — output criteria, find
 - Report path.
 - Exact end-marker line: `REVIEW_COMPLETE: <ID> RESULT=<PASS|FAIL> REPORT=<path>`, or `REVIEW_INSUFFICIENT: <ID> REQUIRED_CAPABILITY=<capability> REASON=<reason> REPORT=<path>` per `REVIEWER_AGENT.md`.
 - Callback line to the Orchestrator.
+- Final message rule: the reviewer writes the review file at the report path, then ends its turn with a final message whose first line is the exact marker line, followed by a short summary pointing to the review file. The marker never appears only in the file. If blocked or asking a question, the reviewer ends the turn with a final message that says so.
 
 ## R5 — Pointers
 
