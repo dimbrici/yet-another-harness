@@ -1,9 +1,10 @@
 // yeah — install the machine-home payload from a git remote, and install, check
 // or preview the framework payload inside one consumer repository.
 //
-// Direct invocation works (`node tools/yeah/cli.ts <verb>`); the installed launcher
-// (`yeah <verb>`) is the settled delivery form, cut into a bundle by
-// `tools/yeah/install-global.ts` and put on PATH with `npm install -g`.
+// Direct invocation works from a checkout (`node tools/yeah/cli.ts <verb>`). The
+// released form is the `@dimbrici/yeah` package tarball attached to each GitHub
+// Release (`npm i -g <release asset url>`), whose `yeah` bin is `tools/yeah/bin.ts`,
+// bundled to `dist/yeah.js`.
 //
 // Every machine-home run prints the resolved short sha, including runs that fail.
 // When the ref cannot be resolved at all, it prints `sha=unresolved` and says why.
@@ -22,10 +23,43 @@ import {
 } from './inspect.ts';
 import { formatCheck, planApply, listLimit } from './plan.ts';
 import { repoExitCode, runCheck, runDiff, runInit, type RepoContext } from './repo.ts';
-import { materialize, resolveRef } from './source.ts';
-import { EXIT_CODES, YeahError, exitCodeFor, removeTree, run } from './util.ts';
+import { materialize, resolveRef, shortShaOf } from './source.ts';
+import { EXIT_CODES, YeahError, exitCodeFor, isEntryPoint, removeTree, run } from './util.ts';
 
-const REPO_DIR = path.resolve(import.meta.dirname, '..', '..');
+export const PACKAGE_NAME = '@dimbrici/yeah';
+
+// Walks up from `start` to the nearest package.json naming this package. In a
+// checkout that is the repository root; when bundled, it is the package directory.
+export function packageRoot(start: string = import.meta.dirname): string {
+  let dir = path.resolve(start);
+  for (;;) {
+    const file = path.join(dir, 'package.json');
+    if (fs.existsSync(file)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { name?: unknown };
+        if (parsed.name === PACKAGE_NAME) return dir;
+      } catch {
+        // Unreadable or unparsable package.json: keep walking.
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new YeahError('internal', `cannot find the ${PACKAGE_NAME} package.json above ${start}`);
+}
+
+type PackageJson = { version?: string; repository?: string | { url?: string } };
+
+function readPackageJson(root: string): PackageJson {
+  return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as PackageJson;
+}
+
+export function defaultFramework(env: NodeJS.ProcessEnv = process.env): string {
+  const fromEnv = env.YEAH_FRAMEWORK;
+  if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
+  return packageRoot();
+}
 
 // `install` and machine-home `check` reach a git remote; `init`, repo `check` and
 // `diff` work on one consumer repository from a local framework checkout.
@@ -48,6 +82,7 @@ type Options = {
   overwrite: boolean;
   fault: string | null;
   help: boolean;
+  version: boolean;
 };
 
 export function usage(): string[] {
@@ -62,6 +97,7 @@ export function usage(): string[] {
     '  yeah check   [--project <dir>] [--framework <checkout>]   repo mode',
     '  yeah diff    [--project <dir>] [--framework <checkout>] [--ref <ref>]   repo mode',
     '  yeah --help',
+    '  yeah --version',
     '',
     'Without --identity, `check` inspects the consumer repository against its own',
     'init-record.json and needs no remote. With --identity it is machine-home mode.',
@@ -115,7 +151,7 @@ function takeValue(args: string[], index: number, flag: string): string {
 export function parseArgs(argv: string[]): Options {
   if (argv.length === 0) throw new YeahError('usage', 'no verb given');
   const first = argv[0];
-  if (first === '--help' || first === '-h' || first === 'help') {
+  if (first === '--help' || first === '-h' || first === 'help' || first === '--version' || first === '-V') {
     return {
       verb: 'check',
       remote: '',
@@ -123,7 +159,9 @@ export function parseArgs(argv: string[]): Options {
       ref: 'main',
       home: os.homedir(),
       project: process.cwd(),
-      frameworkRepo: REPO_DIR,
+      // Help and version never read the framework, so they must not resolve it:
+      // a missing package.json here must not make them throw.
+      frameworkRepo: '',
       identity: 'current-ref',
       allowExtensionsRoot: false,
       keepOldCopies: false,
@@ -131,6 +169,7 @@ export function parseArgs(argv: string[]): Options {
       overwrite: false,
       fault: null,
       help: true,
+      version: first === '--version' || first === '-V',
     };
   }
   if (first !== 'install' && first !== 'check' && first !== 'init' && first !== 'diff') {
@@ -144,7 +183,7 @@ export function parseArgs(argv: string[]): Options {
     ref: 'main',
     home: os.homedir(),
     project: process.cwd(),
-    frameworkRepo: REPO_DIR,
+    frameworkRepo: defaultFramework(),
     identity: null as unknown as CheckIdentity,
     allowExtensionsRoot: false,
     keepOldCopies: false,
@@ -152,6 +191,7 @@ export function parseArgs(argv: string[]): Options {
     overwrite: false,
     fault: null,
     help: false,
+    version: false,
   };
 
   for (let i = 1; i < argv.length; i += 1) {
@@ -241,26 +281,66 @@ export function parseArgs(argv: string[]): Options {
     );
   }
   if (options.remote === '') {
-    options.remoteOrigin = originUrl();
-    options.remote = options.remoteOrigin ?? '';
-    if (options.remote === '') {
+    const found = defaultRemote();
+    if (found === null) {
       throw new YeahError(
         'usage',
-        `no --remote given and ${REPO_DIR} has no origin remote to read the payload from`,
+        `no --remote given and ${packageRoot()} has no origin remote or package.json repository to read the payload from`,
       );
     }
+    options.remote = found.url;
+    options.remoteOrigin = found.source;
   }
   return options;
 }
 
-function originUrl(): string | null {
-  try {
-    const result = run('git', ['-C', REPO_DIR, 'remote', 'get-url', 'origin']);
-    if (result.code !== 0) return null;
-    const url = result.stdout.trim();
-    return url === '' ? null : url;
-  } catch {
+function isGitCheckout(dir: string): boolean {
+  return fs.existsSync(path.join(dir, '.git'));
+}
+
+// The payload remote for machine-home verbs: the origin of a git checkout of this
+// package, else the package.json `repository` field. A git checkout without an
+// origin has no remote at all; the package.json fallback is for the installed
+// package only, so it never applies to a checkout.
+export function defaultRemote(root: string = packageRoot()): { url: string; source: string } | null {
+  if (isGitCheckout(root)) {
+    try {
+      const result = run('git', ['-C', root, 'remote', 'get-url', 'origin']);
+      const url = result.code === 0 ? result.stdout.trim() : '';
+      if (url !== '') return { url, source: `origin of ${root}` };
+    } catch {
+      // No usable origin.
+    }
     return null;
+  }
+  const repository = readPackageJson(root).repository;
+  const raw = typeof repository === 'string' ? repository : repository?.url;
+  const url = (raw ?? '').trim().replace(/^git\+/, '');
+  return url === '' ? null : { url, source: `repository of ${PACKAGE_NAME} ${root}` };
+}
+
+// `yeah --version`: the package version and the short sha of the framework it
+// carries. Never throws; any failure falls back to `unknown`.
+export function versionString(): string {
+  try {
+    const root = packageRoot();
+    const version = readPackageJson(root).version ?? '0.0.0';
+    let sha = 'unknown';
+    try {
+      const stamp = path.join(root, '.yeah-framework.json');
+      if (fs.existsSync(stamp)) {
+        const parsed = JSON.parse(fs.readFileSync(stamp, 'utf8')) as { shortSha?: unknown };
+        if (typeof parsed.shortSha === 'string') sha = parsed.shortSha;
+      } else if (isGitCheckout(root)) {
+        const result = run('git', ['-C', root, 'rev-parse', 'HEAD']);
+        if (result.code === 0 && result.stdout.trim() !== '') sha = shortShaOf(result.stdout.trim());
+      }
+    } catch {
+      sha = 'unknown';
+    }
+    return `${version} (${sha})`;
+  } catch {
+    return 'unknown';
   }
 }
 
@@ -269,7 +349,7 @@ function print(lines: string[]): void {
 }
 
 function describeRepositories(options: Options): string[] {
-  const origin = options.remoteOrigin === null ? '' : ` (origin of ${REPO_DIR})`;
+  const origin = options.remoteOrigin === null ? '' : ` (${options.remoteOrigin})`;
   return [`yeah ${options.verb} identity=${options.identity}`, `remote=${options.remote}${origin}`, `ref=${options.ref}`];
 }
 
@@ -316,6 +396,11 @@ export function main(argv: string[]): number {
     }
     print([`yeah: ${error instanceof Error ? error.message : String(error)}`, 'sha=unresolved']);
     return EXIT_CODES.internal;
+  }
+
+  if (options.version) {
+    print([versionString()]);
+    return 0;
   }
 
   if (options.help) {
@@ -464,6 +549,6 @@ export function main(argv: string[]): number {
   }
 }
 
-if (import.meta.main) {
+if (isEntryPoint(import.meta.main, import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

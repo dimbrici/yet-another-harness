@@ -39,6 +39,23 @@ repos:
     rev: v1.5.0
     hooks:
       - id: detect-secrets
+        # release-please's bootstrap-sha is a git commit sha, not a secret; JSON has
+        # no comments, so the inline allowlist pragma cannot go on that line.
+        args: [--exclude-lines, '"bootstrap-sha": "[0-9a-f]{40}"']
+
+  # GitHub Actions. actionlint checks workflow syntax and expressions, and runs
+  # shellcheck over `run:` blocks when shellcheck is on PATH (it is on GitHub's
+  # runners). zizmor audits workflows and dependabot.yml for security problems:
+  # template injection, broad permissions, unpinned actions, persisted credentials.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.32.0
+    hooks:
+      - id: zizmor
 
   - repo: https://github.com/igorshubovych/markdownlint-cli
     rev: v0.50.0
@@ -112,3 +129,12 @@ repos:
         entry: >-
           bash -c 'ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh
           exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs'
+
+      # The commit-msg stage is the only local place a message is seen before the
+      # commit exists. Squash merges bypass it; the pull-request check covers those.
+      - id: commit-message-guard
+        name: commit message guard
+        language: system
+        stages: [commit-msg]
+        pass_filenames: true
+        entry: tools/check-commit-message.sh

@@ -10,7 +10,9 @@
 // stdout, then — init only — stop conditions (exit 5, exit 6), then the writes,
 // then drift (exit 4). Nothing is written before its plan line was printed, and
 // `--dry-run` performs exactly the plan with zero writes (rule amendment:
-// "no unprinted fallback").
+// "no unprinted fallback"). Init and diff may print one `note:` line right after
+// their header, before the plan, when an installed copy resolves a symbolic
+// --ref; it is output only and changes no exit code or write.
 //
 // Machine-home `yeah install` is untouched: `apply.ts` `replaceRoot` keeps its
 // exclusive job and this module never calls it.
@@ -20,7 +22,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   assertWritable,
-  collectPayload,
+  collectRepoPayload,
   findProtectedViolation,
   loadOwnedTable,
   projectProtectedRoots,
@@ -52,7 +54,7 @@ import {
   writeFileAtomic,
 } from './util.ts';
 
-export const NODE_FLOOR = 24;
+export const NODE_FLOOR = 22;
 
 const ORCH_REL = '.planning/orch';
 const ROUTING_REL = '.planning/orch/agents/orchestrator-routing.yaml';
@@ -101,7 +103,7 @@ export function checkNodeFloor(version: string, sink: Sink): void {
   if (Number.isNaN(major) || major < NODE_FLOOR) {
     throw new YeahError(
       'prerequisite',
-      `yeah needs node >= ${NODE_FLOOR} for native TypeScript type stripping; this runtime is node ${version} — upgrade node to ${NODE_FLOOR} or newer`,
+      `yeah needs node >= ${NODE_FLOOR}; this runtime is node ${version} — upgrade node to ${NODE_FLOOR} or newer`,
     );
   }
   sink(`prerequisite node: ${version} >= ${NODE_FLOOR}`);
@@ -171,21 +173,31 @@ export function payloadAtRef(frameworkRepo: string, ref: string): RepoPayload {
   return payloadOf(frameworkRepo, resolveInRepo(frameworkRepo, ref, `ref ${ref}`));
 }
 
+// An installed copy holds one commit, so any symbolic ref (`--ref v2`) silently
+// resolves to it. Say so once, on the run that does it. Null when the note would be
+// noise: a git checkout, a concrete sha, or a default/latest spelling (`main`, `HEAD`).
+function installedRefNote(frameworkRepo: string, ref: string, shortSha: string): string | null {
+  if (installedFrameworkSha(frameworkRepo) === null) return null;
+  if (/^[0-9a-f]{7,40}$/i.test(ref) || ref === 'main' || ref === 'HEAD') return null;
+  return `note: ${frameworkRepo} is an installed copy of ${shortSha}; --ref ${ref} resolves to that commit (install a newer @dimbrici/yeah, or pass --framework <checkout>, to use another ref)`;
+}
+
 // The payload at the commit a record names, for `check` and `diff`.
 function payloadAtCommit(frameworkRepo: string, sha: string): RepoPayload {
   return payloadOf(frameworkRepo, resolveInRepo(frameworkRepo, sha, `the recorded commit ${sha}`));
 }
 
-// An installed framework root carries this file instead of git history: the
-// `install-global.ts` copy has no .git, so the commit it was cut from is recorded
-// here and read back rather than resolved through git.
-const INSTALLED_FRAMEWORK_MARKER = '.yeah-framework.json';
+// An installed framework root (an installed @dimbrici/yeah release tarball) carries this
+// file instead of git history; `prepack` writes it with the commit the package was
+// built from (tools/yeah/write-marker.ts), and it is read back here rather than
+// resolved through git.
+export const INSTALLED_FRAMEWORK_MARKER = '.yeah-framework.json';
 
 // The commit an installed (non-git) framework root was cut from, or null when
 // the directory is a git checkout and must be resolved through git instead.
 function installedFrameworkSha(frameworkRepo: string): string | null {
   // An install root carries the marker; `--framework` points at its `framework/`
-  // subdirectory, so the parent is checked too.
+  // subdirectory, so the parent is checked too for older layouts.
   const candidates = [frameworkRepo, path.dirname(frameworkRepo)];
   const markerAbs = candidates
     .map((dir) => path.join(dir, INSTALLED_FRAMEWORK_MARKER))
@@ -267,7 +279,7 @@ function payloadOf(frameworkRepo: string, sha: string): RepoPayload {
     const entries: RepoEntry[] = [];
     let seed: RepoEntry | null = null;
     const seedSource = loadOwnedTable().seeds[0]?.source ?? null;
-    for (const file of collectPayload(tree)) {
+    for (const file of collectRepoPayload(tree)) {
       const destRel = destinationOf(file);
       if (destRel === null) continue;
       const entry: RepoEntry = {
@@ -589,6 +601,8 @@ export function runInit(context: RepoContext): RepoRun {
     sink(
       `yeah init project=${project} framework=${context.frameworkRepo} ref=${context.ref} sha=${payload.shortSha}`,
     );
+    const refNote = installedRefNote(context.frameworkRepo, context.ref, payload.shortSha);
+    if (refNote !== null) sink(refNote);
     for (const line of planLines(context, plan)) sink(line);
 
     // R5 stop condition: an unrecorded path collision halts before any write.
@@ -641,12 +655,12 @@ export function runInit(context: RepoContext): RepoRun {
     }
 
     // R9: the launcher is a supported delivery form, so the first init names the
-    // installed invocation and how the bundle that carries it is built. "First" is the
-    // run that found no readable record, because a corrupt record has already lost
-    // that guidance.
+    // installed invocation and how to install the release tarball that carries it.
+    // "First" is the run that found no readable record, because a corrupt record has
+    // already lost that guidance.
     if (!context.dryRun && plan.recordState !== 'valid') {
       sink(
-        'guidance: invoke it as `yeah <verb>`; build the bundle with tools/yeah/install-global.ts and put the launcher on PATH with `npm install -g <bundle-dir>`',
+        'guidance: invoke it as `yeah <verb>`; install it with `npm i -g https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz`',
       );
     }
 
@@ -759,6 +773,8 @@ export function runDiff(context: RepoContext): RepoRun {
     const retired = [...recorded].filter((rel) => !payloadRels.has(rel)).sort();
 
     sink(`yeah diff project=${project} framework=${context.frameworkRepo} ref=${context.ref} sha=${payload.shortSha}`);
+    const refNote = installedRefNote(context.frameworkRepo, context.ref, payload.shortSha);
+    if (refNote !== null) sink(refNote);
     for (const rel of added) sink(`added: ${rel}`);
     for (const rel of modified) sink(`modified: ${rel}`);
     for (const rel of retired) sink(`retired: ${rel}`);
