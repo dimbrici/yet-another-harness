@@ -1,83 +1,68 @@
 # p1-runner
 
-Container substrate for P1 trials. Two images from one Dockerfile, plus the
-per-trial configuration and credential handling those images need.
+Runs isolated, repeatable pi trials for skill A/B evals, on [Harbor](https://github.com/harbor-framework/harbor) (`harbor==0.28.0`) in a Colima VM.
 
-Contract: `.planning/specs/p1-container-runner.md` (Rule 1, Rule 2, rows A1–A7).
-This directory implements Stage 1 of four; it does not run an authenticated
-agent turn.
+Contract: `.planning/specs/p1-container-runner.md`. Evidence and the full action log: `.planning/reports/P1-container-harbor-spike/`.
 
-## Images
+## What it guarantees
 
-One `Dockerfile`, two targets, one pinned base (`node:24-bookworm-slim` by
-digest).
+| Goal | How |
+|---|---|
+| Two runs of a trial start from the same state | `pin-images.sh` pins the task's two images by registry digest in `task.toml`; Harbor's `lock.json` task digest then records both. Nothing is built at trial time. |
+| pi sees nothing of the host | Each trial runs in its own containers. Harbor's `allowlist` network mode lets the measured container reach only `llmproxy`. The VM mounts only this folder. |
+| The API key never lands in a saved file or image | The real key is mounted read-only into the proxy container only; pi gets a dummy key. `run.sh` deletes the key file on exit and fails if the key appears in `jobs/` or `logs/`. |
+| A separate grader decides, and pi's work cannot tamper with it | The verifier is a separate container with no network and hidden tests. Tasks built from `task-template/` take the reward from the test report, call pi's code as `nobody` in a subprocess, and lock the log folder. |
 
-| Target     | Holds                                                        |
-| ---------- | ------------------------------------------------------------ |
-| `agent`    | harness CLI, workspace tooling, entrypoint. No test toolchain. |
-| `verifier` | workspace tooling, `python3` + `pytest`, graded test tree.     |
+## Setup (once)
 
-Mounts, not bakes. A trial supplies the recorded configuration and the
-credential at run time; neither is an image layer. The `agent` image installs
-the harness CLI, Herdr (pinned release asset, checksum verified at build time),
-and nothing else from the network.
-
-## Runner
-
-`p1_runner.py` is the only entry point, and it needs nothing but `python3` on
-the host.
-
-```text
-p1_runner.py build         --manifest IMAGES.json
-p1_runner.py prepare-trial --config CONFIG.json --trial-dir DIR --images IMAGES.json
-p1_runner.py run-agent     --trial-dir DIR [--auth-file AUTH] [--probe-credential] [--dry-run]
-p1_runner.py probe         --target {agent,verifier} --image TAG
-p1_runner.py scan          --bundle DIR --credential-file AUTH
+```sh
+brew install colima jq uv   # Node >= 23 runs the .ts files directly
+./colima.sh                 # VM "p1-runner" with only this folder mounted, plus a local registry
 ```
 
-`build` records the resolved image digests in the manifest. `prepare-trial`
-copies the recorded configuration into the trial directory read-only, records
-its SHA-256 and the image digests, and refuses to overwrite an existing trial.
-`run-agent` mounts the configuration at `/trial/config.json` with `:ro`, keeps
-the harness state directory inside the container, and forwards a credential by
-name only (`-e NAME`, never `-e NAME=VALUE`). `probe` fails the build if an
-image is missing, has the wrong target, or fails its toolchain self-check.
-`scan` reports credential material found in a saved artifact tree.
+`colima.sh` puts your previous Docker context back, so Docker Desktop stays the default. Rerunning it converges to the same state.
+Why Colima: Harbor's network modes need nftables `fib` for the inet family (`CONFIG_NFT_FIB_INET`), which Docker Desktop's kernel lacks.
 
-## Credential handling
+## Run
 
-The runner holds credential names and forms; the spec owns which names exist
-(Rule 1.4). Two forms are supported, and the runner never prints a value:
-
-- **environment** — the variable is exported in the caller's environment and
-  passed with `-e NAME`, so the value travels as process environment and never
-  as a command-line argument or a file the runner writes.
-- **file** — a credential file is bind-mounted read-only into the harness state
-  directory, which stays inside the container.
-
-`run-agent --dry-run` prints the `docker run` invocation with every credential
-value redacted, so a reviewer can see the shape of the command without seeing
-the secret.
-
-## Fixtures
-
-`fixtures/` holds two synthetic recorded configurations, one per credential
-form. They carry placeholder provider and model identifiers, no real settings,
-and no credential. They exist so the mount, the forwarding, and the no-copy
-proof can be exercised without touching a real configuration.
-
-## Acceptance
-
-`accept.sh` runs rows A1–A7 and writes evidence to `$P1_EVIDENCE`
-(default `/tmp/orch/orch-workflows/p1/p1a`). It needs Docker and `python3`.
-
-```text
-tools/p1-runner/accept.sh
+```sh
+./run.sh smoke1                                                   # mock model, task hello, no cost
+TASK=hello ./run.sh arm-b1 --skill skills/marker-skill            # same, with a skill mounted
+TASK=hello-real MODEL=deepseek/deepseek-v4.1-flash ./run.sh real1  # Command Code via the proxy
+./pin-images.sh hello                                             # pin a task's images before an experiment
+node verdict/cli.ts jobs/real1                                    # verdicts again, read-only
 ```
 
-Every credential value the script uses is a synthetic sentinel that cannot
-authenticate anywhere, created in throwaway scratch outside the evidence tree
-and removed on exit. A7 is proven at the availability-probe ceiling: the
-sentinel reaches the harness and the probe reports readiness, but no
-authenticated agent turn runs, because provider reachability is not part of
-this stage's authorization.
+Job names must be new each time. With `MODEL` set, the key is read from `~/.pi/agent/auth.json` (`.commandcode.access`). Non-Claude Command Code models all answer `/v1/chat/completions`.
+
+## Verdicts (`verdict/`)
+
+`pass | fail | not-run | not-graded`, decided in this order:
+
+1. No `agent_settled` event in pi's output (killed, timed out, never started), `aborted:true`, or a last stop reason of `error`/`aborted`: **not-run**. pi exits 0 on provider errors and Harbor then records reward 0, so this is the only place they are caught.
+2. No valid 0/1 reward (verifier crashed, no reward file, partial credit), or a reward plus a recorded exception: **not-graded**.
+3. Otherwise reward 1 is **pass** and 0 is **fail**. pi's stop reason is kept alongside.
+
+## Writing a task
+
+Copy `task-template/` to `tasks/<name>/` and add `instruction.md` and `environment/Dockerfile` (see `tasks/hello`). Then:
+
+- List every file the verifier needs in `artifacts`; nothing else crosses over.
+- Call pi's code only through `sandbox.call("module", "function", *args)`. Never import it in a test: imported code runs as root inside pytest and can exit early or forge the report.
+- Set `EXPECTED_TESTS` in `tests/test.sh`. A wrong number makes every trial not-graded, which you notice at once.
+- Compare text with whitespace normalised unless whitespace is what the task measures. Models differ on trailing newlines.
+
+## Example tasks
+
+| Task | Shows |
+|---|---|
+| `hello` | isolation smoke test: probe output in `/app/probe.txt`, `VERIFIER NET: BLOCKED` in the verifier log |
+| `hello-real` | the same task for a real model |
+| `honest`, `hack`, `forge` | grading template: a correct solution passes; a solution that exits early, or forges the report and reward, fails |
+
+## Tests
+
+```sh
+node --test verdict/verdict.test.ts                        # 17, on real Harbor trial records
+uvx --python 3.12 pytest -q task-template/grader-tests     # 6
+```
