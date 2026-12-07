@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export type ErrorKind =
   | 'usage'
@@ -280,6 +281,21 @@ export function snapshotsEqual(
   after: Map<string, SnapshotEntry>,
 ): boolean {
   return diffSnapshots(before, after).length === 0;
+}
+
+// True when this module is the process entry point. `import.meta.main` exists only
+// from Node 24.2; older runtimes (the floor is 22) fall back to comparing argv[1].
+// Call sites pass `import.meta.main` explicitly: the esbuild bundle replaces that
+// literal with `false`, so a bundled module never claims to be the entry point.
+export function isEntryPoint(main: boolean | undefined, url: string): boolean {
+  if (typeof main === 'boolean') return main;
+  const entry = process.argv[1];
+  if (entry === undefined || entry === '') return false;
+  try {
+    return fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(url));
+  } catch {
+    return false;
+  }
 }
 
 export function whichBinary(name: string, env: Record<string, string | undefined>): string | null {

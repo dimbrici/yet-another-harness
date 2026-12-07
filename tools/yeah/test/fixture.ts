@@ -114,8 +114,8 @@ export function makeRemote(root: string = tempDir('remote')): Fixture {
   const work = path.join(root, 'work');
   fs.mkdirSync(bare, { recursive: true });
   fs.mkdirSync(work, { recursive: true });
-  git(['init', '--quiet', '--bare', bare], root);
-  git(['init', '--quiet'], work);
+  git(['init', '--quiet', '--initial-branch=main', '--bare', bare], root);
+  git(['init', '--quiet', '--initial-branch=main'], work);
   writeTree(work, FIXTURE_TREE);
   git(['add', '--all'], work);
   git(['commit', '--quiet', '-m', 'fixture payload'], work);
@@ -322,7 +322,7 @@ export function makeFrameworkRepo(root: string = tempDir('framework-repo')): Fra
   const repo = path.join(root, 'framework-checkout');
   fs.mkdirSync(repo, { recursive: true });
   writeTree(repo, FIXTURE_TREE);
-  git(['init', '--quiet'], repo);
+  git(['init', '--quiet', '--initial-branch=main'], repo);
   const commit = (message: string): string => {
     git(['add', '--all'], repo);
     git(['commit', '--quiet', '-m', message], repo);
