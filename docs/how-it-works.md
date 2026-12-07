@@ -146,8 +146,11 @@ Policy separately requires the Executor and reviewer family-separation check.
 
 `orch_dispatch` starts work and arms a watch-only relay; `orch_status` reads live state, session model, and report checks.
 `orch_stop` requests retirement and checks disappearance before closing a pane.
-The generated relay checks report existence, expected marker, freshness against its arm stamp, and a state other than working before signalling settlement.
-That last condition is weaker than verified completion: the Orchestrator must inspect the full report, baseline, scope, authorization, and actual worker state.
+The generated relay treats the worker's turn end as its report: it reads the final message from the worker's pi session file and signals settlement when that message carries the expected marker.
+A final message without the marker files a `turn_ended` event with the saved message, and the relay keeps watching.
+A report file that has the marker, is newer than the arm stamp, and belongs to a worker that is not working also settles the lane.
+[How subagents work](how-subagents-work.md) walks through the whole loop with diagrams.
+Settlement is weaker than verified completion: the Orchestrator must inspect the full report, baseline, scope, authorization, and actual worker state.
 Only verified `idle` or `done` supports completion; blocked, unknown, disappearance, silence, or a timeout does not.
 A relay cannot approve work, update the board, retry the assignment, or kill its worker.
 

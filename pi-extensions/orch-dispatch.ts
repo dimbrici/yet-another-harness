@@ -52,6 +52,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ROLES = [
   "planning",
@@ -66,6 +67,11 @@ const ROLES = [
 const ROUTING_RELATIVE = ".planning/orch/agents/orchestrator-routing.yaml";
 const LOOKUP_RELATIVE = ".planning/orch/agents/routing_lookup.py";
 const RELAY_LIB_RELATIVE = ".planning/orch/relay-lib.sh";
+/**
+ * The turn-end reader the relay runs as a command. It travels in ./lib/ with this file
+ * (see the co-location requirement in orch-dispatch.md).
+ */
+const SESSION_TURN = fileURLToPath(new URL("./lib/session-turn.mjs", import.meta.url));
 
 /**
  * Only the control plane may dispatch. This is anchored rather than a substring
@@ -80,6 +86,12 @@ const MAX_BRIEF_BYTES = 100_000;
 const DEFAULT_CONFIRM_MS = 25_000;
 const DEFAULT_STOP_MS = 60_000;
 const POLL_MS = 1_500;
+/**
+ * Every command this extension runs is bounded. A herdr that stops answering would
+ * otherwise hang the tool call -- and the Orchestrator with it -- indefinitely. Callers
+ * with a longer legitimate wait pass their own timeout.
+ */
+const DEFAULT_EXEC_MS = 60_000;
 /** pi records the chosen model in the session file; it appears near the top. */
 const SESSION_SCAN_BYTES = 262_144;
 
@@ -109,7 +121,8 @@ function absolute(cwd: string, path: string): string {
 }
 
 async function sh(pi: ExtensionAPI, cmd: string, args: string[], timeout?: number): Promise<RunResult> {
-  const raw: any = await pi.exec(cmd, args, timeout ? { timeout } : undefined);
+  // A command pi kills at the timeout comes back non-zero (128 + signal), never as success.
+  const raw: any = await pi.exec(cmd, args, { timeout: timeout ?? DEFAULT_EXEC_MS });
   return {
     stdout: String(raw?.stdout ?? ""),
     stderr: String(raw?.stderr ?? ""),
@@ -345,7 +358,7 @@ async function waitReady(pi: ExtensionAPI, name: string, timeoutMs = 30_000): Pr
     "done",
     "--timeout",
     String(timeoutMs),
-  ]);
+  ], timeoutMs + 5_000); // just past herdr's own --timeout, in case herdr itself hangs
   return result.code === 0;
 }
 
@@ -531,6 +544,8 @@ export default function (pi: ExtensionAPI) {
       const relayRoot = relayDir(cwd);
       mkdirSync(relayRoot, { recursive: true });
       const stamp = join(relayRoot, `${params.relayTask}.armed`);
+      // Turns that end after this instant belong to this dispatch.
+      const armedAt = Date.now();
       const log = join(relayRoot, `${params.relayTask}-relay.log`);
       const scriptPath = join(relayRoot, `${params.relayTask}-watch.sh`);
       writeFileSync(stamp, "", "utf8");
@@ -545,6 +560,10 @@ export default function (pi: ExtensionAPI) {
           relayLib: join(cwd, RELAY_LIB_RELATIVE),
           stamp,
           log,
+          node: process.execPath,
+          sessionTurn: SESSION_TURN,
+          armedAt,
+          finalDir: join(relayRoot, `${params.relayTask}-turns`),
         }),
         "utf8",
       );
