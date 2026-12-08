@@ -37,12 +37,12 @@ Job names must be new each time. With `MODEL` set, the key is read from `~/.pi/a
 
 ```sh
 for t in hello refactor-pricing refactor-report refactor-status; do ./pin-images.sh "$t"; done   # once per task set
-./ab.sh ab1 ../../framework/skills/safe-refactor                 # 2 models x 3 tasks x 2 arms x K=5
+./ab.sh ab1 ../../framework/skills/refactor-code                 # 2 models x 3 tasks x 2 arms x K=5
 MODELS=mock TASKS=hello ./ab.sh smoke-ab skills/marker-skill    # smoke test: mock model, no cost
 node verdict/compare.ts jobs/ab1.ab.tsv                          # print the table again
 ```
 
-Arms run one after the other, never in parallel, because `run.sh` shares one key file. The arm order alternates per (task, model) pair so provider drift hits both arms alike. The pass rate counts only pass and fail; not-run and not-graded are shown but left out. Default models and tasks are in `ab.sh`; `UNPINNED=1` skips the pin check.
+Arms run one after the other, never in parallel, because `run.sh` shares one key file. The arm order alternates per (task, model) pair so provider drift hits both arms alike. The pass rate counts only pass and fail; not-run and not-graded are shown but left out. The default tasks reward the habits of the `refactor-code` skill (named `safe-refactor` before PR #33); any skill folder with a `SKILL.md` works. Default models and tasks are in `ab.sh`; `UNPINNED=1` skips the pin check.
 
 ## Verdicts (`verdict/`)
 
