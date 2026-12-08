@@ -44,7 +44,7 @@ Names are verb + object and say when to load the skill, except the hub.
 
 The merges remove the two cycles left inside the old skills directory
 (`architecture-audit ↔ modularity-review`, `refactoring-patterns ↔ safe-refactor`). Inside the portable
-ring the order is `code-factory` < `measure-code` < the rest: a skill names only skills inner to it, and
+ring the order is `code-factory` < `measure-code` < `sketch-design` < the rest: a skill names only skills inner to it, and
 a hand-off to a sibling (review → refactor, sketch → review) is the caller's routing, written in the role
 or workflow, not in the skill.
 

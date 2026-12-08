@@ -27,9 +27,9 @@ The second reader is trying to understand the change: why it exists, what
 problem it removes, and what they should carry away for their own work. The
 diff cannot answer any of that. This reader is the one the PR is written for.
 
-So the body answers, in this order: what is worth learning here, what was
-broken, what changed and why, how to check it, and what is still uncertain.
-A change log is the by-product, not the goal.
+So the body answers, in this order: what was broken, what is worth learning
+here, what changed and why, the diagram of the structure, how to check it, and
+what is still uncertain. A change log is the by-product, not the goal.
 
 ## Voice
 
@@ -77,28 +77,34 @@ as-is, without gloss.
 Use these sections, in this order. Drop a section only when it would be empty,
 and say in one line why it is empty.
 
-### `## What you can learn here`
-
-Three to five bullets. Each names a mechanism the change uses and the general
-lesson it carries, so the reader leaves with something reusable.
-
-The lesson must be true of this change. "Exit code 2 is grep's error channel,
-not its no-match channel; a scan that treated all non-zero exits alike could
-never report a clean image" teaches. "Learned about shell semantics" does not.
-
-This section is a summary of the value, not a promise of a tutorial. If there
-is genuinely nothing to learn, write one bullet saying the change is mechanical
-and point at the diff.
-
 ### `## Why this exists`
 
-The problem in plain words. Lead with what a person would have seen: the
-error message, the wrong number, the wasted hour. Then what it cost. Then, in
-one sentence, what the change does about it.
+The problem in plain words, in one or two short opening sentences that a
+newcomer understands. Only after that give the cost and the fix. Lead with what
+a person would have seen: the error message, the wrong number, the wasted hour.
+Then what it cost. Then, in one sentence, what the change does about it.
 
 If the change implements a decision that was made elsewhere, link the record
 (`.planning/decisions/...`) and summarize the choice in a sentence. Do not
 re-argue it.
+
+### `## What you can learn here`
+
+This section follows `## Why this exists`, so the reader already knows the
+problem. Three to five bullets. Each names a mechanism the change uses and the
+general lesson it carries, so the reader leaves with something reusable.
+
+Write each bullet in simple words: one plain sentence for the mechanism and one
+plain sentence for the lesson. Do not use a term the Jargon section would have
+to gloss.
+
+The lesson must be true of this change. "grep exits 1 when nothing matches and
+2 when it fails; a scan that treated every non-zero exit alike could never
+report a clean image" teaches. "Learned about shell semantics" does not.
+
+This section is a summary of the value, not a promise of a tutorial. If there
+is genuinely nothing to learn, write one bullet saying the change is mechanical
+and point at the diff.
 
 ### `## What changed, and why`
 
@@ -117,6 +123,26 @@ the failure the scan exists to find."
 If you do not know why a choice was made, write that you do not know and who
 to ask. Never invent a reason. An honest gap costs the reader a minute; a
 fabricated rationale costs them their trust in the whole body.
+
+### `## Structure`
+
+A Mermaid diagram of the modules this change touches, so the reader sees where
+they sit in the structure. Draw it with `sketch-design`: scan the head revision
+with uml-viewer (or `md_uml.py` for this framework's Markdown), then run
+`ir_to_mermaid.py` with `--focus` set to the files in the diff. When the
+structure changed, scan the base revision too and pass it as `--base-ir`, so
+new and removed dependencies show. Paste the output as a fenced `mermaid`
+block.
+
+Under the diagram, one or two sentences say what to look at: the new
+dependencies, and any red `violates` edge with why it is acceptable or what
+removes it. If the full interactive page was published, link it.
+
+If the repository has no scanner that fits (uml-viewer covers TypeScript,
+Python, Rust and Zig; `md_uml.py` covers this framework's Markdown, YAML and
+shell), say so in one line instead of drawing by hand. A change that touches no
+module boundary, such as a typo or one function body, skips the diagram; say so
+in one line and give the reason.
 
 ### `## How to check it yourself`
 
@@ -254,6 +280,10 @@ Run these and fix what fails. Report the results in the delivery report.
 1. Every "What changed, and why" block carries a **Why** and a
    **What else was possible**. If you cannot name a real alternative you
    rejected, you have not explained the decision.
+
+1. The Mermaid block in `## Structure` renders: paste it at
+   <https://mermaid.live> or preview the PR, and fix any parse error before
+   sending.
 
 1. The PR was written from the owner's machine, and the re-read from
    "Sending the body", run at least a minute after the last edit, printed
