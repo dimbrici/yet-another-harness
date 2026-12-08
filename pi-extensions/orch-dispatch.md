@@ -247,7 +247,7 @@ A turn has ended when the **newest message entry** is an assistant message whose
 `stopReason` is not `toolUse` (`stop`, `error`, `aborted`), written after the relay was
 armed. A pending tool call, a tool result, or an unanswered prompt is a turn in
 progress; non-message entries (`custom`, `compaction`, `model_change`, …) never decide.
-The turn end is confirmed on a second look `RELAY_SETTLE_SECONDS` later, then the final
+The relay acts on the first look: it checks only while herdr says idle or done. The final
 message is saved to `<relay dir>/<relayTask>-turns/<relayTask>-turn-<entry id>.md`
 and labelled:
 
@@ -305,8 +305,7 @@ prompt. Exactly one of the two paths runs, so an event is never delivered twice.
 
 Tunables: `RELAY_WAIT_MS` (default 20000), `RELAY_WAIT_CAP_SECONDS` (default wait + 10),
 `RELAY_HERDR_CAP_SECONDS` (default 15),
-`RELAY_POLL_SECONDS` (back-off, default 20), `RELAY_SETTLE_SECONDS` (default 2),
-`IDLE_GRACE_SECONDS` (default 180).
+`RELAY_POLL_SECONDS` (back-off, default 20), `IDLE_GRACE_SECONDS` (default 180).
 
 `ORCHESTRATOR_ACTION` is derived from the status and **never** from what the sender
 wrote: only `settled` earns `update-tsk-board`; everything else is `inspect-agent`.
@@ -409,7 +408,6 @@ sequenceDiagram
 | `RELAY_WAIT_CAP_SECONDS` | wait + 10 | Hard cap: a herdr wait older than this is killed. |
 | `RELAY_HERDR_CAP_SECONDS` | `15` | Hard cap on every other herdr call the relay makes. |
 | `RELAY_POLL_SECONDS` | `20` | Back-off after a failed wait; tick while the agent is gone. |
-| `RELAY_SETTLE_SECONDS` | `2` | Pause before confirming a turn end. |
 | `IDLE_GRACE_SECONDS` | `180` | Idle-without-delivery grace period. |
 | `ORCH_TARGET` | *discovered* | Pin the control-plane agent to wake. |
 | `.planning/orch/orch-home` | — | One-line pin file naming this repo's state root. |

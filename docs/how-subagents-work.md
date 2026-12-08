@@ -74,9 +74,9 @@ A turn has ended when the newest message in the session file passes three checks
 
 Entries that are not messages (model changes, compactions, custom entries) are skipped and never decide the answer.
 
-Between two tool calls the session can look finished for a moment. So the relay acts on a turn end only when the same message is still the newest one 2 seconds later (`RELAY_SETTLE_SECONDS`).
+The relay checks for a turn end only while herdr says the worker is idle or done, so a pause between tool calls is never mistaken for one. It acts on the first look.
 
-Once confirmed, the relay saves the final message to `/tmp/orch/<repo>/relay/<task>-turns/<task>-turn-<id>.md`, once per turn, and checks whether its first non-empty line starts with the dispatched marker. Markdown emphasis such as `**` before the marker is fine. A marker quoted further down ("should I write READY: T9 even though tests fail?") does not count:
+The relay saves the final message to `/tmp/orch/<repo>/relay/<task>-turns/<task>-turn-<id>.md`, once per turn, and checks whether its first non-empty line starts with the dispatched marker. Markdown emphasis such as `**` before the marker is fine. A marker quoted further down ("should I write READY: T9 even though tests fail?") does not count:
 
 - With the marker, the event is `settled`, the saved file is the report, and the relay exits.
 - Without it, the event is `turn_ended` and the relay keeps watching.
@@ -88,12 +88,11 @@ stateDiagram-v2
   [*] --> Watching: relay armed
   Watching --> Working: herdr says working
   Working --> Watching: idle / done
-  Watching --> Candidate: newest message is a stopped turn
-  Candidate --> Watching: 2 s later it is a different message
-  Candidate --> Settled: same message, marker found
-  Candidate --> TurnEnded: same message, no marker
+  Watching --> Settled: newest message is a stopped turn with the marker
+  Watching --> TurnEnded: newest message is a stopped turn, no marker
   TurnEnded --> Working: worker starts another turn
-  TurnEnded --> Candidate: a newer turn ends
+  TurnEnded --> Settled: a newer turn ends with the marker
+  TurnEnded --> TurnEnded: a newer turn ends without the marker
   Watching --> Settled: report file has the marker (fallback)
   Watching --> Blocked: herdr says blocked
   Blocked --> Watching: working / idle / done again
@@ -181,7 +180,6 @@ These variables are read by the relay when it starts:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `RELAY_SETTLE_SECONDS` | 2 | How long a turn end must stay the newest message before it counts |
 | `RELAY_WAIT_MS` | 20000 | `herdr agent wait` timeout between checks |
 | `RELAY_WAIT_CAP_SECONDS` | wait timeout + 10 | When a wait that ignored its timeout is killed |
 | `RELAY_HERDR_CAP_SECONDS` | 15 | When any other herdr call is killed |

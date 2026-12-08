@@ -42,8 +42,9 @@ export function briefMismatch(brief, reportPathGiven, reportPathNormalised, mark
  *   turn_ended  -- it does not: the worker asked something, stopped early, or wrote a
  *                  different marker. inspect-agent; the relay keeps watching, and
  *                  every later turn end earns its own event (one per turn, never twice).
- * A turn end is confirmed on a second look RELAY_SETTLE_SECONDS later, so a pause
- * between tool calls is never mistaken for one.
+ * One look is enough: the check runs only while herdr says idle or done, and the newest
+ * message must be a stopped assistant message, never a tool call, so a pause between
+ * tool calls is never mistaken for a turn end.
  *
  * The older gate stays as a fallback: a report file that carries the marker and is
  * newer than the arm-time stamp, while the agent is not working, also settles. The
@@ -172,14 +173,6 @@ turn_end_check() {
   [ -n "$line" ] || return 0
   IFS=$'\\t' read -r id status final stop excerpt <<<"$line"
   [ "$id" = "$last_seen" ] && return 0
-  if [ "$id" != "$candidate" ]; then
-    # First sighting: look again after a short pause before believing it.
-    candidate=$id
-    relay_log "turn end seen id=$id status=$status; confirming"
-    sleep "\${RELAY_SETTLE_SECONDS:-2}"
-    skip_wait=yes
-    return 0
-  fi
   last_seen=$id
   idle_fired=yes
   [ "$final" = "-" ] && final=$REPORT
@@ -199,8 +192,6 @@ blocked_fired=no
 idle_fired=no
 idle_since=""
 last_seen=""
-candidate=""
-skip_wait=no
 while true; do
   st=$(relay_state "$AGENT"); dm=no; fresh=no
   if [ -f "$REPORT" ] && grep -qF "$MARKER" "$REPORT" 2>/dev/null; then
@@ -240,7 +231,7 @@ while true; do
       # Idle-without-delivery: one inspect-agent event per idle/done gap, once the
       # gap has held continuously past the grace period with nothing reported.
       if [ -z "$idle_since" ]; then idle_since=$(date +%s); fi
-      if [ "$idle_fired" = no ] && [ "$skip_wait" = no ] && [ $(( $(date +%s) - idle_since )) -ge ${IDLE_GRACE} ]; then
+      if [ "$idle_fired" = no ] && [ $(( $(date +%s) - idle_since )) -ge ${IDLE_GRACE} ]; then
         if [ -f "$REPORT" ] && [ "$REPORT" -nt "$STAMP" ]; then missing=marker-missing; else missing=report-missing; fi
         matches=$(find "$(dirname "$REPORT")" -maxdepth 1 -name "$TASK*" -newer "$STAMP" 2>/dev/null | tr '\\n' ' ')
         emit idle_no_delivery "$st" "$REPORT" "MISSING=$missing MATCHES=$matches"
@@ -253,10 +244,6 @@ while true; do
   if [ "$st" != "$prev" ]; then
     relay_log "state=$st marker=$dm fresh=$fresh"
     prev="$st"
-  fi
-  if [ "$skip_wait" = yes ]; then
-    skip_wait=no
-    continue
   fi
   case "$st" in
     working) relay_await --until idle --until done --until blocked ;;

@@ -212,7 +212,6 @@ function startRelay(box, extraEnv = {}) {
       ...process.env,
       PATH: `${box.binDir}:${process.env.PATH}`,
       RELAY_POLL_SECONDS: "0.1",
-      RELAY_SETTLE_SECONDS: "0",
       ORCH_EVENTS_DIR: box.inbox,
       // The real lib derives its target from the registry; the stub registry is empty,
       // so pin the control plane the assertions expect. ORCH_HOME keeps the lib's
@@ -741,6 +740,21 @@ describe("turn end is the completion signal", () => {
     ]);
     assert.ok(exited, `relay still stuck in herdr agent get:\n${relayLog(box)}`);
     assert.equal(box.inboxEvents().filter((event) => event.status === "settled").length, 1);
+  });
+
+  test("one look is enough: a turn end settles at once, and RELAY_SETTLE_SECONDS is ignored", async () => {
+    box.openInbox();
+    // A 30 s second look would blow the 3 s bound below, so this proves the variable is gone.
+    restartRelay(box, { RELAY_SETTLE_SECONDS: "30" });
+    box.turnEnd("READY: T9");
+    box.state({ agent_status: "idle" });
+    const exited = await Promise.race([
+      box.relayExit.then(() => true),
+      new Promise((done) => setTimeout(() => done(false), 3000)),
+    ]);
+    assert.ok(exited, `relay did not settle within 3 s:\n${relayLog(box)}`);
+    assert.equal(box.inboxEvents().filter((event) => event.status === "settled").length, 1);
+    assert.ok(!relayLog(box).includes("confirming"), `no second look expected:\n${relayLog(box)}`);
   });
 
   test("a herdr wait that fails at once backs off instead of spinning", async () => {
