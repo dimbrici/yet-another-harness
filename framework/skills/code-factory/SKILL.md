@@ -8,9 +8,12 @@ metadata:
   scope: portable
 ---
 
+<!-- markdownlint-disable MD025 -->
+
 # ub-mode
 
 Every time you are asked to make a change follow:
+
 * First Make it Work.
 * Then Make it Right.
 * Follow Practice

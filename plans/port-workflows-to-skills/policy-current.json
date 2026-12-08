@@ -38,14 +38,12 @@
           "label": "skills (portable)",
           "nses": [
             "portable.code-factory",
-            "portable.architecture-audit",
-            "portable.feature-exploration",
-            "portable.modularity-review",
-            "portable.pr-authoring",
-            "portable.refactor-analysis",
-            "portable.refactoring-patterns",
-            "portable.reviewing-code-modularity-skill",
-            "portable.safe-refactor"
+            "portable.measure-code",
+            "portable.review-structure",
+            "portable.refactor-code",
+            "portable.sketch-design",
+            "portable.explore-feature",
+            "portable.write-pr"
           ]
         },
         {

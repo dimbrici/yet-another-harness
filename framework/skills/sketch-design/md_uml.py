@@ -13,7 +13,7 @@ adds one scanner, "framework", and hands the result to uml-viewer's own build():
             a back-ticked skill name, or an entry of a role card's `skills:` list
 
 Usage:
-  python3 md_uml.py ROOT --uml-viewer DIR --policy P.json --out O.html [--ir IR.json] [--title T]
+  python3 <sketch-design>/md_uml.py ROOT --uml-viewer DIR --policy P.json --out O.html [--ir IR.json] [--title T]
 """
 
 import argparse
@@ -26,17 +26,17 @@ SKIP_FILES = {"LICENSE", "README.md", "PROVENANCE.md"}
 
 
 def front_matter(text):
-    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
     return m.group(1) if m else ""
 
 
 def fm_value(fm, key):
-    m = re.search(r"^\s*%s:\s*(\S.*)$" % re.escape(key), fm, re.M)
+    m = re.search(rf"^\s*{re.escape(key)}:\s*(\S.*)$", fm, re.MULTILINE)
     return m.group(1).strip().strip("'\"") if m else None
 
 
 def fm_list(fm, key):
-    m = re.search(r"^%s:\s*\n((?:\s+-\s+.*\n?)+)" % re.escape(key), fm + "\n", re.M)
+    m = re.search(rf"^{re.escape(key)}:\s*\n((?:\s+-\s+.*\n?)+)", fm + "\n", re.MULTILINE)
     if not m:
         return []
     return [re.sub(r"\s+#.*$", "", ln.split("-", 1)[1]).strip().split("#")[0].strip()
@@ -69,7 +69,7 @@ def members(rel, text):
 
 def scan(root, walker):
     sys.path.insert(0, SCANNERS_DIR)
-    import scanners  # noqa: E402  (uml-viewer's own module)
+    import scanners  # uml-viewer's own module
 
     res = scanners.Result()
     modules = {}  # module id -> {file, texts:[(rel,text)], stereotype}
@@ -92,7 +92,7 @@ def scan(root, walker):
                 with open(skill_md, encoding="utf-8") as fh:
                     fm = front_matter(fh.read())
             layer = fm_value(fm, "scope") or fm_value(fm, "layer") or "skills"
-            mid = "%s.%s" % (layer, skill)
+            mid = f"{layer}.{skill}"
             mod = modules.setdefault(mid, {"file": "/".join(parts[:k + 2]) + "/SKILL.md",
                                            "texts": [], "stereotype": "skill", "name": skill})
             mod["texts"].append((rel, text))
@@ -107,7 +107,7 @@ def scan(root, walker):
         if sub and comp in ("templates", "legacy"):
             comp = sub + "." + comp
         name = slug(os.path.splitext(base)[0].replace("_AGENT", "").replace("_WORKFLOW", ""))
-        mid = "%s.%s" % (comp, name)
+        mid = f"{comp}.{name}"
         stereo = {"agents": "role", "roles": "role", "workflows": "workflow", "helpers": "runtime"}.get(comp.split(".")[0])
         if ".templates" in comp or ".legacy" in comp:
             stereo = "template"
@@ -154,8 +154,8 @@ def main():
     a = ap.parse_args()
     SCANNERS_DIR = os.path.join(os.path.abspath(a.uml_viewer), "scripts")
     sys.path.insert(0, SCANNERS_DIR)
-    import scanners  # noqa: E402
-    import uml  # noqa: E402
+    import scanners
+    import uml
     scanners.SCANNERS["framework"] = scan
     uml.build(a.root, os.path.abspath(a.policy), a.out, a.ir, False, True, a.title, ["framework"])
 

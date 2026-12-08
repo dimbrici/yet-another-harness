@@ -1,6 +1,6 @@
 # Refactoring pattern catalog
 
-Per-pattern detail for `refactoring-patterns`. Every entry: **Signal** · **Use when** · **Not when** · **Transform** · **Verify**. Read only the entries relevant to the diagnosed problem. Prefer removal over addition where both would work.
+Per-pattern detail for `refactor-code`. Every entry: **Signal** · **Use when** · **Not when** · **Transform** · **Verify**. Read only the entries relevant to the diagnosed problem. Prefer removal over addition where both would work.
 
 Reminder: a transform is a means to remove a named root cause, never a goal. If a pattern does not clearly simplify the result, do not apply it.
 

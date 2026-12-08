@@ -67,16 +67,16 @@ Verdict (PASS/FAIL + what the verdict does/doesn't cover) · header and snapshot
 
 ## Skills
 
-The review skill is Mode A of `.planning/orch/skills/reviewing-code-modularity-skill/SKILL.md` (diff review, report-only). Consult only the relevant numbered entries in its `references/red-flags.md` (inspect first; split by responsibility, never by line count; duplication often beats a wrong abstraction; no speculative interfaces/factories/DI; no broad rewrite when a local restructuring suffices). Its output shape folds into the Findings and RC sections above; conflicts resolve in favor of this document and the simplicity/maintainability bar.
+The review skill is the diff mode of `.planning/orch/skills/review-structure/SKILL.md` (report-only). Consult only the relevant numbered entries in its `references/red-flags.md` (inspect first; split by responsibility, never by line count; duplication often beats a wrong abstraction; no speculative interfaces/factories/DI; no broad rewrite when a local restructuring suffices). Its output shape folds into the Findings and RC sections above; conflicts resolve in favor of this document and the simplicity/maintainability bar.
 
-For a structural, complexity, or "materially simpler" finding, additionally load these read-only skills from `.planning/orch/skills/`, scoped to the change and never the whole repository by default:
+For a structural, complexity, or "materially simpler" finding, apply these read-only parts, scoped to the change and never the whole repository by default:
 
-- `refactor-analysis` in **`review` mode** — the primary skill here. Scope to the changed files, affected callers, new abstractions, changed boundaries, nearby impacted code. Classify each refactoring finding **BLOCKING** (do not accept without refactoring; still needs the simplicity/maintainability bar: concrete evidence + tangible cost + a materially simpler alternative), **NON-BLOCKING** (acceptable; record a cleanup opportunity), or **NO ACTION** (theoretical; would not materially improve the code — state it once and do not pursue it). Only BLOCKING findings return work to the coder.
-- `modularity-review` — scope to the changed files, their callers, and the boundaries they touch.
+- `review-structure` in **diff mode**: the primary skill here. Scope to the changed files, affected callers, new abstractions, changed boundaries, nearby impacted code. Classify each refactoring finding **BLOCKING** (do not accept without refactoring; still needs the simplicity/maintainability bar: concrete evidence + tangible cost + a materially simpler alternative), **NON-BLOCKING** (acceptable; record a cleanup opportunity), or **NO ACTION** (theoretical; would not materially improve the code — state it once and do not pursue it). Only BLOCKING findings return work to the coder.
 - `code-factory` (`references/anti-overengineering.md`) — the simplicity gate; it can reject a proposed refactor.
-- `architecture-audit` — only when the change touches a package, layer, component, interface, dependency direction, shared state, or module ownership. Do not run it on a local change.
+- `review-structure` in **boundaries mode**: only when the change touches a package, layer, component, interface, dependency direction, shared state, or module ownership. Do not run it on a local change.
+- `measure-code`: only where the brief authorizes running tests; numbers back a finding, they do not replace one.
 
-They are advisory. The reviewer analyses refactoring and never performs it: it detects, explains, justifies, classifies severity, and recommends a transformation; it never executes `safe-refactor`. A recommended refactor is delivered as a finding, not applied — the reviewer stays read-only per the Evidence and review boundary section and never repairs.
+They are advisory. The reviewer analyses refactoring and never performs it: it detects, explains, justifies, classifies severity, and recommends a transformation; it never executes `refactor-code`. A recommended refactor is delivered as a finding, not applied — the reviewer stays read-only per the Evidence and review boundary section and never repairs.
 
 ## Markers
 

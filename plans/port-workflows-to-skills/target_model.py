@@ -91,7 +91,7 @@ def main(out):
     for name, (scope, sections, uses, extra) in SKILLS.items():
         body = ["---", "name: " + name, "metadata:", "  scope: " + scope, "---", "", "# " + name, ""]
         body += ["## " + s + "\n" for s in sections]
-        body += ["## Uses", ""] + ["- `%s`" % u for u in uses]
+        body += ["## Uses", ""] + [f"- `{u}`" for u in uses]
         d = os.path.join(fw, "skills", name)
         write(os.path.join(d, "SKILL.md"), "\n".join(body) + "\n")
         for f in extra:
@@ -101,10 +101,10 @@ def main(out):
         body += ["---", "", "# " + name.title(), "", "## Authority", "", "## Markers", ""]
         write(os.path.join(fw, "roles", name + ".md"), "\n".join(body) + "\n")
     write(os.path.join(fw, "roles", "models.yaml"),
-          "".join("%s:\n  provider: x\n  model: y\n  thinking: high\n" % r
+          "".join(f"{r}:\n  provider: x\n  model: y\n  thinking: high\n"
                   for r, _ in ROLES.values() if r))
     for name, refs in HELPERS.items():
-        write(os.path.join(fw, "helpers", name), "".join("# uses %s\n" % r for r in refs))
+        write(os.path.join(fw, "helpers", name), "".join(f"# uses {r}\n" for r in refs))
 
 
 if __name__ == "__main__":

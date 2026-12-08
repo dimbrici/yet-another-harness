@@ -15,34 +15,40 @@ dependent work unconfirmed, finish what is not blocked, and return. See `SKILL.m
 
 ## The list
 
-**Repository writes**
+### Repository writes
+
 - Any repository edit when no authorization covering that file exists (authorization is per scope, not general).
 - Any file outside the scope named in the brief or request.
 - Any file you are not the sole writable owner of.
 - Overwriting or deleting a file you did not create, including a pre-existing or unexplained diff.
 - Editing policy: role documents, workflows, `BRIEF_RULES.md`, routing assignments that change invariants.
 
-**Git**
+### Git
+
 - Commit, stage, reset, clean, stash, rebase, amend, tag, force-push.
 - Creating, disposing of, or switching worktrees or branches.
 - Any merge or merge-back. Merge-back is a worker assignment, never a self-authorized action.
 
-**Live, deployment, cluster**
+### Live, deployment, cluster
+
 - Any live-cluster, deployment, migration, or production action.
 - Any command against a real cluster, namespace, or host (authorized separately, per action and scope).
 - Deploying an extension or anything under `~/.pi/agent/extensions/` (Gate 1 / QP-009 authority).
 
-**Secrets and credentials**
+### Secrets and credentials
+
 - Reading, printing, copying, or transmitting `.env` contents, Kubernetes Secret values, tokens, or
   credential material — each case needs its own explicit authorization.
 - A live check that requires credentials stops at the boundary and reports `AUTH_REQUIRED` /
   `AUTH_HTTP_BLOCKED`; never hunt, guess, or work around a credential.
 
-**Network and installation**
+### Network and installation
+
 - Network access for research: defaults to none, authorized per brief.
 - Installing, upgrading, or removing packages, global tools, or system dependencies.
 
-**Scope, ownership, and ambiguity**
+### Scope, ownership, and ambiguity
+
 - Changing a settled product or architecture decision, or resolving an open one yourself.
 - Approving your own work, or reviewing what you implemented.
 - Deciding a routing, provider, or model change.

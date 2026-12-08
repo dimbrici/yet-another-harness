@@ -1,12 +1,12 @@
 ---
-name: feature-exploration
+name: explore-feature
 description: "Explore a feature request that is vague, contested, or consequential before any design commitment: trace current behavior, surface hidden assumptions and unstated requirements, compare viable directions, and state what evidence each claim rests on. Even a routine-sounding request (installable, persisted, configurable, cross-machine) hides packaging, persistence, state, or trust decisions — treat it as consequential. Never answer a question about conventions, standards, other ecosystems, or current external behavior from memory: if the check was not made or it failed, record the blocked route and ask for it. Explicit invocation of this skill is a load signal even when the request sounds trivial. Skip full exploration only for settled requirements and trivial fixes whose claims need no evidence outside the repository."
 metadata:
   scope: portable
   read-only: true # Repository read-only; only the assigned external report path may be written.
 ---
 
-# Feature Exploration
+# Explore Feature
 
 Run **Steps 1–4 in one pass from repository evidence** before asking the human anything; do not turn Steps 1–4 into a multi-turn human interview. Only **Step 5** addresses the human. This skill is self-contained: it loads no other skill and needs none. Apply its own proportionality test (Step 3, Direction A) and founding-day question (Step 3, Direction B). Size depth to the request (**Light**: settled context + one bounded fork; **Moderate**: hidden coupling or two viable designs; **Complex**: cross-cutting boundaries, persistence/packaging/trust, or high blast radius), but answer all 5 steps concisely (`[E05]`: stop adding detail once another pass would not change the direction or candidate list).
 

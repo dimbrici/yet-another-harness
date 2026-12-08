@@ -1,5 +1,5 @@
 {
-  "skill_name": "reviewing-code-modularity-skill",
+  "skill_name": "review-structure",
   "notes": "Output-quality evals. Compare the upgraded skill against the previous version of the skill, not against no skill. Each expected_output describes the behavior a passing response must show, with emphasis on the anti-overengineering stance.",
   "evals": [
     {
@@ -55,7 +55,7 @@
     {
       "id": "html-report-opt-in",
       "prompt": "Review this PR for modularity issues.",
-      "expected_output": "Returns concise Mode A findings ordered by risk. Does not create an HTML report and does not produce candidate cards. HTML and candidate cards are reserved for broad scans or an explicit visual-report / candidates request."
+      "expected_output": "Returns concise diff-mode findings ordered by risk. Does not create an HTML report and does not produce candidate cards. HTML and candidate cards are reserved for broad scans or an explicit visual-report / candidates request."
     }
   ]
 }

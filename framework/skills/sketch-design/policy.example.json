@@ -1,0 +1,21 @@
+{
+  "title": "example - rings, inner first",
+  "prefix": "",
+  "order": ["domain", "app", "adapters", "main"],
+  "levels": [["domain"], ["app"], ["adapters"], ["main"]],
+  "foreign": [],
+  "omit": [],
+  "exclude": ["generated/*", "examples"],
+  "proposals": [
+    {
+      "id": "what-if-billing",
+      "name": "What if billing were its own component?",
+      "layers": [
+        {"id": "core", "label": "core", "nses": ["domain"]},
+        {"id": "billing", "label": "billing", "nses": ["app.billing", "adapters.payments"]},
+        {"id": "rest", "label": "everything else", "nses": ["app", "adapters", "main"]}
+      ],
+      "omit": []
+    }
+  ]
+}

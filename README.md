@@ -54,11 +54,11 @@ Existing sync tooling expects the deployed global layout, not this source layout
 Some extension checks depend on a local Pi loader; their presence does not establish portable validation or runtime readiness.
 Source files, installed copies, and already loaded extensions can differ.
 
-The tree also includes an advisory [feature exploration skill](framework/skills/feature-exploration/SKILL.md).
+The tree also includes an advisory [explore-feature skill](framework/skills/explore-feature/SKILL.md).
 The Orchestrator document routes it: for a vague or consequential request the Orchestrator may offer it, and one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement.
 Its publication does not activate a fourth workflow or grant implementation authority.
 
-The tree also includes a [PR authoring skill](framework/skills/pr-authoring/SKILL.md). It governs the pull request as a document that teaches: the body states what changed, why, and what else was possible, in plain words with jargon defined on first use, and it carries a hard rule that nothing in the title, body, or commits describes the tooling that produced the change. The Execution Workflow routes it at delivery.
+The tree also includes a [write-pr skill](framework/skills/write-pr/SKILL.md). It governs the pull request as a document that teaches: the body states what changed, why, and what else was possible, in plain words with jargon defined on first use, and it carries a hard rule that nothing in the title, body, or commits describes the tooling that produced the change. The Execution Workflow routes it at delivery.
 
 ## Repository tour and ownership
 

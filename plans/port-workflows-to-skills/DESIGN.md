@@ -10,14 +10,14 @@ skill names, role-card `skills:` lists) and hands the graph to uml-viewer. With 
 use only its own ring or an inner one* and today's directories ranked
 `skills < workflows < agents < helpers`:
 
-| measure | at start | after slice 2 | target |
-| --- | --- | --- | --- |
-| modules / reference edges | 34 / 121 | 30 / 120 | 26 / 59 |
-| skills (incl. workflow docs) | 17 | 13 | **10** |
-| dependency-rule violations | **25** (workflow → role doc 11, template → role doc 10, `principle-never-block` → orchestrator/brief rules 2, `HERDR_USAGE.md` → helpers 2) | 24 | 0 |
-| two-way references (cycles) | **21**, of which 10 are role doc ↔ workflow or template | 21 | 0 |
-| skills nothing uses | **5**: `code-factory` and all four `principle-*` | 1 (`principle-never-block-on-the-human`, slice 4) | 0 |
-| skill paths in briefs | hand-written absolute paths, "never auto-loaded" | same | ids, resolved by code |
+| measure | at start | after slice 2 | after slice 3 | target |
+| --- | --- | --- | --- | --- |
+| modules / reference edges | 34 / 121 | 30 / 120 | 28 / 102 | 26 / 59 |
+| skills (incl. workflow docs) | 17 | 13 | 11 | **10** |
+| dependency-rule violations | **25** (workflow → role doc 11, template → role doc 10, `principle-never-block` → orchestrator/brief rules 2, `HERDR_USAGE.md` → helpers 2) | 24 | 24 | 0 |
+| two-way references (cycles) | **21**, of which 10 are role doc ↔ workflow or template | 21 | 19 (none between skills) | 0 |
+| skills nothing uses | **5**: `code-factory` and all four `principle-*` | 1 (`principle-never-block-on-the-human`, slice 4) | 1 (same) | 0 |
+| skill paths in briefs | hand-written absolute paths, "never auto-loaded" | same | same | ids, resolved by code |
 
 Workflows and roles define each other (each says "defined once in the other"), templates reach up
 into role docs, and the principle skills (the T282 gap) bind to nothing.
@@ -43,7 +43,10 @@ Names are verb + object and say when to load the skill, except the hub.
 | `write-pr` | `pr-authoring` | PR body rules, no tool attribution. |
 
 The merges remove the two cycles left inside the old skills directory
-(`architecture-audit ↔ modularity-review`, `refactoring-patterns ↔ safe-refactor`).
+(`architecture-audit ↔ modularity-review`, `refactoring-patterns ↔ safe-refactor`). Inside the portable
+ring the order is `code-factory` < `measure-code` < the rest: a skill names only skills inner to it, and
+a hand-off to a sibling (review → refactor, sketch → review) is the caller's routing, written in the role
+or workflow, not in the skill.
 
 ### 2. harness skills (`scope: harness`)
 
@@ -132,8 +135,14 @@ code-factory's Practice section collides with this framework's authority rules. 
    skill; every `anti-overengineering` mention in roles, workflows and skills now names
    `code-factory` (`references/anti-overengineering.md`). `docs/workflows-overview.*` keep the gate's
    name and are redrawn in slice 8.
-3. **Merge and rename portable skills** — `review-structure`, `refactor-code`, `explore-feature`,
-   `write-pr`; add `measure-code`, `sketch-design` (with `md_uml.py`).
+3. **Merge and rename portable skills** — done in this branch: `review-structure` (modes diff, discover,
+   boundaries; the vendored modularity `references/`, `evals/`, `LICENSE`, with `PROVENANCE.md`),
+   `refactor-code` (pre-flight and loop, with the pattern catalogue as `references/patterns.md`),
+   `explore-feature`, `write-pr`; new `measure-code` (crapper, dryer, mutator; `.metrics/`; thresholds
+   from `code-factory`) and `sketch-design` (map, what-if, sketch, overlay; holds `md_uml.py` and
+   `policy.example.json`). Role docs, workflows, templates (the legacy reviewer template too), README
+   and `docs/how-it-works.md` name the new skills. `docs/workflows-overview.*` keep the old names and are
+   redrawn in slice 8.
 4. **Extract `house-rules`** from `ORCHESTRATOR_AGENT.md` + never-block; the doc keeps role-only text.
 5. **Port the workflows** to `settle-question` / `deliver-task`; move and rename templates. Replace
    every "defined in `X_AGENT.md`" with a role id. Old paths removed in the same slice.
@@ -160,10 +169,10 @@ cycle, and `check_scope.py` passes in `make checks`.
 
 ## Evidence files
 
-- `md_uml.py` — framework scanner for uml-viewer (moves into `sketch-design` in slice 3).
+- `framework/skills/sketch-design/md_uml.py` — framework scanner for uml-viewer (moved there in slice 3).
 - `policy-current.json` — today's tree, the ring rule, and a proposal regrouping today's files.
 - `target_model.py` — the target layout as one table; writes stub files to `target-model/`.
 - `policy-target.json` — same rule over the target rings `portable < harness < roles < helpers`.
 
-Rebuild: `python3 md_uml.py ../../framework --uml-viewer <skill> --policy policy-current.json --out current.html`
-and `python3 target_model.py target-model && python3 md_uml.py target-model/framework --uml-viewer <skill> --policy policy-target.json --out target.html`.
+Rebuild, from this directory with `M=../../framework/skills/sketch-design/md_uml.py`: `python3 $M ../../framework --uml-viewer <skill> --policy policy-current.json --out current.html`
+and `python3 target_model.py target-model && python3 $M target-model/framework --uml-viewer <skill> --policy policy-target.json --out target.html`.

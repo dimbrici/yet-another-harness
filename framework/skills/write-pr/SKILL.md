@@ -1,11 +1,11 @@
 ---
-name: pr-authoring
+name: write-pr
 description: Write the pull request that delivers a finished package — a body the reviewer learns from, in plain language, with the reason behind every change and no statement anywhere that a tool wrote it. Use when a package, fix, or change is ready for a PR, or when an existing PR body must be rewritten.
 metadata:
   scope: portable
 ---
 
-# PR Authoring
+# Write PR
 
 This skill governs the pull request as a document: its title, body, and commit
 message. It does not govern what the change does. The work is already accepted;
@@ -13,7 +13,7 @@ this is how it is handed over.
 
 A brief that needs this skill names its path explicitly:
 
-`.planning/orch/skills/pr-authoring/SKILL.md`
+`.planning/orch/skills/write-pr/SKILL.md`
 
 No skill is ever assumed auto-loaded.
 

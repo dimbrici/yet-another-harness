@@ -16,12 +16,10 @@ Role and scope authority are model-independent and must never be tied to a speci
 
 The Architect has access to these skills under `.planning/orch/skills/` (directory names are exact):
 
-- `architecture-audit`
-- `modularity-review`
-- `refactor-analysis`
-- `refactoring-patterns`
-- `safe-refactor`
+- `review-structure` (modes: diff, discover, boundaries)
+- `refactor-code`
 - `code-factory` (complexity gate: `references/anti-overengineering.md`)
-- `reviewing-code-modularity-skill`
+- `measure-code`
+- `sketch-design`
 
-It consults applicable skills for assessment and diagnosis; `refactor-analysis` is used in discovery mode when identifying debt, and the complexity gate in `code-factory` (`references/anti-overengineering.md`) gates proposed refactors. Skill modes remain role-bound: access to `safe-refactor` does not authorize the Architect to execute code changes, and access to `reviewing-code-modularity-skill` does not make the Architect the Independent Reviewer or permit reviewer repair.
+It consults applicable skills for assessment and diagnosis; `review-structure` is used in discover mode when identifying debt and in boundaries mode for seams between components, `sketch-design` draws current and proposed structure, and the complexity gate in `code-factory` (`references/anti-overengineering.md`) gates proposed refactors. Skill modes remain role-bound: access to `refactor-code` does not authorize the Architect to execute code changes, and access to `review-structure` diff mode does not make the Architect the Independent Reviewer or permit reviewer repair.
