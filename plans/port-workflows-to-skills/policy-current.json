@@ -1,0 +1,83 @@
+{
+  "title": "orch-workflows framework - current",
+  "prefix": "",
+  "order": [
+    "portable",
+    "harness",
+    "skills",
+    "workflows",
+    "agents",
+    "helpers"
+  ],
+  "levels": [
+    [
+      "portable",
+      "skills"
+    ],
+    [
+      "harness",
+      "workflows"
+    ],
+    [
+      "agents"
+    ],
+    [
+      "helpers"
+    ]
+  ],
+  "foreign": [],
+  "omit": [],
+  "exclude": [],
+  "proposals": [
+    {
+      "id": "target-layers",
+      "name": "Target layers (today's files regrouped)",
+      "layers": [
+        {
+          "id": "skills",
+          "label": "skills (portable)",
+          "nses": [
+            "portable.code-factory",
+            "portable.architecture-audit",
+            "portable.feature-exploration",
+            "portable.modularity-review",
+            "portable.pr-authoring",
+            "portable.refactor-analysis",
+            "portable.refactoring-patterns",
+            "portable.reviewing-code-modularity-skill",
+            "portable.safe-refactor"
+          ]
+        },
+        {
+          "id": "workflows",
+          "label": "workflows",
+          "nses": [
+            "workflows",
+            "harness"
+          ]
+        },
+        {
+          "id": "roles",
+          "label": "roles",
+          "nses": [
+            "agents.orchestrator",
+            "agents.planner",
+            "agents.executor",
+            "agents.reviewer",
+            "agents.architect"
+          ]
+        },
+        {
+          "id": "runtime",
+          "label": "runtime",
+          "nses": [
+            "helpers",
+            "agents.orchestrator-routing",
+            "agents.herdr-usage"
+          ]
+        }
+      ],
+      "omit": []
+    }
+  ]
+}

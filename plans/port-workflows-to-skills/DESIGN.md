@@ -1,0 +1,169 @@
+# Port the workflows to skills and wire them together
+
+Status: proposal. Nothing here is decided; per `.planning/orch/workflows/DECISION_WORKFLOW.md`
+the adoption itself is decision work (one Question Pool item, or one per open question below).
+
+## Problem, measured
+
+`md_uml.py` reads every reference between framework files (file names, `skills/<name>`, back-ticked
+skill names, role-card `skills:` lists) and hands the graph to uml-viewer. With the rule *a file may
+use only its own ring or an inner one* and today's directories ranked
+`skills < workflows < agents < helpers`:
+
+| measure | at start | after slice 2 | target |
+| --- | --- | --- | --- |
+| modules / reference edges | 34 / 121 | 30 / 120 | 26 / 59 |
+| skills (incl. workflow docs) | 17 | 13 | **10** |
+| dependency-rule violations | **25** (workflow → role doc 11, template → role doc 10, `principle-never-block` → orchestrator/brief rules 2, `HERDR_USAGE.md` → helpers 2) | 24 | 0 |
+| two-way references (cycles) | **21**, of which 10 are role doc ↔ workflow or template | 21 | 0 |
+| skills nothing uses | **5**: `code-factory` and all four `principle-*` | 1 (`principle-never-block-on-the-human`, slice 4) | 0 |
+| skill paths in briefs | hand-written absolute paths, "never auto-loaded" | same | ids, resolved by code |
+
+Workflows and roles define each other (each says "defined once in the other"), templates reach up
+into role docs, and the principle skills (the T282 gap) bind to nothing.
+
+## Design: four rings, roles as bindings, runtime outside
+
+Inner first. A file may use its own ring or an inner one, never an outer one. Every file in the two
+inner rings is a skill; `metadata.scope` says which ring.
+
+### 1. portable skills (`scope: portable`)
+
+Know nothing of roles, ledger, markers, briefs or Herdr; any agent could load one elsewhere.
+Names are verb + object and say when to load the skill, except the hub.
+
+| skill | built from | what it is for |
+| --- | --- | --- |
+| `code-factory` | `ub-mode` (unclebob, vendored; body unchanged) + `principle-redesign-from-first-principles`, `principle-subtract-before-you-add`, `principle-test-behavior-not-implementation`, `anti-overengineering` as `references/` | How every code change is made: Make it Work → Make it Right → Practice. `LOCAL.md` holds this repository's overrides. Everything else uses it. |
+| `measure-code` | new | Run crapper, dryer, mutator; thresholds; snapshots in `.metrics/`. |
+| `review-structure` | `architecture-audit` + `modularity-review` + `reviewing-code-modularity-skill` + `refactor-analysis` | One structural review with three modes: **diff** (a change), **discover** (find refactor candidates), **boundaries** (layering, coupling). |
+| `refactor-code` | `safe-refactor` + `refactoring-patterns` | Behaviour-preserving change: pre-flight, loop, pattern catalogue. |
+| `sketch-design` | new; points to uml-viewer | Design with diagrams, not only measurement: **map** today's code, **what-if** regroupings (proposals), **sketch** a not-yet-written design as stubs (this document's `target_model.py` is the first one), **overlay** `.metrics/` colours. Holds `md_uml.py` and a policy example; the uml-viewer engine stays external. |
+| `explore-feature` | `feature-exploration` | Explore an idea into a brief. |
+| `write-pr` | `pr-authoring` | PR body rules, no tool attribution. |
+
+The merges remove the two cycles left inside the old skills directory
+(`architecture-audit ↔ modularity-review`, `refactoring-patterns ↔ safe-refactor`).
+
+### 2. harness skills (`scope: harness`)
+
+Know the harness: roles by **id** (`implementation`, `reviewer`, …), ledger, markers, briefs.
+They never link a role card.
+
+| skill | built from | sections |
+| --- | --- | --- |
+| `house-rules` | control-plane invariants in `ORCHESTRATOR_AGENT.md` + `principle-never-block-on-the-human` | Authorization, Risk, Evidence, Callbacks and markers, Ledger and states, Classify and route, Never block on the human |
+| `settle-question` | `DECISION_WORKFLOW.md` | Question pool, Research / Major / Minor lane, Conformance, Batch, Markers |
+| `deliver-task` | `EXECUTION_WORKFLOW.md` + `REFACTORING_WORKFLOW.md` (as the refactor variant) | Plan, Start, Review, Fix, Finish, Refactor variant, Markers. Owns `templates/`: `plan-brief`, `task-brief`, `review-brief`, `fix-brief`, `brief-rules`. |
+
+Naming roles by id removes 21 of the 25 violations and all 10 role ↔ workflow cycles; the other 4
+go when never-block moves into `house-rules` and `herdr-usage.md` moves to helpers.
+
+### 3. roles (`framework/roles/`, was `framework/agents/`)
+
+Each role card shrinks to identity, authority and markers, plus front matter that binds it to skills
+and the section of each that applies:
+
+```yaml
+---
+role: implementation
+skills:
+  - deliver-task   # Start, Fix
+  - code-factory
+  - measure-code
+  - refactor-code
+---
+```
+
+| role card | skills |
+| --- | --- |
+| orchestrator | `house-rules`, `settle-question`, `deliver-task`, `code-factory#Practice` |
+| planner | `deliver-task#Plan`, `code-factory#Sequence work`, `review-structure#Discover`, `sketch-design` |
+| executor | `deliver-task#Start,Fix`, `code-factory`, `measure-code`, `refactor-code` |
+| reviewer | `deliver-task#Review`, `code-factory#Then Make it Right`, `measure-code`, `review-structure#Diff` |
+| architect | `settle-question`, `deliver-task#Refactor variant`, `code-factory#Architecture`, `review-structure#Boundaries`, `sketch-design` |
+| interlocutor | `settle-question#Major lane`, `explore-feature`, `sketch-design` |
+| deliberation | `settle-question#Minor lane` |
+| researcher | `settle-question#Research lane` |
+
+`interlocutor`, `deliberation`, `researcher` are defined today only inside the decision workflow;
+they get the same thin card. `orchestrator-routing.yaml` becomes `roles/models.yaml` (it says which
+model each role runs on). Routing role ids and marker names do not change.
+
+### 4. helpers (runtime)
+
+Outermost. `start-agent.sh` already reads the models file; it also reads the role card through a
+new `resolve_skills.py` and passes the resolved `SKILL.md` paths to the pi launch. Binding becomes
+code, not memory: the lesson that produced `start-agent.sh` (2026-10-01) and T282 ("put
+determinism in code, judgement in the model"). `check_scope.py` runs in pre-commit and fails on any
+outward reference; it reads the ring order from `.uml/policy.json`, so the picture and the check
+share one rule.
+
+### Local deltas (`code-factory/LOCAL.md`)
+
+code-factory's Practice section collides with this framework's authority rules. The framework wins:
+
+- "Push to the main line at the end" → the Executor never pushes or merges; merge-back is an
+  authorized worker step (`deliver-task#Finish`, `auto`/`pending`).
+- "Worktree Cleanup … reclaim the disk" → the Orchestrator never creates or disposes worktrees; only
+  an assigned, authorized worker does.
+- "Commit often" → the Executor commits only its contracted paths.
+
+### Wiring at dispatch
+
+1. Human → Orchestrator session (role card `orchestrator` loads `house-rules` + the two workflows).
+2. `house-rules#Classify and route` picks `settle-question` or `deliver-task` (refactor variant
+   when the work is behaviour-preserving).
+3. The brief names skills by **id** and section (`code-factory`, `deliver-task#Start`), never by
+   absolute path; `brief-rules`' "explicit paths" rule becomes "explicit ids".
+4. `start-agent.sh <role> …` → `models.yaml` (model) + role card (skills) → `resolve_skills.py` →
+   pi launch with those skills. No auto-discovery: the framework still installs to
+   `.planning/orch/skills/`, outside pi's `.agents/skills` discovery (yeah R6 stays valid).
+5. The worker's final message carries the marker; the relay wakes the Orchestrator;
+   `house-rules#Callbacks and markers` verifies.
+
+## Migration slices (each leaves the tree green, each reviewable)
+
+1. **Vendor code-factory** — done in this branch: `framework/skills/code-factory/` (upstream
+   `ub-mode`) + `PROVENANCE.md`.
+2. **Fold principles** — done in this branch: the three `principle-*` bodies and
+   `anti-overengineering` are `code-factory/references/`; `LOCAL.md` added; a marked local section
+   at the end of `SKILL.md` points to both (upstream body unchanged); `metadata.scope` on every
+   skill; every `anti-overengineering` mention in roles, workflows and skills now names
+   `code-factory` (`references/anti-overengineering.md`). `docs/workflows-overview.*` keep the gate's
+   name and are redrawn in slice 8.
+3. **Merge and rename portable skills** — `review-structure`, `refactor-code`, `explore-feature`,
+   `write-pr`; add `measure-code`, `sketch-design` (with `md_uml.py`).
+4. **Extract `house-rules`** from `ORCHESTRATOR_AGENT.md` + never-block; the doc keeps role-only text.
+5. **Port the workflows** to `settle-question` / `deliver-task`; move and rename templates. Replace
+   every "defined in `X_AGENT.md`" with a role id. Old paths removed in the same slice.
+6. **Role cards** — `framework/agents/` → `framework/roles/`, `skills:` front matter on the five
+   cards, three new thin cards, `models.yaml`.
+7. **Dispatch wiring** — `resolve_skills.py` + `start-agent.sh`; `brief-rules` ids rule.
+8. **Lever** — `check_scope.py` in `.pre-commit-config.yaml`; `yeah` map, README source-to-installed
+   map, `docs/workflows-overview.*` updated.
+
+Acceptance for the whole port: `md_uml.py` over the real `framework/` reports 0 violations and no
+cycle, and `check_scope.py` passes in `make checks`.
+
+## Open questions (the human's call)
+
+1. `deliver-task` as one skill with sections (proposed: one dispatch target, roles pick sections),
+   or five `task-*` skills (`task-plan`, `task-start`, …)?
+2. `sketch-design`: point to uml-viewer (proposed: engine stays external, the skill holds
+   `md_uml.py` and conventions) or vendor it?
+3. `measure-code` runs project tests via crapper/mutator: allowed for Executor and Reviewer by
+   default, or per-brief authorization?
+4. Does pi accept skill paths at launch (`--skill`), or must `start-agent.sh` prepend them to the
+   first prompt? Needs a check against the installed pi.
+5. Drop the external `code-quality` skill in favour of `code-factory`? Needs a line-by-line check.
+
+## Evidence files
+
+- `md_uml.py` — framework scanner for uml-viewer (moves into `sketch-design` in slice 3).
+- `policy-current.json` — today's tree, the ring rule, and a proposal regrouping today's files.
+- `target_model.py` — the target layout as one table; writes stub files to `target-model/`.
+- `policy-target.json` — same rule over the target rings `portable < harness < roles < helpers`.
+
+Rebuild: `python3 md_uml.py ../../framework --uml-viewer <skill> --policy policy-current.json --out current.html`
+and `python3 target_model.py target-model && python3 md_uml.py target-model/framework --uml-viewer <skill> --policy policy-target.json --out target.html`.
