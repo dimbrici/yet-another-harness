@@ -31,8 +31,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # The markdownlint hook runs on the system node, and the extension tests run
-      # node --test.
+      # The markdownlint hook runs on the system node, and the extension and
+      # trial-runner tests run node --test.
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

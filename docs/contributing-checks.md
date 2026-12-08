@@ -40,9 +40,9 @@ The `Makefile` wraps the commands, so nobody has to remember paths or flags.
 | Target | Runs |
 | --- | --- |
 | `make checks` | `pre-commit run --all-files`, every hook on every file |
-| `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension test suite |
+| `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension and trial-runner test suites |
 | `make fix` | the same hooks, which is where the autofix hooks live (whitespace, final newlines, Markdown) |
-| `make test` | `node --test pi-extensions/test/*.test.mjs` with `ORCH_RELAY_LIB` set to the tracked fixture |
+| `make test` | every test suite: the pre-push hooks, then `npm test` for the yeah CLI (needs `npm ci` once, for esbuild) |
 | `make hooks` | `pre-commit install` for the pre-commit, commit-msg and pre-push stages |
 
 `make checks` is the default target. The same two pre-commit commands run in CI on every
@@ -65,7 +65,8 @@ pull request, through the upstream `pre-commit/action`.
 | shellcheck | shellcheck-py | shell syntax and static analysis |
 | ruff | ruff-pre-commit | Python |
 | repo-privacy | local, inline grep | machine paths, personal email addresses, replaced customer names |
-| repo-tests | local, inline command, pre-push | `node --test` over the extension suite |
+| repo-tests | local, inline command, pre-push | `node --test` over the extension suite, including `test-coverage.test.mjs`: every tracked test file is run by a pre-push hook or by `npm test` |
+| trial-runner-verdict-tests, trial-runner-grader-tests | local, inline command, pre-push | `node --test` over `tools/trial-runner/verdict`, and pytest over the grader template's tests |
 | commit-message-guard | local, `tools/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing; the author, committer and signer are not an AI tool or agent |
 | conventional-pre-commit | compilerla/conventional-pre-commit, commit-msg | the commit message follows Conventional Commits |
 

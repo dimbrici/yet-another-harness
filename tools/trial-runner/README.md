@@ -60,6 +60,8 @@ Copy `task-template/` to `tasks/<name>/` and add `instruction.md` and `environme
 
 ## Tests
 
+Both suites run in the repository's pre-push hooks and in CI (`make test` from the repository root). By hand, from this folder:
+
 ```sh
 node --test verdict/verdict.test.ts                        # 17, on real Harbor trial records
 uvx --python 3.12 pytest -q task-template/grader-tests     # 6

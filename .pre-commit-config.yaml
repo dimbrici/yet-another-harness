@@ -137,6 +137,23 @@ repos:
           bash -c 'ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh
           exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs'
 
+      # The trial runner's own suites. Its task tests (tasks/*/tests) run only inside
+      # a trial's verifier container, so they are not listed here.
+      - id: trial-runner-verdict-tests
+        name: trial-runner verdict tests
+        language: system
+        pass_filenames: false
+        stages: [pre-push, manual]
+        entry: node --test tools/trial-runner/verdict/*.test.ts
+
+      - id: trial-runner-grader-tests
+        name: trial-runner grader tests
+        language: python
+        additional_dependencies: [pytest==8.4.1]
+        pass_filenames: false
+        stages: [pre-push, manual]
+        entry: pytest -q -p no:cacheprovider tools/trial-runner/task-template/grader-tests
+
       # The commit-msg stage is the only local place a message is seen before the
       # commit exists. Squash merges bypass it; the pull-request check covers those.
       - id: commit-message-guard

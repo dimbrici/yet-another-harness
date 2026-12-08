@@ -16,9 +16,12 @@ checks-full:
 fix:
 	pre-commit run --all-files
 
-## The test suite alone.
+## Every test suite: the pre-push hooks (extension, trial-runner verdict and grader suites),
+## then the yeah CLI suite, whose pack test needs the esbuild devDependency from `npm ci`.
 test:
-	ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh node --test --test-timeout=60000 pi-extensions/test/*.test.mjs
+	pre-commit run --all-files --hook-stage pre-push
+	@if [ -d node_modules/esbuild ]; then npm test; \
+	else echo "yeah suite not run: run 'npm ci' once (CI runs it in the yeah job)"; exit 1; fi
 
 ## Enable the hooks in this clone (pre-commit, commit-msg and pre-push stages).
 hooks:
