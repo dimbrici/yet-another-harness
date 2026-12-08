@@ -81,7 +81,7 @@ The relay saves the final message to `/tmp/orch/<repo>/relay/<task>-turns/<task>
 - With the marker, the event is `settled`, the saved file is the report, and the relay exits.
 - Without it, the event is `turn_ended` and the relay keeps watching.
 
-The older check still runs as a fallback. A report file at `reportPath` that contains the marker and is newer than `<task>.armed` also settles the lane, as long as the worker is not working.
+The relay never reads a report file to settle. A file the worker writes at `reportPath` is just a file the Orchestrator can read; only a turn end settles the lane.
 
 ```mermaid
 stateDiagram-v2
@@ -93,7 +93,6 @@ stateDiagram-v2
   TurnEnded --> Working: worker starts another turn
   TurnEnded --> Settled: a newer turn ends with the marker
   TurnEnded --> TurnEnded: a newer turn ends without the marker
-  Watching --> Settled: report file has the marker (fallback)
   Watching --> Blocked: herdr says blocked
   Blocked --> Watching: working / idle / done again
   Watching --> Gone: agent missing 3 reads in a row
@@ -111,10 +110,10 @@ RELAY_EVENT: TASK=T9-IMPL AGENT=t9_executor STATUS=turn_ended WAIT_GET=idle ARTI
 
 | Status | When the relay files it | Relay afterwards | What the Orchestrator does |
 |---|---|---|---|
-| `settled` | A confirmed turn end carries the marker, or the fallback report file does. | Exits | Reads the report, checks baseline, scope and worker state, then updates the board. The event only starts that check. |
-| `turn_ended` | A confirmed turn end without the marker. One event per turn, never repeated. | Keeps watching | Reads the saved final message, then answers the worker or tells it to finish with the marker. See the next section. |
+| `settled` | A turn end whose final message starts with the marker. | Exits | Reads the report, checks baseline, scope and worker state, then updates the board. The event only starts that check. |
+| `turn_ended` | A turn end without the marker. One event per turn, never repeated. | Keeps watching | Reads the saved final message, then answers the worker or tells it to finish with the marker. See the next section. |
 | `provider_error` | herdr reports the worker as blocked. Once per blocked spell. | Keeps watching | Inspects the pane; usually a provider or quota problem. |
-| `idle_no_delivery` | The worker has been idle for 180 s (`IDLE_GRACE_SECONDS`) and nothing was reported in that time, for example because the session file could not be read. | Keeps watching | Inspects the worker. The event says whether the report or only the marker is missing. |
+| `idle_no_delivery` | The worker has been idle for 180 s (`IDLE_GRACE_SECONDS`) and nothing was reported in that time, for example because the session file could not be read. | Keeps watching | Inspects the worker. The event is `MISSING=turn-end`: no turn end was reported. |
 | `gone` | herdr no longer knows the agent, on 3 reads in a row. | Exits | Checks what the worker left behind before closing the lane. |
 
 Only `settled` carries `ORCHESTRATOR_ACTION=update-tsk-board`. Every other status carries `inspect-agent`.

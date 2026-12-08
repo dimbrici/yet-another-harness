@@ -285,6 +285,13 @@ describe("generated script shape", () => {
     assert.ok(!/^function shellQuote/m.test(text), "shellQuote is still defined here");
   });
 
+  test("the relay never reads the report file to settle", () => {
+    const text = relayScript({ agent: "a", task: "t", report: "/tmp/r.md", marker: "m", tskId: "", relayLib: "l", stamp: "/tmp/s", log: "g" });
+    assert.ok(!/grep[^\n]*"\$REPORT"/.test(text), "the report file is still grepped for the marker");
+    assert.ok(!/-nt "\$STAMP"/.test(text), "the report file is still compared with the stamp");
+    assert.ok(!/\bfresh=|\bdm=/.test(text), "the marker/freshness variables are still there");
+  });
+
   test("the poll interval is overridable and defaults to 20", () => {
     const text = relayScript({ agent: "a", task: "t", report: "r", marker: "m", tskId: "", relayLib: "l", stamp: "s", log: "g" });
     assert.match(text, /sleep "\$\{RELAY_POLL_SECONDS:-20\}"/);
@@ -292,10 +299,10 @@ describe("generated script shape", () => {
   });
 });
 
-describe("settle branch (unchanged behaviour)", () => {
-  test("a fresh report with the marker settles and exits", async () => {
+describe("settle branch", () => {
+  test("a final message with the marker settles and exits", async () => {
     box.state({ agent_status: "idle" });
-    box.withReport("READY: T9");
+    box.turnEnd("READY: T9");
     await box.relayExit;
     assert.deepEqual(goneEvents(box.prompts()), []);
     assert.equal(settled(box.prompts()).length, 1);
@@ -303,19 +310,16 @@ describe("settle branch (unchanged behaviour)", () => {
     assert.match(settled(box.prompts())[0], /TSK_ID=T9 ORCHESTRATOR_ACTION=update-tsk-board/);
   });
 
-  test("a working agent with the report does not settle", async () => {
+  test("a fresh report file with the marker no longer settles: only a turn end does", async () => {
     box.withReport("READY: T9");
-    box.state({ agent_status: "working" });
-    await new Promise((done) => setTimeout(done, 400));
-    assert.deepEqual(box.prompts(), []);
-    assert.equal(box.relay.exitCode, null);
-  });
-
-  test("an old report without the marker settles nothing", async () => {
-    writeFileSync(box.report, "no marker here\n", "utf8");
     box.state({ agent_status: "idle" });
-    await new Promise((done) => setTimeout(done, 400));
-    assert.deepEqual(box.prompts(), []);
+    await new Promise((done) => setTimeout(done, 1500));
+    assert.deepEqual(settled(box.prompts()), [], "the report file must not settle the lane");
+    assert.deepEqual(box.inboxEvents(), []);
+    assert.equal(box.relay.exitCode, null, "still watching: no turn end has been reported");
+    box.turnEnd("READY: T9");
+    await box.relayExit;
+    assert.equal(settled(box.prompts()).length, 1);
   });
 });
 
@@ -378,10 +382,11 @@ describe("blocked branch", () => {
     assert.match(providerEvents(box.prompts())[0], /LABEL=unreported/);
   });
 
-  test("blocked with a fresh report settles rather than escalating twice", async () => {
+  test("blocked, then a marked turn end settles rather than escalating twice", async () => {
     box.state({ agent_status: "blocked", message: "provider_error: late" });
     await waitFor(() => providerEvents(box.prompts()).length === 1);
-    box.withReport("READY: T9");
+    box.turnEnd("READY: T9");
+    box.state({ agent_status: "idle" });
     await box.relayExit;
     assert.equal(settled(box.prompts()).length, 1);
     assert.equal(providerEvents(box.prompts()).length, 1);
@@ -389,7 +394,7 @@ describe("blocked branch", () => {
 });
 
 describe("idle branch", () => {
-  test("plain idle with no report fires nothing", async () => {
+  test("plain idle with no turn end fires nothing", async () => {
     box.state({ agent_status: "idle" });
     await new Promise((done) => setTimeout(done, 800));
     assert.deepEqual(box.prompts(), []);
@@ -405,7 +410,8 @@ describe("idle branch", () => {
     const event = idleMissedEvents(box.prompts())[0];
     assert.match(event, /STATUS=idle_no_delivery WAIT_GET=idle /);
     assert.match(event, /ORCHESTRATOR_ACTION=inspect-agent/);
-    assert.match(event, /MISSING=report-missing/);
+    assert.match(event, /MISSING=turn-end/);
+    assert.doesNotMatch(event, /MATCHES=/);
     assert.equal(box.relay.exitCode, null, "idle_no_delivery must not end the watch");
     // A working turn rearms; the next idle gap earns its own single event.
     box.state({ agent_status: "working" });
@@ -417,9 +423,8 @@ describe("idle branch", () => {
     assert.equal(idleMissedEvents(box.prompts()).length, 2, "one event per gap");
   });
 
-  test("a fresh report WITHOUT the marker says marker-missing and lists newer TASK files", async () => {
-    writeFileSync(box.report, "a body with no marker\n", "utf8");
-    spawnSync("touch", ["-t", "203001010000.00", box.report]);
+  test("idle past the grace names only the missing turn end, and lists no files", async () => {
+    // A TASK-named file newer than the arm stamp is not evidence of delivery any more.
     const sibling = join(box.root, "T9-IMPL-stray.md");
     writeFileSync(sibling, "the worker wrote here instead\n", "utf8");
     spawnSync("touch", ["-t", "203001010000.00", sibling]);
@@ -427,16 +432,9 @@ describe("idle branch", () => {
     box.state({ agent_status: "idle" });
     await waitFor(() => idleMissedEvents(box.prompts()).length >= 1);
     const event = idleMissedEvents(box.prompts())[0];
-    assert.match(event, /MISSING=marker-missing/);
-    assert.ok(event.includes(sibling), `MATCHES must list ${sibling}: ${event}`);
-  });
-
-  test("a fresh report WITH the marker settles normally even while idle", async () => {
-    box.withReport("READY: T9");
-    box.state({ agent_status: "idle" });
-    await box.relayExit;
-    assert.equal(settled(box.prompts()).length, 1);
-    assert.deepEqual(idleMissedEvents(box.prompts()), [], "no idle alarm when the gate tripped");
+    assert.match(event, /MISSING=turn-end/);
+    assert.doesNotMatch(event, /MATCHES=/);
+    assert.ok(!event.includes(sibling), `no file list may appear: ${event}`);
   });
 
   test("the idle_no_delivery event reaches the inbox as a file", async () => {
@@ -448,7 +446,7 @@ describe("idle branch", () => {
     assert.equal(events.length, 1, JSON.stringify(box.inboxEvents()));
     assert.equal(events[0].wait_get, "done");
     assert.equal(events[0].orchestrator_action, "inspect-agent");
-    assert.match(events[0].extra, /^MISSING=report-missing MATCHES=/);
+    assert.equal(events[0].extra, "MISSING=turn-end");
     assert.deepEqual(box.prompts(), []);
   });
 });
@@ -459,7 +457,7 @@ describe("emit-first transport (Release 2)", () => {
   test("with a writable inbox the settled event is a file, and no prompt is sent", async () => {
     box.openInbox();
     box.state({ agent_status: "idle" });
-    box.withReport("READY: T9");
+    const turnId = box.turnEnd("READY: T9");
     await box.relayExit;
     const events = box.inboxEvents();
     assert.equal(events.length, 1, JSON.stringify(events));
@@ -468,8 +466,8 @@ describe("emit-first transport (Release 2)", () => {
     assert.equal(event.task, "T9-IMPL");
     assert.equal(event.agent, "t9_executor");
     assert.equal(event.status, "settled");
-    assert.equal(event.wait_get, "done");
-    assert.equal(event.artifact_or_report, box.report);
+    assert.equal(event.wait_get, "idle", "a turn-end settle reports the agent's actual state");
+    assert.equal(event.artifact_or_report, join(box.finalDir, `T9-IMPL-turn-${turnId}.md`));
     assert.equal(event.tsk_id, "T9");
     assert.equal(event.orchestrator_action, "update-tsk-board");
     assert.equal(event.relay_log, box.log);
@@ -494,7 +492,7 @@ describe("emit-first transport (Release 2)", () => {
   test("when the inbox cannot be written the relay still delivers the R1 text prompt", async () => {
     // The box default is an unwritable inbox: same relay, other channel taken away.
     box.state({ agent_status: "idle" });
-    box.withReport("READY: T9");
+    box.turnEnd("READY: T9");
     await box.relayExit;
     assert.equal(settled(box.prompts()).length, 1);
     assert.match(box.prompts()[0], /^orchestrator\tRELAY_EVENT: TASK=T9-IMPL .*STATUS=settled/);

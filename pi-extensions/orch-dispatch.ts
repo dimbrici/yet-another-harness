@@ -13,8 +13,8 @@
  * no default role and no fallback provider: an unassigned role is an error.
  *
  * It also collapses the rest of the hand-run dance: create the tab, refuse to
- * clobber a live agent, submit the brief, arm a watch-only relay that gates on the
- * report being newer than an arm-time stamp, and confirm the agent actually started
+ * clobber a live agent, submit the brief, arm a watch-only relay that settles on the
+ * worker's final message carrying the marker, and confirm the agent actually started
  * a turn.
  *
  * Tools are registered for every session but refuse to run outside the
@@ -554,8 +554,8 @@ export default function (pi: ExtensionAPI) {
 
       await shOk(pi, "herdr", startArgs);
 
-      // Arm the relay before submitting: the stamp must predate the report, or the
-      // freshness gate would never let the relay settle.
+      // Arm the relay before submitting: the arm time is what makes turns that end
+      // after it belong to this dispatch.
       const relayRoot = relayDir(cwd);
       mkdirSync(relayRoot, { recursive: true });
       const stamp = join(relayRoot, `${params.relayTask}.armed`);
@@ -640,7 +640,7 @@ export default function (pi: ExtensionAPI) {
         `  ready before   : ${ready ? "yes" : "no (timed out waiting for idle)"}`,
         `  state after    : ${state}`,
         `  relay          : ${scriptPath}`,
-        `  report gate    : ${reportPath} must contain ${JSON.stringify(params.marker)} and be newer than ${stamp}`,
+        `  settle gate    : the worker's final message must start with ${JSON.stringify(params.marker)}`,
       ];
       if (modelOk === "MISMATCH") {
         lines.push(

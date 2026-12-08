@@ -40,7 +40,7 @@ session** to confirm what really happened. There is no default role and no fallb
 provider: an unassigned role is an error.
 
 It also collapses the rest of the hand-run dance: create the tab, refuse to clobber a
-live agent, submit the brief, arm a watch-only relay gated on a freshness stamp, and
+live agent, submit the brief, arm a watch-only relay that settles on the worker's marked final message, and
 confirm the agent actually started a turn.
 
 ---
@@ -159,8 +159,8 @@ flowchart TD
 
 ### Key ordering decisions
 
-- **Arm before submit.** The `.armed` stamp must predate the report, or the relay's
-  freshness gate would never let it settle.
+- **Arm before submit.** The arm time is what makes turns that end after it belong to
+  this dispatch, so the relay must be armed before the brief goes in.
 - **Sleep 3 s before the first prompt.** A freshly started pi agent reports `idle`
   while it is still attaching, and a prompt in that window is **silently dropped**
   (observed on every dispatch of the 2026-10-01 wave).
@@ -187,7 +187,7 @@ dispatched t179_architect  role=architect
   ready before   : yes
   state after    : working
   relay          : /tmp/orch/alpha/relay/T179-COMPILE-watch.sh
-  report gate    : /tmp/orch/alpha/reports/T179.md must contain "SPECS_COMPILED" and be newer than ...
+  settle gate    : the worker's final message must start with "SPECS_COMPILED"
 ```
 
 Two warnings can be appended:
@@ -256,13 +256,12 @@ and labelled:
   excerpt, and the relay **keeps watching**: the worker asked something, stopped early,
   or wrote a different marker. Each later turn end earns its own event, never twice.
 
-The report-file gate stays as a fallback: a fresh report carrying the marker also
-settles, so briefs that still name a report file keep working.
+A report file is never read by the relay: only a turn end settles the lane.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Watching: armed, stamp written
-  Watching --> Settled: turn end with marker, or fresh report with marker
+  Watching --> Settled: turn end with marker
   Watching --> TurnEnded: turn end without marker
   Watching --> Gone: state gone, 3 confirmed reads
   Watching --> Blocked: state blocked
@@ -297,11 +296,11 @@ prompt. Exactly one of the two paths runs, so an event is never delivered twice.
 
 | Status | Meaning |
 | --- | --- |
-| `settled` | Final message (or a fresh report file) carries the marker. Earns a **board update**. |
+| `settled` | Final message starts with the marker. Earns a **board update**. |
 | `turn_ended` | Turn ended without the marker. Carries the saved final message, `STOP=`, `EXPECTED_MARKER='…' NOT_FOUND` and an excerpt. Keeps watching. |
 | `gone` | Agent left the herdr registry (3 confirmed reads). Asks only to be **looked at**. |
 | `provider_error` | Agent is `blocked`; the in-agent provider-error hook makes it visible. |
-| `idle_no_delivery` | Continuously idle/done past the grace period with no gate tripped and no turn end reported (e.g. the session file was unreadable). Names what is missing (`report-missing` vs `marker-missing`). One event per gap. |
+| `idle_no_delivery` | Continuously idle/done past the grace period with no turn end reported (e.g. the session file was unreadable). Carries `MISSING=turn-end`. One event per gap. |
 
 Tunables: `RELAY_WAIT_MS` (default 20000), `RELAY_WAIT_CAP_SECONDS` (default wait + 10),
 `RELAY_HERDR_CAP_SECONDS` (default 15),

@@ -20,7 +20,7 @@ Target size: ~40 lines. The Orchestrator fills each section; anything not listed
 
 ## P4 — Contract shape to author
 
-- Acceptance-row families the brief must contain, proof bounds to set, interpreter/PATH lines, report gate + marker (first line of the worker's final message, per `BRIEF_RULES.md` item 6), callback line.
+- Acceptance-row families the brief must contain, proof bounds to set, interpreter/PATH lines, report path + marker (first line of the worker's final message, per `BRIEF_RULES.md` item 6), callback line.
 
 ## FORBIDDEN in planner briefs (gate rejects; Orchestrator never rewrites)
 

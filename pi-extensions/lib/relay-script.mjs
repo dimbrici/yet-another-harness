@@ -33,31 +33,28 @@ export function briefMismatch(brief, reportPathGiven, reportPathNormalised, mark
 }
 
 /**
- * A watch-only relay. Its main completion signal is the worker's TURN END: when the
+ * A watch-only relay. Its ONLY completion signal is the worker's TURN END: when the
  * newest message in the worker's pi session file is an assistant message that stopped
  * (not a tool call), written after the relay was armed, that final message IS the
  * worker's report -- the way a subagent's final message is its result.
  * `session-turn.mjs` reads it, saves it under FINAL_DIR, and labels it:
- *   settled     -- the final message carries the dispatched marker. Exits.
+ *   settled     -- the final message starts with the dispatched marker. Exits.
  *   turn_ended  -- it does not: the worker asked something, stopped early, or wrote a
  *                  different marker. inspect-agent; the relay keeps watching, and
  *                  every later turn end earns its own event (one per turn, never twice).
  * One look is enough: the check runs only while herdr says idle or done, and the newest
  * message must be a stopped assistant message, never a tool call, so a pause between
- * tool calls is never mistaken for a turn end.
- *
- * The older gate stays as a fallback: a report file that carries the marker and is
- * newer than the arm-time stamp, while the agent is not working, also settles. The
- * freshness gate matters because a pre-existing report can already contain the marker.
+ * tool calls is never mistaken for a turn end. A report file the worker writes is never
+ * read by the relay: a file that carries the marker settles nothing.
  *
  * Beyond that it reports three agent facts, and nothing else:
  *   gone           -- the agent has left the herdr registry (3 confirmed reads in a row)
  *   provider_error -- the agent is blocked, which the in-agent provider-error hook
  *                     makes visible through herdr
  *   idle_no_delivery -- the agent has been CONTINUOUSLY idle/done for
- *                     IDLE_GRACE_SECONDS (default 180) with neither gate tripping and
- *                     no turn end reported in that gap (e.g. the session file could not
- *                     be read). One event per gap; it names what is missing.
+ *                     IDLE_GRACE_SECONDS (default 180) with no turn end reported in
+ *                     that gap (e.g. the session file could not be read). One event per
+ *                     gap; it names what is missing (MISSING=turn-end).
  * The relay never stops, extends or judges anything it watches, and it reads no run
  * folder.
  *
@@ -193,15 +190,7 @@ idle_fired=no
 idle_since=""
 last_seen=""
 while true; do
-  st=$(relay_state "$AGENT"); dm=no; fresh=no
-  if [ -f "$REPORT" ] && grep -qF "$MARKER" "$REPORT" 2>/dev/null; then
-    dm=yes
-    [ "$REPORT" -nt "$STAMP" ] && fresh=yes
-  fi
-  if [ "$dm" = yes ] && [ "$fresh" = yes ] && [ "$st" != "working" ]; then
-    emit settled done "$REPORT"
-    exit 0
-  fi
+  st=$(relay_state "$AGENT")
   if [ "$st" = gone ]; then
     # A failed read is unknown, not gone: only a registry answer of agent_not_found counts.
     if relay_is_gone "$AGENT"; then
@@ -229,12 +218,10 @@ while true; do
     elif [ "$st" = idle ] || [ "$st" = done ]; then
       turn_end_check
       # Idle-without-delivery: one inspect-agent event per idle/done gap, once the
-      # gap has held continuously past the grace period with nothing reported.
+      # gap has held continuously past the grace period with no turn end reported.
       if [ -z "$idle_since" ]; then idle_since=$(date +%s); fi
       if [ "$idle_fired" = no ] && [ $(( $(date +%s) - idle_since )) -ge ${IDLE_GRACE} ]; then
-        if [ -f "$REPORT" ] && [ "$REPORT" -nt "$STAMP" ]; then missing=marker-missing; else missing=report-missing; fi
-        matches=$(find "$(dirname "$REPORT")" -maxdepth 1 -name "$TASK*" -newer "$STAMP" 2>/dev/null | tr '\\n' ' ')
-        emit idle_no_delivery "$st" "$REPORT" "MISSING=$missing MATCHES=$matches"
+        emit idle_no_delivery "$st" "$REPORT" "MISSING=turn-end"
         idle_fired=yes
       fi
     else
@@ -242,7 +229,7 @@ while true; do
     fi
   fi
   if [ "$st" != "$prev" ]; then
-    relay_log "state=$st marker=$dm fresh=$fresh"
+    relay_log "state=$st"
     prev="$st"
   fi
   case "$st" in
