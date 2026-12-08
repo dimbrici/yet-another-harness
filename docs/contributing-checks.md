@@ -24,7 +24,9 @@ Then, in the clone:
 make hooks
 ```
 
-This installs three git hooks: pre-commit, commit-msg and pre-push. A clone without them
+This installs three git hooks: pre-commit, commit-msg and pre-push. A plain
+`pre-commit install` does the same, because `.pre-commit-config.yaml` lists all three in
+`default_install_hook_types`. A clone without them
 still commits; it just runs no checks. Repeat `make hooks` after a fresh clone, not after
 every change.
 
