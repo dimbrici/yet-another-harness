@@ -26,7 +26,7 @@ tools='claude|anthropic|openai|chatgpt|gpt-?[0-9]|copilot|gemini|cursor|codex|de
 robot=$(printf '\360\237\244\226')
 
 dir=$(cd "$(dirname "$0")" && pwd)
-guard="$dir/check-commit-message.sh"
+guard="$dir/../../tools/check-commit-message.sh"
 
 usage() {
     echo "usage: $0 [--check] < text" >&2

@@ -131,7 +131,7 @@ repos:
         stages: [pre-push, manual]
         entry: >-
           bash -c 'ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh
-          exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs'
+          exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs .github/scripts/test/*.test.mjs'
 
       # The commit-msg stage is the only local place a message is seen before the
       # commit exists. Squash merges bypass it; the pull-request check covers those.

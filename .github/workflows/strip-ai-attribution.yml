@@ -1,7 +1,7 @@
 # Removes AI attribution from pull request bodies, pull request review bodies, review
 # comments and conversation comments. AI tools and the cloud environment append credit
 # footers to these texts, and the source cannot turn them off, so this workflow edits the
-# text after it is posted. tools/strip-ai-attribution.sh does the editing.
+# text after it is posted. .github/scripts/strip-ai-attribution.sh does the editing.
 #
 # When it cannot strip the text, the job fails. That covers a pull request from a fork,
 # whose GITHUB_TOKEN is read-only, and a footer that another tool re-adds after the edit.
@@ -94,9 +94,9 @@ jobs:
             exit 1
           fi
 
-          cleaned=$(printf '%s' "$body" | tools/strip-ai-attribution.sh)
+          cleaned=$(printf '%s' "$body" | .github/scripts/strip-ai-attribution.sh)
           if [ "$cleaned" = "$body" ]; then
-            if ! printf '%s' "$body" | tools/strip-ai-attribution.sh --check; then
+            if ! printf '%s' "$body" | .github/scripts/strip-ai-attribution.sh --check; then
               echo "::error::$endpoint credits an AI tool, and the filter did not remove it"
               exit 1
             fi
@@ -112,7 +112,7 @@ jobs:
 
           # Check what is stored now: another tool may have appended a footer since.
           after=$(gh api "$endpoint" --jq '.body // ""')
-          if ! printf '%s' "$after" | tools/strip-ai-attribution.sh --check; then
+          if ! printf '%s' "$after" | .github/scripts/strip-ai-attribution.sh --check; then
             echo "::error::$endpoint still credits an AI tool after stripping; something re-added it"
             exit 1
           fi

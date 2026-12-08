@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const strip = fileURLToPath(new URL('../../tools/strip-ai-attribution.sh', import.meta.url));
+const strip = fileURLToPath(new URL('../strip-ai-attribution.sh', import.meta.url));
 const robot = '\u{1F916}';
 const vendorAddress = ['noreply', 'anthropic.com'].join('@');
 const sessionLink = 'https://claude.ai/code/session_example';

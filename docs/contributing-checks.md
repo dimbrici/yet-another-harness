@@ -40,7 +40,7 @@ The `Makefile` wraps the commands, so nobody has to remember paths or flags.
 | `make checks` | `pre-commit run --all-files`, every hook on every file |
 | `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension test suite |
 | `make fix` | the same hooks, which is where the autofix hooks live (whitespace, final newlines, Markdown) |
-| `make test` | `node --test pi-extensions/test/*.test.mjs` with `ORCH_RELAY_LIB` set to the tracked fixture |
+| `make test` | `node --test pi-extensions/test/*.test.mjs .github/scripts/test/*.test.mjs` with `ORCH_RELAY_LIB` set to the tracked fixture |
 | `make hooks` | `pre-commit install` for the pre-commit, commit-msg and pre-push stages |
 
 `make checks` is the default target. The same two pre-commit commands run in CI on every
@@ -63,7 +63,7 @@ pull request, through the upstream `pre-commit/action`.
 | shellcheck | shellcheck-py | shell syntax and static analysis |
 | ruff | ruff-pre-commit | Python |
 | repo-privacy | local, inline grep | machine paths, personal email addresses, replaced customer names |
-| repo-tests | local, inline command, pre-push | `node --test` over the extension suite |
+| repo-tests | local, inline command, pre-push | `node --test` over the extension suite and `.github/scripts/test/` |
 | commit-message-guard | local, `tools/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing |
 | conventional-pre-commit | compilerla/conventional-pre-commit, commit-msg | the commit message follows Conventional Commits |
 
@@ -158,7 +158,7 @@ contributor bypasses both.
 AI tools and cloud sessions append credit footers to pull request bodies, reviews and
 comments, and that cannot be switched off at the source. The `strip AI attribution` workflow
 (`.github/workflows/strip-ai-attribution.yml`) runs when one of those is opened, edited or
-posted. It re-reads the text, removes the attribution with `tools/strip-ai-attribution.sh`,
+posted. It re-reads the text, removes the attribution with `.github/scripts/strip-ai-attribution.sh`,
 writes the cleaned text back, and checks the stored result again.
 
 The script removes whole lines that credit an AI tool, co-author trailers, session trailers,
@@ -168,14 +168,14 @@ alone, and running it twice gives the same output as running it once. `--check` 
 `check-commit-message.sh --stdin` passes on the text:
 
 ```bash
-tools/strip-ai-attribution.sh < body.md > cleaned.md
-tools/strip-ai-attribution.sh --check < cleaned.md
+.github/scripts/strip-ai-attribution.sh < body.md > cleaned.md
+.github/scripts/strip-ai-attribution.sh --check < cleaned.md
 ```
 
 The job fails, and says so in an annotation, when it cannot strip the text. A pull request
 from a fork gets a read-only token, so its edit fails and the failure is intended. The job
 also fails when another tool re-adds a footer after the edit. Its tests are in
-`pi-extensions/test/strip-ai-attribution.test.mjs`.
+`.github/scripts/test/strip-ai-attribution.test.mjs`.
 
 An edit made with `GITHUB_TOKEN` does not start another workflow run, so the workflow does not
 loop on its own edits. It uses `pull_request`, not `pull_request_target`, which zizmor flags.
@@ -213,5 +213,6 @@ each hook's environment, so the repository only records the pins.
 
 Add an upstream hook to `.pre-commit-config.yaml` and run `pre-commit autoupdate`. Only
 when no upstream hook exists, add a `repo: local` hook. Keep a one-line check as an inline
-`entry:`; put logic worth testing in `tools/` and put its tests in `pi-extensions/test/`, so
+`entry:`; put logic worth testing in `tools/` and put its tests in `pi-extensions/test/` (logic used
+only by a workflow goes in `.github/scripts/`, tests in `.github/scripts/test/`), so
 pre-commit can run it and `make test` can prove it.
