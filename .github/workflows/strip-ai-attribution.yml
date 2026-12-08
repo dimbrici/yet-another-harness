@@ -1,0 +1,119 @@
+# Removes AI attribution from pull request bodies, pull request review bodies, review
+# comments and conversation comments. AI tools and the cloud environment append credit
+# footers to these texts, and the source cannot turn them off, so this workflow edits the
+# text after it is posted. tools/strip-ai-attribution.sh does the editing.
+#
+# When it cannot strip the text, the job fails. That covers a pull request from a fork,
+# whose GITHUB_TOKEN is read-only, and a footer that another tool re-adds after the edit.
+#
+# No loop: an edit made with GITHUB_TOKEN does not start another workflow run, so the
+# edited event does not retrigger this workflow.
+#
+# pull_request_target is not used. It would run with write access on fork content, which
+# zizmor flags. A fork's edit simply fails here, and that failure is the intended result.
+#
+# issue_comment is the one trigger zizmor calls dangerous. It is accepted here because
+# the job never runs code from the event: an issue_comment run checks out the default
+# branch, and the comment text reaches the script only as data in the env block, which
+# the script reads and never evaluates.
+name: strip AI attribution
+
+on:
+  pull_request:
+    types: [opened, edited, reopened]
+  pull_request_review:
+    types: [submitted, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types: [created, edited]
+
+# Each job asks for exactly the permissions it needs.
+permissions: {}
+
+jobs:
+  strip:
+    name: strip AI attribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    # One run per object at a time. A second edit waits, then re-reads the text it wrote.
+    concurrency:
+      group: strip-${{ github.event_name }}-${{ github.event.review.id || github.event.comment.id || github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      # The script comes from this workflow's own ref, so it runs the version the
+      # workflow was published with.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Event data reaches the script only through env, never through ${{ }} in the
+      # script body, so no text from the event is ever run as shell.
+      - name: Strip AI attribution from the object
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEW_ID: ${{ github.event.review.id }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: |
+          case "$EVENT_NAME" in
+            pull_request)
+              endpoint="repos/$REPO/pulls/$PR_NUMBER"
+              method=PATCH
+              ;;
+            pull_request_review)
+              endpoint="repos/$REPO/pulls/$PR_NUMBER/reviews/$REVIEW_ID"
+              method=PUT
+              ;;
+            pull_request_review_comment)
+              endpoint="repos/$REPO/pulls/comments/$COMMENT_ID"
+              method=PATCH
+              ;;
+            issue_comment)
+              endpoint="repos/$REPO/issues/comments/$COMMENT_ID"
+              method=PATCH
+              ;;
+            *)
+              echo "::error::unexpected event: $EVENT_NAME"
+              exit 1
+              ;;
+          esac
+
+          # Read the current text rather than the event payload, which may be stale when
+          # a later edit raced this run.
+          if ! body=$(gh api "$endpoint" --jq '.body // ""'); then
+            echo "::error::cannot read $endpoint"
+            exit 1
+          fi
+
+          cleaned=$(printf '%s' "$body" | tools/strip-ai-attribution.sh)
+          if [ "$cleaned" = "$body" ]; then
+            if ! printf '%s' "$body" | tools/strip-ai-attribution.sh --check; then
+              echo "::error::$endpoint credits an AI tool, and the filter did not remove it"
+              exit 1
+            fi
+            echo "no AI attribution in $endpoint"
+            exit 0
+          fi
+
+          # The value goes through -f from a variable, never spliced into the command.
+          if ! gh api -X "$method" "$endpoint" -f body="$cleaned" > /dev/null; then
+            echo "::error::cannot write $endpoint. The token likely lacks write access, for example for a pull request from a fork."
+            exit 1
+          fi
+
+          # Check what is stored now: another tool may have appended a footer since.
+          after=$(gh api "$endpoint" --jq '.body // ""')
+          if ! printf '%s' "$after" | tools/strip-ai-attribution.sh --check; then
+            echo "::error::$endpoint still credits an AI tool after stripping; something re-added it"
+            exit 1
+          fi
+          echo "::notice::removed AI attribution from $endpoint"

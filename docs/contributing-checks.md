@@ -153,6 +153,33 @@ The local hook protects commits made in a clone with hooks installed. The pull-r
 protects the squash commit text. Neither one makes an unsafe message impossible if a
 contributor bypasses both.
 
+## Attribution on pull requests and comments
+
+AI tools and cloud sessions append credit footers to pull request bodies, reviews and
+comments, and that cannot be switched off at the source. The `strip AI attribution` workflow
+(`.github/workflows/strip-ai-attribution.yml`) runs when one of those is opened, edited or
+posted. It re-reads the text, removes the attribution with `tools/strip-ai-attribution.sh`,
+writes the cleaned text back, and checks the stored result again.
+
+The script removes whole lines that credit an AI tool, co-author trailers, session trailers,
+the robot emoji, claude.ai session and project links, and `claude-projects-attribution`
+comments. It also removes a horizontal rule left dangling at the end. It leaves other text
+alone, and running it twice gives the same output as running it once. `--check` exits 0 when
+`check-commit-message.sh --stdin` passes on the text:
+
+```bash
+tools/strip-ai-attribution.sh < body.md > cleaned.md
+tools/strip-ai-attribution.sh --check < cleaned.md
+```
+
+The job fails, and says so in an annotation, when it cannot strip the text. A pull request
+from a fork gets a read-only token, so its edit fails and the failure is intended. The job
+also fails when another tool re-adds a footer after the edit. Its tests are in
+`pi-extensions/test/strip-ai-attribution.test.mjs`.
+
+An edit made with `GITHUB_TOKEN` does not start another workflow run, so the workflow does not
+loop on its own edits. It uses `pull_request`, not `pull_request_target`, which zizmor flags.
+
 ## Configuration files
 
 - `.pre-commit-config.yaml` — the hooks and their pins, plus two inline local hooks and the
