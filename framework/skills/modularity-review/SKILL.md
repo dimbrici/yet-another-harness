@@ -2,6 +2,7 @@
 name: modularity-review
 description: Read-only review of whether module boundaries and abstractions make the code easier to understand and change. Use when a file or module "does too much", layers only forward calls, an abstraction feels ceremonial, or a boundary is unclear. Classifies abstractions as useful, questionable, or worth deleting, and finds missing boundaries and misplaced responsibilities. Reduces complexity without architecture cosplay. Does not edit code.
 metadata:
+  scope: portable
   read-only: true
   toolkit-stage: diagnose
 ---
@@ -69,4 +70,4 @@ For each finding: severity (high / medium / low), `path:line`, the mechanism (ch
 
 ## Hand-off
 
-Cross-module or subsystem concerns → `architecture-audit`. Simplicity gate → `anti-overengineering`. An approved change → `safe-refactor`.
+Cross-module or subsystem concerns → `architecture-audit`. Simplicity gate → `code-factory` (`references/anti-overengineering.md`). An approved change → `safe-refactor`.

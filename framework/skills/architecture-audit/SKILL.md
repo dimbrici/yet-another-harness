@@ -2,6 +2,7 @@
 name: architecture-audit
 description: Read-only architecture-level review across module, package, and subsystem boundaries. Use for dependency direction, architectural seams, data and state ownership, cyclic dependencies, change propagation, and modules turning into dumping grounds. Proposes incremental boundary changes with migration steps, compatibility concerns, and a verification strategy. Does not assume Clean Architecture, DDD, hexagonal, CQRS, repositories, or service layers. Does not edit code.
 metadata:
+  scope: portable
   read-only: true
   toolkit-stage: diagnose
 ---
@@ -75,4 +76,4 @@ If the architecture is sound, say so: `NO ARCHITECTURAL CHANGE RECOMMENDED`.
 
 ## Hand-off
 
-Single-module boundary questions → `modularity-review`. Simplicity gate → `anti-overengineering`. An approved migration → `safe-refactor`, one step at a time.
+Single-module boundary questions → `modularity-review`. Simplicity gate → `code-factory` (`references/anti-overengineering.md`). An approved migration → `safe-refactor`, one step at a time.

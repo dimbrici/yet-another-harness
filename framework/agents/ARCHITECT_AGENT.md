@@ -21,7 +21,7 @@ The Architect has access to these skills under `.planning/orch/skills/` (directo
 - `refactor-analysis`
 - `refactoring-patterns`
 - `safe-refactor`
-- `anti-overengineering`
+- `code-factory` (complexity gate: `references/anti-overengineering.md`)
 - `reviewing-code-modularity-skill`
 
-It consults applicable skills for assessment and diagnosis; `refactor-analysis` is used in discovery mode when identifying debt, and `anti-overengineering` gates proposed refactors. Skill modes remain role-bound: access to `safe-refactor` does not authorize the Architect to execute code changes, and access to `reviewing-code-modularity-skill` does not make the Architect the Independent Reviewer or permit reviewer repair.
+It consults applicable skills for assessment and diagnosis; `refactor-analysis` is used in discovery mode when identifying debt, and the complexity gate in `code-factory` (`references/anti-overengineering.md`) gates proposed refactors. Skill modes remain role-bound: access to `safe-refactor` does not authorize the Architect to execute code changes, and access to `reviewing-code-modularity-skill` does not make the Architect the Independent Reviewer or permit reviewer repair.

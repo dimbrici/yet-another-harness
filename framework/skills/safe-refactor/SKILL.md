@@ -2,6 +2,7 @@
 name: safe-refactor
 description: Execute an already-approved refactoring as small, behavior-preserving increments with verification after each step. Use when a diagnosis (refactor-analysis, modularity-review, architecture-audit) has identified the target and the change is authorized. This is the toolkit's mutation skill. It does not invent a new architecture mid-implementation and does not mix unrelated cleanup into the change.
 metadata:
+  scope: portable
   read-only: false
   mutates-code: true
   toolkit-stage: execute

@@ -2,6 +2,7 @@
 name: refactor-analysis
 description: Read-only refactoring judgment in two modes. "discovery" (before a refactor) decides whether and how to improve existing code — blast radius, root cause, invariants, risk, not-to-change. "review" (after an implementation) scopes to the change and judges whether it introduced, worsened, or preserved design problems, classifying findings BLOCKING, NON-BLOCKING, or NO ACTION. Finds duplication, coupling, low cohesion, unclear ownership, oversized units, scattered behavior, and hidden dependencies. Does not edit code.
 metadata:
+  scope: portable
   read-only: true
   toolkit-stage: diagnose
 ---
@@ -115,5 +116,5 @@ NO REFACTORING RECOMMENDED — <why the current shape is justified>
 
 - Boundaries or abstractions in question → `modularity-review`.
 - Cross-module or subsystem seams, dependency direction, or a change touching a package, layer, component, interface, shared state, or module ownership → `architecture-audit` (review mode only when that is true).
-- A proposed change needs a simplicity gate → `anti-overengineering`.
+- A proposed change needs a simplicity gate → `code-factory` (`references/anti-overengineering.md`).
 - An approved, evidenced target → `safe-refactor` with a chosen `refactoring-patterns` transform. The reviewer recommends; it never executes this.

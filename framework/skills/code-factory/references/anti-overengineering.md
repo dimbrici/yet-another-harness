@@ -1,18 +1,12 @@
----
-name: anti-overengineering
-description: Read-only gate that stops a code or refactoring change from making a repository more complicated. Use before approving or implementing a non-trivial refactor or design change to check it against deletion-over-abstraction, no speculative abstractions, interface justification, no pattern-driven development, no unnecessary layering, no configuration for hypotheticals, and measurable simplification. It can reject a proposed refactor. Does not edit code.
-metadata:
-  read-only: true
-  toolkit-stage: gate
----
+<!-- Formerly the `anti-overengineering` skill (read-only gate). -->
 
 # Anti-Overengineering
 
-The goal of refactoring is lower cognitive complexity, not more architecture. This skill evaluates a proposed change and is willing to reject it.
+The goal of refactoring is lower cognitive complexity, not more architecture. This gate evaluates a proposed change and is willing to reject it.
 
 ## Boundary
 
-Read-only. Evaluate and report; do not implement. When it approves, the change still goes through `safe-refactor`.
+Read-only. Evaluate and report; do not implement. When it approves, the change is still made as a behaviour-preserving refactor (Refactoring, above in `SKILL.md`).
 
 ## Rules
 

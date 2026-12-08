@@ -172,7 +172,7 @@ additionally load these read-only skills from `.planning/orch/skills/`:
   return work to the coder.
 - `modularity-review` — scope to the changed files, their callers, and the
   boundaries they touch.
-- `anti-overengineering` — the simplicity gate; it can reject a proposed
+- `code-factory` (`references/anti-overengineering.md`) — the simplicity gate; it can reject a proposed
   refactor.
 - `architecture-audit` — only when the change touches a package, layer,
   component, interface, dependency direction, shared state, or module

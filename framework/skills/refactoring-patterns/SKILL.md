@@ -2,6 +2,7 @@
 name: refactoring-patterns
 description: Advisory catalog of small, proven code transformations to choose from instead of inventing an architecture. Use after a diagnosis to pick the minimal behavior-preserving transform — extraction and inlining, moves, renames, parameter objects, encapsulation, plus simplification and removal transforms such as deleting wrappers, inlining interfaces, and removing premature extension points. States when each is justified and when it is not. Advisory only; it does not itself edit code and does not replace safe-refactor.
 metadata:
+  scope: portable
   read-only: true
   toolkit-stage: choose-transform
 ---
@@ -20,7 +21,7 @@ Advisory / read-only. `safe-refactor` performs the edit. Do not use a pattern to
 2. Prefer the smallest blast radius that removes the root cause.
 3. Read "When NOT to use" before committing.
 4. Prefer a **removal or simplification** transform over an abstraction-adding one. If removing structure removes the problem, that wins.
-5. Re-check with `anti-overengineering`: does the result reduce concepts, indirections, and the number of files needed to understand the change?
+5. Re-check with the complexity gate in `code-factory` (`references/anti-overengineering.md`): does the result reduce concepts, indirections, and the number of files needed to understand the change?
 
 ## Bias
 

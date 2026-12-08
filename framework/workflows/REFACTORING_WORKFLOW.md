@@ -39,7 +39,7 @@ the refactoring work.
    blast radius, invariants, risk, the not-to-change list, and the smallest boundary; `architecture-audit`
    when the change crosses packages, layers, or ownership. The result is a refactor plan report (a working
    artifact, never canonical).
-2. **Gate.** `anti-overengineering` reviews the plan and may REJECT it. Reject speculative, architecture-
+2. **Gate.** The complexity gate in `code-factory` (`references/anti-overengineering.md`) reviews the plan and may REJECT it. Reject speculative, architecture-
    cosplay, or non-measurable refactors; a refactor that cannot state a measurable simplification does not
    proceed.
 3. **Authorize.** The human authorizes the refactor scope (owned paths) before any edit. A large refactor is
