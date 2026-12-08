@@ -1,0 +1,216 @@
+---
+name: pr-authoring
+description: Write the pull request that delivers a finished package — a body the reviewer learns from, in plain language, with the reason behind every change and no statement anywhere that a tool wrote it. Use when a package, fix, or change is ready for a PR, or when an existing PR body must be rewritten.
+metadata:
+  scope: portable
+---
+
+# PR Authoring
+
+This skill governs the pull request as a document: its title, body, and commit
+message. It does not govern what the change does. The work is already accepted;
+this is how it is handed over.
+
+A brief that needs this skill names its path explicitly:
+
+`.planning/orch/skills/pr-authoring/SKILL.md`
+
+No skill is ever assumed auto-loaded.
+
+## What a PR is for
+
+A PR has two readers, and they are not equally served by a diff.
+
+The first reader is checking that the change is correct. They can read the code.
+
+The second reader is trying to understand the change: why it exists, what
+problem it removes, and what they should carry away for their own work. The
+diff cannot answer any of that. This reader is the one the PR is written for.
+
+So the body answers, in this order: what is worth learning here, what was
+broken, what changed and why, how to check it, and what is still uncertain.
+A change log is the by-product, not the goal.
+
+## Voice
+
+Write to one person who is competent and new to this particular problem.
+Assume they can read code. Do not assume they have heard of the fault being
+fixed.
+
+- Active voice, second person, present tense.
+- One idea per sentence. If a sentence needs a comma clause to carry a second
+  idea, make it two sentences.
+- Say the concrete thing. "grep treated every non-zero exit as a match" beats
+  "the exit semantics were handled incorrectly".
+- Never condescend. Do not explain what a loop is. Explain the one decision
+  that was not obvious.
+- Length follows the change, not the effort. A four-line fix gets a six-line
+  body. A package touching eight files gets sixty lines, not four hundred.
+
+## Jargon
+
+A term is allowed if the reader of this repository would already know it, or if
+you gloss it in the same sentence. Every other term gets replaced.
+
+Gloss by saying what it does, not by naming another term:
+
+| Instead of | Write |
+|---|---|
+| fail-closed | on any doubt it refuses, rather than guessing |
+| idempotent | running it twice leaves the same result as running it once |
+| debounce | wait until things stop changing, then act once |
+| regression | something that used to work and now does not |
+| race condition | two steps changing the same data at the same time |
+| substrate | the base layers everything else depends on |
+| gate | a check that must pass before the next step runs |
+| hermetic / sandboxed | it cannot reach the network, the clock, or the disk outside one directory |
+
+Acronyms: expand on first use in the body, then short form. An acronym that
+appears once is spelled out and never abbreviated.
+
+Framework vocabulary is the exception, because it is this repository's own
+language: package ids (`T270-P1A`), marker names, `.planning/` paths. Use them
+as-is, without gloss.
+
+## Body structure
+
+Use these sections, in this order. Drop a section only when it would be empty,
+and say in one line why it is empty.
+
+### `## What you can learn here`
+
+Three to five bullets. Each names a mechanism the change uses and the general
+lesson it carries, so the reader leaves with something reusable.
+
+The lesson must be true of this change. "Exit code 2 is grep's error channel,
+not its no-match channel; a scan that treated all non-zero exits alike could
+never report a clean image" teaches. "Learned about shell semantics" does not.
+
+This section is a summary of the value, not a promise of a tutorial. If there
+is genuinely nothing to learn, write one bullet saying the change is mechanical
+and point at the diff.
+
+### `## Why this exists`
+
+The problem in plain words. Lead with what a person would have seen: the
+error message, the wrong number, the wasted hour. Then what it cost. Then, in
+one sentence, what the change does about it.
+
+If the change implements a decision that was made elsewhere, link the record
+(`.planning/decisions/...`) and summarize the choice in a sentence. Do not
+re-argue it.
+
+### `## What changed, and why`
+
+One block per file or coherent area. Every block answers three questions:
+
+- **What** — the observable before and after.
+- **Why** — the reason this shape, not just any fix.
+- **What else was possible** — the alternative that was considered and the
+  reason it lost.
+
+The third question is what makes a PR worth reading, and it is the one that is
+usually missing. If the alternative was obvious, one line is enough: "the
+alternative was to swallow the error and report clean, which would have hidden
+the failure the scan exists to find."
+
+If you do not know why a choice was made, write that you do not know and who
+to ask. Never invent a reason. An honest gap costs the reader a minute; a
+fabricated rationale costs them their trust in the whole body.
+
+### `## How to check it yourself`
+
+Exact commands, in order, that the reader can paste. For each one: what a
+correct run prints. Include the failure case where it is cheap, because a
+check that only ever passes proves nothing.
+
+Point at the evidence that already exists (test names, CI job names, report
+paths) instead of claiming results. "229 of 229 pass under `make test`" is a
+claim the reader can re-run; "tests pass" is not.
+
+### `## Limits and open questions`
+
+What this does not do, what was deliberately left out, and what is still
+unproven. Name the risk you know about rather than letting the reviewer find
+it.
+
+An open question is stated as a question with the decision it blocks. If it
+needs a human decision, say so and what the default will be if nobody answers.
+
+### `## Risk and rollback`
+
+What breaks if this is wrong, and how to undo it. One short paragraph. If the
+change is additive and inert, say that instead of padding.
+
+### `## Reading order` (large diffs only)
+
+When the diff exceeds roughly 400 changed lines, order the files so the reader
+meets the idea before the plumbing. One line per file saying what to look for.
+
+## Title
+
+`area: what is now possible or fixed, in the reader's words`
+
+Plain, specific, no ticket-first prefix. Keep it under about 70 characters.
+Under a squash merge the title becomes the commit subject, so it is permanent
+history, not a label.
+
+## The hard rule: nothing about who or what wrote this
+
+The PR must read as work, not as output. No statement in the title, body,
+commit messages, or trailers may name, credit, hint at, or joke about an
+assistant, model, generator, or automated author.
+
+Forbidden, in any casing, anywhere in the change's text:
+
+- Product and model names: Claude, Anthropic, GPT, OpenAI, Copilot, Gemini,
+  Cursor, Codex, LLM, and any vendor or model identifier.
+- Attribution phrases: "generated with", "generated by", "created with",
+  "written by an AI", "assisted by", "co-authored-by" pointing at a bot.
+- Assistant framing: "as an AI", "I was asked to", "the agent", "the prompt",
+  "this session", "the model chose".
+- Decoration that signals a generator: banner blocks, badge images, robot or
+  sparkle emoji, a footer signature line, a "how this was made" section.
+
+Say "I" or use impersonal voice; both are fine. What is not fine is a sentence
+that makes the reader wonder what wrote it.
+
+Equally forbidden: the stock phrasings that invite the question even when they
+mention nothing. No "delve", "robust", "comprehensive", "seamless", "leverage",
+"it's worth noting". No "not only X but Y". No closing line that restates the
+body. No three-item list invented to sound thorough. Plain words do not raise
+the question; padded ones do.
+
+## Self-check before submitting
+
+Run these and fix what fails. Report the results in the delivery report.
+
+1. Attribution sweep over the body and every commit message:
+
+   ```bash
+   gh pr view <n> --json title,body -q '.title, .body' \
+     | grep -inE '(claude|anthropic|openai|gpt|copilot|gemini|cursor|codex|llm|\bai\b)'
+   git log <base>..<head> --format='%B' \
+     | grep -inE '(claude|openai|gpt|copilot|\bai\b|generated (with|by)|co-authored-by)'
+   ```
+
+   Both must print nothing. If a legitimate use collides with a pattern (a
+   dependency genuinely named in the list above), rewrite the sentence so the
+   sweep stays clean rather than loosening the sweep.
+
+1. Every "What changed, and why" block carries a **Why** and a
+   **What else was possible**. If you cannot name a real alternative you
+   rejected, you have not explained the decision.
+
+1. Every section can be pasted into a terminal; the commands run as written.
+1. Every acronym and domain term is either expanded, glossed, or removed.
+1. No sentence claims a result the reader cannot re-run.
+1. Read the opening paragraph aloud. If it sounds like a changelog, rewrite it.
+
+## Report
+
+In the delivery report, record: PR number and URL, head commit, the sections
+written, the attribution sweep output (empty), and any question left open.
+
+Marker: `<PR_READY: ID PR=<n> ...>` exactly as the brief defines it, with
+`BODY_CHECK=clean` when both sweeps printed nothing.

@@ -58,6 +58,8 @@ The tree also includes an advisory [feature exploration skill](framework/skills/
 The Orchestrator document routes it: for a vague or consequential request the Orchestrator may offer it, and one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement.
 Its publication does not activate a fourth workflow or grant implementation authority.
 
+The tree also includes a [PR authoring skill](framework/skills/pr-authoring/SKILL.md). It governs the pull request as a document that teaches: the body states what changed, why, and what else was possible, in plain words with jargon defined on first use, and it carries a hard rule that nothing in the title, body, or commits describes the tooling that produced the change. The Execution Workflow routes it at delivery.
+
 ## Repository tour and ownership
 
 - Source `.pre-commit-config.yaml` defines every repository check, and pre-commit is the only runner. See [docs/contributing-checks.md](docs/contributing-checks.md) for the hooks, the Makefile targets and the deliberate exceptions.
