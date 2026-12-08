@@ -132,10 +132,12 @@ jobs:
       contents: read
     steps:
       # The trailer check below runs tools/check-commit-message.sh, so the
-      # scripts have to be in the workspace.
+      # scripts have to be in the workspace. fetch-depth 0 brings the full history,
+      # so the --range check below can read every commit of the pull request.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Check the PR title
@@ -157,3 +159,12 @@ jobs:
         run: |
           tools/check-commit-message.sh --text "$PR_TITLE"
           tools/check-commit-message.sh --text "$PR_BODY"
+
+      # Squash merges take the PR text, but a merge or rebase keeps each commit's
+      # message, author, committer and signer, so every commit is checked too.
+      - name: Check every commit in the PR for AI authorship
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tools/check-commit-message.sh --range "$BASE_SHA..$HEAD_SHA"

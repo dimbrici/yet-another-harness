@@ -26,7 +26,7 @@ Short, package-specific. The reviewer's standing rules — output criteria, find
 ## R5 — Pointers
 
 - `.planning/orch/agents/REVIEWER_AGENT.md` (standing review rules, RC1–RC12, report sections).
-- Review skill: `.planning/orch/skills/reviewing-code-modularity-skill/SKILL.md`, Mode A.
+- Review skill: `.planning/orch/skills/review-structure/SKILL.md`, diff mode.
 - Refactoring reviews additionally name the skills and modes listed in `REVIEWER_AGENT.md`.
 
 ## FORBIDDEN in this brief (gate rejects; see BRIEF_RULES.md)

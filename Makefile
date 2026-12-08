@@ -23,5 +23,3 @@ test:
 ## Enable the hooks in this clone (pre-commit, commit-msg and pre-push stages).
 hooks:
 	pre-commit install
-	pre-commit install --hook-type commit-msg
-	pre-commit install --hook-type pre-push
