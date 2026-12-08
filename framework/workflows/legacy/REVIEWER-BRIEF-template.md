@@ -149,20 +149,19 @@ touched code as `pre_existing`, not as the change's fault.
 
 ## S. Standing addition
 
-Additionally read the vendored modularity skill at
-`.planning/orch/skills/reviewing-code-modularity-skill/SKILL.md`, apply
-**Mode A (fast review, report-only)**, and consult only the relevant
-numbered entries in `references/red-flags.md` (inspect first; split by
+Additionally read `.planning/orch/skills/review-structure/SKILL.md`, apply
+its **diff mode** (report-only), and consult only the relevant numbered
+entries in `references/red-flags.md` (inspect first; split by
 responsibility, never by line count; duplication often beats a wrong
 abstraction; no speculative interfaces/factories/DI; no broad rewrite when
 a local restructuring suffices). Its output shape folds into §2/§4 above;
 conflicts resolve in favor of this template and EXECUTION_WORKFLOW step 7.
 
 For a structural, complexity, or "materially simpler" finding you may
-additionally load these read-only skills from `.planning/orch/skills/`:
+additionally apply these read-only parts:
 
-- `refactor-analysis` in **`review` mode** — the primary skill here. Scope
-  to the change (changed files, affected callers, new abstractions, changed
+- `review-structure` diff mode — the primary skill here. Scope to the
+  change (changed files, affected callers, new abstractions, changed
   boundaries, nearby impacted code), not the whole repository. Classify each
   refactoring finding **BLOCKING** (do not accept without refactoring; still
   needs the step-7 bar: concrete evidence + tangible cost + a materially
@@ -170,15 +169,13 @@ additionally load these read-only skills from `.planning/orch/skills/`:
   opportunity), or **NO ACTION** (theoretical; would not materially improve
   the code — state it once and do not pursue it). Only BLOCKING findings
   return work to the coder.
-- `modularity-review` — scope to the changed files, their callers, and the
-  boundaries they touch.
-- `anti-overengineering` — the simplicity gate; it can reject a proposed
+- `code-factory` (`references/anti-overengineering.md`) — the simplicity gate; it can reject a proposed
   refactor.
-- `architecture-audit` — only when the change touches a package, layer,
-  component, interface, dependency direction, shared state, or module
-  ownership. Do not run it on a local change.
+- `review-structure` boundaries mode — only when the change touches a
+  package, layer, component, interface, dependency direction, shared state,
+  or module ownership. Do not run it on a local change.
 
 They are advisory. You detect, explain, justify, classify severity, and
-recommend a transformation; you never execute `safe-refactor`. The reviewer
+recommend a transformation; you never execute `refactor-code`. The reviewer
 stays read-only under §1 and never repairs: a recommended refactor is
 delivered as a finding, not applied.

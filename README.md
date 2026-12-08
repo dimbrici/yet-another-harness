@@ -73,10 +73,11 @@ Pull request titles must be Conventional Commits too, because a squash merge use
 One-time repository setting: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" must be on, or release-please cannot open its release PR.
 Full guide: [docs/releasing.md](docs/releasing.md).
 
-The tree also includes an advisory [feature exploration skill](framework/skills/feature-exploration/SKILL.md).
+The tree also includes an advisory [explore-feature skill](framework/skills/explore-feature/SKILL.md).
 The Orchestrator document routes it: for a vague or consequential request the Orchestrator may offer it, and one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement.
 Its publication does not activate a fourth workflow or grant implementation authority.
-The tree also includes a [PR authoring skill](framework/skills/pr-authoring/SKILL.md) that governs a pull request as a document that teaches: what changed, why, and what else was possible, in plain words with each term of art defined where it first appears, plus a hard rule that nothing in the title, body, or commits describes the tooling that produced the change.
+
+The tree also includes a [write-pr skill](framework/skills/write-pr/SKILL.md). It governs the pull request as a document that teaches: the body states what changed, why, and what else was possible, in plain words with jargon defined on first use, and it carries a hard rule that nothing in the title, body, or commits describes the tooling that produced the change. The Execution Workflow routes it at delivery.
 
 ## Repository tour and ownership
 
@@ -162,5 +163,5 @@ For the operating procedures and record ownership details, continue to [how it w
 ## License
 
 The repository and the `@dimbrici/yeah` package are MIT-licensed; see [LICENSE](LICENSE).
-Bundled third-party skills keep their own license files, for example `framework/skills/reviewing-code-modularity-skill/LICENSE` (MIT).
+Bundled third-party skills keep their own license files, for example `framework/skills/review-structure/LICENSE` (MIT).
 Those license files ship with the package.
