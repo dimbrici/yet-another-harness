@@ -37,6 +37,7 @@ export const FIXTURE_TREE: Record<string, FixtureFile> = {
   'framework/skills/brainstorming/SKILL.md': { content: '# brainstorming\n' },
   'framework/helpers/start-agent.sh': { content: '#!/bin/sh\necho start\n', mode: 0o755 },
   'framework/helpers/routing_lookup.py': { content: 'print("route")\n' },
+  'framework/helpers/herdr-usage.md': { content: '# herdr usage\n' },
   'framework/helpers/relay-lib.sh': { content: '#!/bin/sh\nrelay() { :; }\n', mode: 0o755 },
   'framework/helpers/relay-template.sh': { content: '#!/bin/sh\ntemplate() { :; }\n', mode: 0o755 },
   'README.md': { content: '# readme\n' },
@@ -372,6 +373,7 @@ export const ROUTING_FILE = '.planning/orch/agents/orchestrator-routing.yaml';
 // special-cased).
 export const EXPECTED_INSTALLED = [
   '.planning/orch/agents/executor.md',
+  '.planning/orch/agents/herdr-usage.md',
   '.planning/orch/agents/orchestrator.md',
   '.planning/orch/agents/routing_lookup.py',
   '.planning/orch/agents/start-agent.sh',

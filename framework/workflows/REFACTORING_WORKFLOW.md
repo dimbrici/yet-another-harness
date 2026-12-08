@@ -4,7 +4,7 @@ For a large, one-time structural refactor that is **not** triggered by a feature
 refactoring stays in `.planning/orch/workflows/EXECUTION_WORKFLOW.md` and rides the same lifecycle as the
 feature it serves. This workflow reuses the same roles, routes, review contract, ledger, and correction
 loop as ordinary execution; only the trigger and the acceptance evidence differ.
-Control-plane invariants live in `.planning/orch/agents/ORCHESTRATOR_AGENT.md`.
+Control-plane invariants live in the `house-rules` skill (`.planning/orch/skills/house-rules/SKILL.md`).
 
 ## When this workflow applies
 
