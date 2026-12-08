@@ -1,40 +1,26 @@
 // Where the global suites find the one input they cannot own: the shared bash
-// relay library, which lives in a repo's .planning/orch/, not in the extension tree.
+// relay library.
 //
-// Production resolves the same path from the session's repo root
-// (orch-dispatch.ts: join(cwd, ".planning/orch/relay-lib.sh")). A suite has no
-// session cwd, so it takes an explicit ORCH_RELAY_LIB, and otherwise probes the
-// repos that carry an orchestration lane. A test that cannot find the library
-// fails loudly: a skipped pin is a pin nobody is holding.
+// The suites test the tracked library, framework/helpers/relay-lib.sh, which this
+// file resolves from its own location. ORCH_RELAY_LIB overrides that, for example to
+// point at a live <repo>/.planning/orch/relay-lib.sh. A test that cannot find the
+// library fails loudly: a skipped pin is a pin nobody is holding.
 
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 
-const RELAY_LIB_RELATIVE = join(".planning", "orch", "relay-lib.sh");
-
-/** Candidate roots, in order: the working directory and its parent. ORCH_RELAY_LIB overrides this list. */
-const CANDIDATE_ROOTS = [
-  process.cwd(),
-  join(process.cwd(), ".."),
-];
+const TRACKED_RELAY_LIB = resolve(import.meta.dirname, "..", "..", "framework", "helpers", "relay-lib.sh");
 
 /**
- * Absolute path to a relay-lib.sh, or null when no candidate has one.
+ * Absolute path to a relay-lib.sh, or null when it is missing.
  * Callers assert instead of skipping.
  */
 export function findRelayLib(env = process.env) {
   const explicit = env.ORCH_RELAY_LIB;
-  if (explicit) {
-    const path = resolve(explicit);
-    return existsSync(path) ? path : null;
-  }
-  for (const root of CANDIDATE_ROOTS) {
-    const path = join(root, RELAY_LIB_RELATIVE);
-    if (existsSync(path)) return path;
-  }
-  return null;
+  const path = explicit ? resolve(explicit) : TRACKED_RELAY_LIB;
+  return existsSync(path) ? path : null;
 }
 
 /** Text for an assertion message, so a failure says what to set. */
 export const RELAY_LIB_HINT =
-  "set ORCH_RELAY_LIB to a repo's .planning/orch/relay-lib.sh";
+  "the tracked framework/helpers/relay-lib.sh is missing; or set ORCH_RELAY_LIB to a live .planning/orch/relay-lib.sh";

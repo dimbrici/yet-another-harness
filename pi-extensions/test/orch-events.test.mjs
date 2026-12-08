@@ -300,7 +300,11 @@ describe("the R1 helper bodies are pinned (row R2.7)", () => {
   const PINNED = {
     relay_log: "c36d1479e56334c6",  // pragma: allowlist secret (SHA-256 digest pin, not a credential)
     relay_state: "22cd52fff1ab2d31",  // pragma: allowlist secret (SHA-256 digest pin, not a credential)
-    relay_fire: "0525fbe890c4e3d8",  // pragma: allowlist secret (SHA-256 digest pin, not a credential)
+    // The pin was taken from a stale test copy of the library. relay_fire now delivers
+    // through relay_wake, which finds this repo's orchestrator instead of the fixed name
+    // `orchestrator`. Re-pinned on 2026-12-08 when the suites moved to the tracked
+    // library; the previous value was 0525fbe890c4e3d8.
+    relay_fire: "19f3462dde3404ae",  // pragma: allowlist secret (SHA-256 digest pin, not a credential)
     relay_settle: "c88f8384ea77caee",  // pragma: allowlist secret (SHA-256 digest pin, not a credential)
     // P3b merged herdr's stderr answer into relay_is_gone (`2>/dev/null` -> `2>&1`),
     // because herdr 0.9.1 writes a missing-agent answer to stderr only: without the
@@ -309,7 +313,9 @@ describe("the R1 helper bodies are pinned (row R2.7)", () => {
     // 2026-10-13 (GLOBAL-TESTS port); the previous value was e0ccb91c91eada14.
     relay_is_gone: "946ecd2682a02c68",  // pragma: allowlist secret (SHA-256 digest pin, not a credential)
     relay_blocked_label: "444b58f8ced8aafc",  // pragma: allowlist secret (SHA-256 digest pin, not a credential)
-    relay_fire_status: "0323849b47de227d",  // pragma: allowlist secret (SHA-256 digest pin, not a credential)
+    // Same change as relay_fire above (delivery through relay_wake, not the fixed name
+    // `orchestrator`); re-pinned on 2026-12-08, the previous value was 0323849b47de227d.
+    relay_fire_status: "c4486963a5e0d536",  // pragma: allowlist secret (SHA-256 digest pin, not a credential)
   };
 
   function body(source, name) {

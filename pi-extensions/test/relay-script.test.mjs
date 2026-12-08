@@ -214,6 +214,11 @@ function startRelay(box, extraEnv = {}) {
       RELAY_POLL_SECONDS: "0.1",
       RELAY_SETTLE_SECONDS: "0",
       ORCH_EVENTS_DIR: box.inbox,
+      // The real lib derives its target from the registry; the stub registry is empty,
+      // so pin the control plane the assertions expect. ORCH_HOME keeps the lib's
+      // source-time defaults (relay dir, inbox) inside this box, not under /tmp/orch.
+      ORCH_TARGET: "orchestrator",
+      ORCH_HOME: join(box.root, "orch-home"),
       ...extraEnv,
     },
     stdio: "ignore",

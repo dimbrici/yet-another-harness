@@ -30,9 +30,6 @@ repos:
         args: [--maxkb=512]
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
-        # The relay fixture is sourced by the tests, never executed, and its 0644
-        # mode is part of the deployed-copy evidence.
-        exclude: ^pi-extensions/test/fixtures/
       - id: detect-private-key
 
   - repo: https://github.com/Yelp/detect-secrets
@@ -123,15 +120,14 @@ repos:
           if [ -n "$hits" ]; then printf "%s\n" "$hits"; exit 1; fi'
 
       # A pushed branch is not cheap to amend, so the suite runs at the pre-push stage.
-      # The suite needs a relay library; the tracked fixture keeps CI self-contained.
+      # The suite tests the tracked relay library (framework/helpers/relay-lib.sh), so CI needs nothing else.
       - id: repo-tests
         name: extension test suite
         language: system
         pass_filenames: false
         stages: [pre-push, manual]
         entry: >-
-          bash -c 'ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh
-          exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs'
+          bash -c 'exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs'
 
       # The commit-msg stage is the only local place a message is seen before the
       # commit exists. Squash merges bypass it; the pull-request check covers those.
