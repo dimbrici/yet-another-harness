@@ -1,3 +1,6 @@
+# Repository checks for every pull request and every push to main.
+# See docs/contributing-checks.md for the hooks and docs/releasing.md for the
+# release dry run.
 name: checks
 
 on:
@@ -5,29 +8,152 @@ on:
     branches: [main]
   pull_request:
 
+# Each job asks for exactly the permissions it needs.
+permissions: {}
+
+# A new push to a pull request supersedes the run for the previous push.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  checks:
+  # pre-commit is the only runner for repository checks, including actionlint and
+  # zizmor for these workflows.
+  pre-commit:
+    name: pre-commit hooks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      # Node first: the markdownlint hook runs on the system node, and the test suite
-      # runs node --test.
-      - uses: actions/setup-node@v4
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The markdownlint hook runs on the system node, and the extension tests run
+      # node --test.
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      # pre-commit is the only runner. The action brings its own Python; the hook
-      # environments stay pre-commit's own business, cached across runs.
+
+      # The pre-commit action brings its own Python; the hook environments stay
+      # pre-commit's own business, cached across runs.
       - name: Cache pre-commit hook environments
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-v1-${{ hashFiles('.pre-commit-config.yaml') }}
           restore-keys: pre-commit-${{ runner.os }}-v1-
+
       - name: Hooks (pre-commit stage)
-        uses: pre-commit/action@v3.0.1
+        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
         with:
           extra_args: --all-files --show-diff-on-failure
+
       - name: Hooks and tests (pre-push stage)
-        uses: pre-commit/action@v3.0.1
+        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
         with:
           extra_args: --all-files --hook-stage pre-push --show-diff-on-failure
+
+  # The yeah CLI suite, including the pack test that builds, packs and installs the
+  # package. It needs the esbuild devDependency, so it runs here and never in a hook.
+  yeah:
+    name: yeah tests (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [22, 24]
+        include:
+          - os: macos-latest
+            node: 24
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+  # Runs the release workflow's packing and smoke-test scripts on every change, so
+  # the release path is proven before a release PR is ever merged.
+  release-dry-run:
+    name: release dry run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Pack the tarball
+        run: .github/scripts/pack-tarball.sh
+
+      - name: Smoke test the tarball
+        run: .github/scripts/smoke-install.sh ./yeah.tgz "$(node -p "require('./package.json').version")"
+
+  # Squash merges use the PR title as the commit message on main, and release-please
+  # reads those messages to pick the next version and write CHANGELOG.md. The
+  # commit-msg hook never sees that title, so check it here.
+  pr-title:
+    name: PR title is a Conventional Commit
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # The trailer check below runs tools/check-commit-message.sh, so the
+      # scripts have to be in the workspace.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]+\))?!?: .+'
+          if [[ "$TITLE" =~ $pattern ]]; then
+            echo "ok: $TITLE"
+          else
+            echo "::error::PR title is not a Conventional Commit (type(scope)!: subject): $TITLE"
+            exit 1
+          fi
+
+      - name: Check the PR title and body for AI credit
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          tools/check-commit-message.sh --text "$PR_TITLE"
+          tools/check-commit-message.sh --text "$PR_BODY"

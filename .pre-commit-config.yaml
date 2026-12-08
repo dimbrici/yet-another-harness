@@ -39,12 +39,32 @@ repos:
     rev: v1.5.0
     hooks:
       - id: detect-secrets
+        # release-please's bootstrap-sha is a git commit sha, not a secret; JSON has
+        # no comments, so the inline allowlist pragma cannot go on that line.
+        args: [--exclude-lines, '"bootstrap-sha": "[0-9a-f]{40}"']
+
+  # GitHub Actions. actionlint checks workflow syntax and expressions, and runs
+  # shellcheck over `run:` blocks when shellcheck is on PATH (it is on GitHub's
+  # runners). zizmor audits workflows and dependabot.yml for security problems:
+  # template injection, broad permissions, unpinned actions, persisted credentials.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.32.0
+    hooks:
+      - id: zizmor
 
   - repo: https://github.com/igorshubovych/markdownlint-cli
     rev: v0.50.0
     hooks:
       - id: markdownlint
         args: [--config, .markdownlint.yaml, --fix]
+        # release-please writes CHANGELOG.md, with a double blank line in every release;
+        # fixing it by hand would be undone by the next release PR.
+        exclude: ^CHANGELOG\.md$
         # nodeenv cannot bootstrap node on this machine; use the system node.
         language_version: system
 
@@ -104,12 +124,6 @@ repos:
 
       # A pushed branch is not cheap to amend, so the suite runs at the pre-push stage.
       # The suite needs a relay library; the tracked fixture keeps CI self-contained.
-      - id: verify-commit-message
-        name: commit message does not credit an AI tool as an author
-        language: system
-        entry: tools/check-commit-message.sh
-        stages: [commit-msg]
-        pass_filenames: true
       - id: repo-tests
         name: extension test suite
         language: system
@@ -118,3 +132,12 @@ repos:
         entry: >-
           bash -c 'ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh
           exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs'
+
+      # The commit-msg stage is the only local place a message is seen before the
+      # commit exists. Squash merges bypass it; the pull-request check covers those.
+      - id: commit-message-guard
+        name: commit message guard
+        language: system
+        stages: [commit-msg]
+        pass_filenames: true
+        entry: tools/check-commit-message.sh

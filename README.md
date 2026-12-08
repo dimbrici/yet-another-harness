@@ -37,22 +37,41 @@ Two offline installers ship in this checkout, and neither one deploys extensions
 `node tools/yeah/cli.ts init|check|diff` installs, verifies, and previews the framework payload inside one consumer repository under its `.planning/orch/`, recording what it placed in `<project>/.planning/orch/init-record.json`.
 `node tools/yeah/cli.ts install|check` still installs the machine-home payload from a git remote into `<home>/.pi/agent/orch/framework/`, unchanged.
 
-### Installing `yeah` for every directory
+### Installing `yeah`
 
-`tools/yeah/install-global.ts` cuts a bundle that carries the tool and the framework payload it installs, so `yeah` works from a plain directory with no checkout behind it.
-The bundle root holds the `package.json` that declares `bin: { yeah: "bin/yeah" }`, and `.yeah-framework.json` names the commit it was cut from, so an installed root resolves the same shas a checkout does.
+- Install the latest release: `npm i -g https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz`.
+- Install a specific release: `npm i -g https://github.com/dimbrici/yet-another-harness/releases/download/v<x.y.z>/yeah.tgz`.
+- One-off use without installing: `npx -y https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz init`.
+- Upgrade: rerun the install command. Uninstall: `npm rm -g @dimbrici/yeah`.
 
-1. `node tools/yeah/install-global.ts <this-checkout> <bundle-dir>` cuts the bundle and prints the framework file count, the short sha, and the destination.
-2. `npm install -g <bundle-dir>` links `yeah` into the global npm prefix.
-3. `yeah init|check|diff` then runs in any directory; the launcher passes the bundle's `framework/` as `--framework`, and `$YEAH_FRAMEWORK` names a different bundle root.
+The package carries the bundled CLI (`dist/yeah.js`) and the repo-mode framework payload under `framework/`, plus `.yeah-framework.json` naming the commit it was built from.
+So an installed `yeah` resolves the same shas a checkout does, and needs no checkout, no git history, and no git binary for `init|check|diff`.
+By default `--framework` is the package itself; `$YEAH_FRAMEWORK` names another framework root, and an explicit `--framework` wins.
+`yeah --version` prints the version and the commit.
+`yeah` needs `node >= 22`; `init`, `check` and `diff` exit 3 (`prerequisite`) on an older runtime and name the upgrade.
+Installing straight from git (`npm i -g github:dimbrici/yet-another-harness`) is not supported: npm does not run `prepack` for git installs, so the bundle and marker would be missing.
+The package is not on the npm registry yet; moving there later (with npm trusted publishing) changes only the release workflow and these install lines.
+Full guide, including the renaming plan: [docs/installation.md](docs/installation.md).
 
-`yeah` needs `node >= 24` for native TypeScript type stripping, and the tool ships as `.ts` sources the runtime strips at load.
-A runtime too old to strip types fails at module load with `ERR_UNKNOWN_FILE_EXTENSION` and exit 1, before any `yeah` code runs.
-A runtime that can load the tool but is older than 24 (node 23.6 strips types by default) exits 3 (`prerequisite`) and names the upgrade.
 Automated extension deployment is not available: extensions stay machine-home-scoped and `init` never writes an extensions root.
 Existing sync tooling expects the deployed global layout, not this source layout.
 Some extension checks depend on a local Pi loader; their presence does not establish portable validation or runtime readiness.
 Source files, installed copies, and already loaded extensions can differ.
+
+### Releasing `yeah`
+
+Releases are cut by release-please; nobody bumps versions or pushes tags by hand.
+On every push to `main`, `.github/workflows/release.yml` runs release-please, which keeps one release PR open that bumps `version` in `package.json` and writes `CHANGELOG.md` from the Conventional Commits merged since the last release.
+Before 1.0, `feat` bumps the minor version, `fix` the patch version, and a breaking change (`!` or `BREAKING CHANGE:`) the minor version.
+Merging the release PR makes release-please tag `v<x.y.z>` and create the GitHub Release; the same workflow then tests, packs and smoke-installs the tarball from that tag and attaches `yeah.tgz` (the stable name behind the `latest/download` URL) and `dimbrici-yeah-<x.y.z>.tgz` to the release.
+It needs only the workflow's own `GITHUB_TOKEN`; there is no npm account, token, or registry step.
+The tarball job refuses a tag whose commit is not on `main`.
+The release PR is opened with `GITHUB_TOKEN`, so `checks.yml` does not run on it; it only touches `package.json`, `package-lock.json`, `CHANGELOG.md` and the manifest.
+If branch protection on `main` ever requires status checks, the release PR will need them run another way (a PAT or GitHub App token for release-please), because checks do not run on it.
+If the tarball job fails, re-run that job, or run the workflow by hand (`workflow_dispatch`) with the release tag to rebuild and re-attach the tarball.
+Pull request titles must be Conventional Commits too, because a squash merge uses the title as the commit release-please reads; the `pr-title` check in `checks.yml` enforces this.
+One-time repository setting: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" must be on, or release-please cannot open its release PR.
+Full guide: [docs/releasing.md](docs/releasing.md).
 
 The tree also includes an advisory [explore-feature skill](framework/skills/explore-feature/SKILL.md).
 The Orchestrator document routes it: for a vague or consequential request the Orchestrator may offer it, and one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement.
@@ -71,6 +90,11 @@ suite, `make fix` is the same hooks with the autofix hooks doing the repairs, `m
 runs the suite alone, and `make hooks` installs the git hooks once, including the
 commit-message check. Commit messages follow Conventional Commits; see
 [docs/contributing-checks.md](docs/contributing-checks.md#commit-messages).
+
+The `yeah` suite runs with `npm ci && npm test`; it needs the esbuild devDependency and, for the pack test, npm.
+CI runs it on Node 22 and 24, never in a hook.
+Running the `.ts` sources directly (`node tools/yeah/cli.ts <verb>`, the test suite) needs Node >= 23.6, which runs them with native type stripping; Node 22.18+ also strips types by default, which is what the Node 22 CI leg relies on.
+The user floor for the released package stays `node >= 22`.
 
 - Source `framework/agents/` contains role instructions and replaceable routing assignments.
 - Source `framework/workflows/` contains the three workflow rules, current templates, and a historical template.
@@ -106,6 +130,15 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 | `pi-extensions/**` | `~/.pi/agent/extensions/**` |
 | `docs/**` | Excluded from runtime payload; existing installed `.planning/docs/**` stays unchanged |
 | `README.md` | Excluded from runtime payload |
+| `package.json` | Package manifest only for `@dimbrici/yeah`; its `files` list ships the repo-mode payload, not an installed framework path |
+| `LICENSE` | MIT license for the repository and `@dimbrici/yeah`; npm packs it automatically; excluded from runtime payload |
+| `.gitignore` | Repository only; excluded from runtime payload |
+| `.github/workflows/release.yml` | Repository CI only; runs release-please on `main` and attaches the `yeah` tarball to each GitHub Release; excluded from runtime payload |
+| `.github/scripts/**` | Repository CI only; the release tarball's pack and smoke-install scripts, also run by the `release-dry-run` check; excluded from runtime payload |
+| `release-please-config.json` | Repository CI only; release-please settings for `@dimbrici/yeah`; excluded from runtime payload |
+| `.release-please-manifest.json` | Repository CI only; release-please's record of the last released version; excluded from runtime payload |
+| `CHANGELOG.md` | Written by release-please; excluded from runtime payload |
+| `.github/dependabot.yml` | Repository CI only; weekly Dependabot updates, with a 7-day cooldown, for npm devDependencies and GitHub Actions; excluded from runtime payload |
 | Consumer `.planning/**` | Excluded from this source project's runtime payload; consumer-owned |
 
 The legacy reviewer template does not replace the [current review template](framework/workflows/templates/REVIEW-BRIEF-template.md).
@@ -126,3 +159,9 @@ Keep imported framework material lossless unless a separate change authorizes co
 Any change to layout, ownership, or placement must update this README in the same change.
 Deployment, sync changes, and consumer migrations need their own authorization.
 For the operating procedures and record ownership details, continue to [how it works](docs/how-it-works.md).
+
+## License
+
+The repository and the `@dimbrici/yeah` package are MIT-licensed; see [LICENSE](LICENSE).
+Bundled third-party skills keep their own license files, for example `framework/skills/review-structure/LICENSE` (MIT).
+Those license files ship with the package.
