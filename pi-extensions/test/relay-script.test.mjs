@@ -24,7 +24,7 @@ import { afterEach, beforeEach, describe, test } from "node:test";
 
 import { relayScript, shellQuote, briefMismatch } from "../lib/relay-script.mjs";
 import { findRelayLib as relayLib, RELAY_LIB_HINT } from "./orch-test-home.mjs";
-import { forAll, gen } from "./property.mjs";
+import { forAllAsync, gen } from "./property.mjs";
 
 const SESSION_TURN = join(import.meta.dirname, "..", "lib", "session-turn.mjs");
 
@@ -792,41 +792,105 @@ describe("turn end is the completion signal", () => {
   });
 
   test("property: one turn_ended per unmarked turn, then exactly one settled, then exit", async () => {
-    // Model: a worker runs a random sequence of turns. Each turn works, may call tools,
-    // and ends with a final message that does or does not carry the marker. The relay
-    // must report every turn end exactly once and stop at the first marked one.
-    const cases = [];
-    forAll(
-      gen.array(gen.record({ marked: gen.bool(), tools: gen.int(0, 2) }), 4),
-      (turns) => cases.push(turns),
-      { runs: 6 },
-    );
-    for (const turns of cases) {
-      const relayBox = makeBox();
-      try {
-        relayBox.openInbox();
-        restartRelay(relayBox, {});
-        const firstMarked = turns.findIndex((turn) => turn.marked);
-        const played = firstMarked === -1 ? turns : turns.slice(0, firstMarked + 1);
-        for (const [index, turn] of played.entries()) {
-          relayBox.state({ agent_status: "working" });
-          for (let call = 0; call < turn.tools; call += 1) relayBox.toolCall();
-          relayBox.turnEnd(turn.marked ? `READY: T9 turn ${index}` : `question ${index}`);
-          relayBox.state({ agent_status: "idle" });
-          await waitFor(() => relayBox.inboxEvents().length === index + 1);
+    // Model: a worker runs a random sequence of turns. Each turn calls some tools, then ends
+    // with a final message of one kind. The kind fixes the expected status here, in the test:
+    // classifyTurn is not used to compute it, so a wrong classifier cannot agree with its own
+    // expectation. Each turn yields exactly one new event, in order, with the expected status
+    // and payload; an unmarked turn never yields a second one; the relay exits at the first
+    // settled turn and is still watching when there is none.
+    const MARKER = "READY: T9";
+    const MORE = "\n\nall green\ntests pass";
+    const KINDS = {
+      head: { status: "settled", text: (more) => `${MARKER} done${more}` },
+      bold: { status: "settled", text: (more) => `**${MARKER}**${more}` },
+      quote: { status: "settled", text: (more) => `> ${MARKER}${more}` },
+      code: { status: "settled", text: (more) => `\`${MARKER}\`${more}` },
+      afterBlank: { status: "settled", text: (more) => `\n\n${MARKER}${more}` },
+      none: { status: "turn_ended", text: (more) => `I need a decision on the schema before I continue.${more}` },
+      midline: { status: "turn_ended", text: (more) => `should I write ${MARKER} even though tests fail?${more}` },
+      preamble: { status: "turn_ended", text: (more) => `Summary first\n${MARKER}${more}` },
+      nearT8: { status: "turn_ended", text: (more) => `READY: T8${more}` },
+      nearNoColon: { status: "turn_ended", text: (more) => `READY T9${more}` },
+    };
+    const kindNames = Object.keys(KINDS);
+    const endedNames = kindNames.filter((name) => KINDS[name].status === "turn_ended");
+    const settledNames = kindNames.filter((name) => KINDS[name].status === "settled");
+    // Unmarked kinds are listed twice, so most runs begin with a stretch of unmarked turns.
+    const turn = gen.record({
+      kind: gen.pick([...endedNames, ...endedNames, ...settledNames]),
+      more: gen.bool(),
+      stop: gen.pick(["stop", "error", "aborted"]),
+      tools: gen.int(0, 2),
+    });
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+    await forAllAsync(
+      gen.array(turn, 5),
+      async (turns) => {
+        const relayBox = makeBox();
+        try {
+          relayBox.openInbox();
+          restartRelay(relayBox, {});
+          const firstSettled = turns.findIndex((item) => KINDS[item.kind].status === "settled");
+          const played = firstSettled === -1 ? turns : turns.slice(0, firstSettled + 1);
+          const seen = new Set();
+          for (const [index, item] of played.entries()) {
+            const { status, text: textOf } = KINDS[item.kind];
+            const text = textOf(item.more ? MORE : "");
+            const label = `turn ${index} (${item.kind}, stop=${item.stop})`;
+            relayBox.state({ agent_status: "working" });
+            for (let call = 0; call < item.tools; call += 1) relayBox.toolCall();
+            const turnId = relayBox.turnEnd(text, item.stop);
+            relayBox.state({ agent_status: "idle" });
+            await waitFor(() => relayBox.inboxEvents().length >= index + 1).catch(() => {
+              throw new Error(`${label}: no event within 6 s; events: ${JSON.stringify(relayBox.inboxEvents())}`);
+            });
+            const events = relayBox.inboxEvents();
+            assert.equal(events.length, index + 1, `${label}: one event per turn: ${JSON.stringify(events)}`);
+            const fresh = events.filter((event) => !seen.has(event.id));
+            assert.equal(fresh.length, 1, `${label}: no new event: ${JSON.stringify(events)}`);
+            const [event] = fresh;
+            seen.add(event.id);
+            assert.equal(event.status, status, `${label}: got ${event.status}, expected ${status}`);
+            // Payload: the saved file for this turn holds exactly this final message.
+            const saved = join(relayBox.finalDir, `T9-IMPL-turn-${turnId}.md`);
+            assert.equal(event.artifact_or_report, saved, label);
+            assert.equal(readFileSync(saved, "utf8"), text, `${label}: saved text differs`);
+            assert.ok(event.extra.startsWith(`STOP=${item.stop} `), `${label}: extra is ${event.extra}`);
+            if (status === "turn_ended") {
+              assert.equal(event.orchestrator_action, "inspect-agent", label);
+              assert.ok(
+                event.extra.includes("EXPECTED_MARKER='READY: T9' NOT_FOUND"),
+                `${label}: extra is ${event.extra}`,
+              );
+              // The same turn must not be reported again.
+              await pause(300);
+              assert.equal(
+                relayBox.inboxEvents().length,
+                index + 1,
+                `${label}: duplicate event: ${JSON.stringify(relayBox.inboxEvents())}`,
+              );
+              assert.equal(relayBox.relay.exitCode, null, `${label}: turn_ended must not end the watch`);
+            } else {
+              assert.equal(event.orchestrator_action, "update-tsk-board", label);
+            }
+          }
+          if (firstSettled !== -1) {
+            const exited = await Promise.race([relayBox.relayExit.then(() => true), pause(3000).then(() => false)]);
+            assert.ok(exited, `relay still running after its settled event:\n${relayLog(relayBox)}`);
+            assert.equal(relayBox.relay.exitCode, 0, "the relay exits 0 after the settled event");
+            assert.equal(relayBox.inboxEvents().length, played.length, "no event after the settled one");
+          } else {
+            await pause(300);
+            assert.equal(relayBox.inboxEvents().length, played.length, "an extra event with no settled turn");
+            assert.equal(relayBox.relay.exitCode, null, "no settled turn: still watching");
+          }
+        } finally {
+          killRelay(relayBox.relay);
+          rmSync(relayBox.root, { recursive: true, force: true });
         }
-        const statuses = relayBox
-          .inboxEvents()
-          .sort((a, b) => a.ts.localeCompare(b.ts) || a.id.localeCompare(b.id))
-          .map((event) => event.status);
-        const expected = played.map((turn) => (turn.marked ? "settled" : "turn_ended"));
-        assert.deepEqual([...statuses].sort(), [...expected].sort(), JSON.stringify({ turns, statuses }));
-        if (firstMarked !== -1) await relayBox.relayExit;
-        else assert.equal(relayBox.relay.exitCode, null, "no marked turn: still watching");
-      } finally {
-        killRelay(relayBox.relay);
-        rmSync(relayBox.root, { recursive: true, force: true });
-      }
-    }
+      },
+      { runs: 8 },
+    );
   });
 });

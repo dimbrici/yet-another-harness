@@ -49,19 +49,45 @@ export const TEXT_ALPHABET = "abcXYZ019 _-:.,/'\"\\\t\n{}[]é→";
  * case, the run index and the generated value.
  */
 export function forAll(generator, property, { runs, seed } = {}) {
-  const total = Number(process.env.PROPERTY_RUNS) || runs || 200;
-  const base = Number(process.env.PROPERTY_SEED) || seed || Math.floor(Math.random() * 2 ** 31);
+  const { total, base } = plan({ runs, seed });
   for (let run = 0; run < total; run += 1) {
     const caseSeed = base + run;
     const value = generator(prng(caseSeed));
     try {
       property(value);
     } catch (error) {
-      assert.fail(
-        `property failed at run ${run} (replay: PROPERTY_SEED=${caseSeed} PROPERTY_RUNS=1)\n` +
-          `value: ${JSON.stringify(value, null, 2)}\n` +
-          `cause: ${error?.message ?? error}`,
-      );
+      failure(run, caseSeed, value, error);
     }
   }
+}
+
+/**
+ * `forAll` for an async property: each run is awaited before the next one starts, so
+ * the property may drive a live process. Same seeds, same failure message.
+ */
+export async function forAllAsync(generator, property, { runs, seed } = {}) {
+  const { total, base } = plan({ runs, seed });
+  for (let run = 0; run < total; run += 1) {
+    const caseSeed = base + run;
+    const value = generator(prng(caseSeed));
+    try {
+      await property(value);
+    } catch (error) {
+      failure(run, caseSeed, value, error);
+    }
+  }
+}
+
+function plan({ runs, seed }) {
+  const total = Number(process.env.PROPERTY_RUNS) || runs || 200;
+  const base = Number(process.env.PROPERTY_SEED) || seed || Math.floor(Math.random() * 2 ** 31);
+  return { total, base };
+}
+
+function failure(run, caseSeed, value, error) {
+  assert.fail(
+    `property failed at run ${run} (replay: PROPERTY_SEED=${caseSeed} PROPERTY_RUNS=1)\n` +
+      `value: ${JSON.stringify(value, null, 2)}\n` +
+      `cause: ${error?.message ?? error}`,
+  );
 }
