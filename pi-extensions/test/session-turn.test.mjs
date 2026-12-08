@@ -6,12 +6,12 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 
-import { classifyTurn, lastTurnEnd, readSessionTail } from "../lib/session-turn.mjs";
+import { classifyTurn, lastSavedTurn, lastTurnEnd, readSessionTail } from "../lib/session-turn.mjs";
 import { forAll, gen, TEXT_ALPHABET } from "./property.mjs";
 
 const SCRIPT = join(import.meta.dirname, "..", "lib", "session-turn.mjs");
@@ -192,6 +192,71 @@ describe("classifyTurn: properties", () => {
         assert.equal(classifyTurn(`${first}\n${rest}${marker}`, marker), "turn_ended");
       },
     );
+  });
+});
+
+// --- the last saved turn, as orch_status reads it ----------------------------------
+
+describe("lastSavedTurn", () => {
+  let dir;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "last-saved-turn-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  // Writes a saved turn file and stamps its mtime (seconds since the epoch).
+  const saved = (name, text, mtimeSec) => {
+    const file = join(dir, name);
+    writeFileSync(file, text, "utf8");
+    utimesSync(file, mtimeSec, mtimeSec);
+    return file;
+  };
+
+  test("no folder at all is null, not an error", () => {
+    assert.equal(lastSavedTurn(join(dir, "missing"), "T9", "READY: T9"), null);
+  });
+
+  test("an empty folder is null", () => {
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9"), null);
+  });
+
+  test("picks the newest of two saved turns of the task", () => {
+    saved("T9-turn-old.md", "READY: T9 first", 1_000_000_000);
+    const newest = saved("T9-turn-new.md", "READY: T9 second", 1_000_000_100);
+    const found = lastSavedTurn(dir, "T9", "READY: T9");
+    assert.equal(found.file, newest);
+    assert.equal(found.excerpt, "READY: T9 second");
+    assert.equal(found.savedAt, new Date(1_000_000_100 * 1000).toISOString());
+  });
+
+  test("a message that starts with the marker, bolded, is settled", () => {
+    saved("T9-turn-a.md", "**READY: T9** done", 1_000_000_000);
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9").status, "settled");
+  });
+
+  test("a question quoting the marker on line 1 is turn_ended", () => {
+    saved("T9-turn-a.md", "should I write READY: T9?", 1_000_000_000);
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9").status, "turn_ended");
+  });
+
+  test("the marker only on a later line is turn_ended", () => {
+    saved("T9-turn-a.md", "I need a decision.\nREADY: T9 once you answer", 1_000_000_000);
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9").status, "turn_ended");
+  });
+
+  test("files of another task are ignored, even when newer", () => {
+    const mine = saved("T9-turn-a.md", "READY: T9", 1_000_000_000);
+    saved("OTHER-turn-b.md", "READY: OTHER", 1_000_000_500);
+    saved("T9-IMPL-turn-c.md", "READY: T9-IMPL", 1_000_000_600);
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9").file, mine);
+  });
+
+  test("the excerpt is the first 200 characters with whitespace collapsed", () => {
+    saved("T9-turn-a.md", `first\n\n   line\tof text ${"x".repeat(300)}`, 1_000_000_000);
+    const { excerpt } = lastSavedTurn(dir, "T9", "READY: T9");
+    assert.equal(excerpt.length, 200);
+    assert.ok(excerpt.startsWith("first line of text xxx"));
+    assert.ok(!/\s{2}|\n|\t/.test(excerpt));
   });
 });
 

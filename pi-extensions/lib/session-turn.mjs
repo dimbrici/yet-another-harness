@@ -14,7 +14,18 @@
 //
 // Node built-ins only: the generated relay runs this file directly as a command.
 
-import { closeSync, existsSync, fstatSync, openSync, readSync, renameSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -96,6 +107,45 @@ export function readSessionTail(path, bytes = TAIL_BYTES) {
 
 const nameSafe = (value) => String(value).replace(/[^A-Za-z0-9._-]/g, "-").replace(/^-+|-+$/g, "") || "none";
 const field = (value) => String(value).replace(/\s+/g, " ").trim() || "-";
+
+/**
+ * The newest saved turn of `task` in `finalDir` (as main() names them), read back and
+ * classified with the same marker rule: `{ file, status, savedAt, excerpt }`, or null when
+ * there is none or it cannot be read. Newest by mtime, ties broken by name. Never throws.
+ */
+export function lastSavedTurn(finalDir, task, marker) {
+  try {
+    const prefix = `${nameSafe(task)}-turn-`;
+    let newest = null;
+    for (const name of readdirSync(finalDir)) {
+      if (!name.startsWith(prefix) || !name.endsWith(".md")) continue;
+      const file = join(finalDir, name);
+      let mtimeMs;
+      try {
+        mtimeMs = statSync(file).mtimeMs;
+      } catch {
+        continue;
+      }
+      if (
+        !newest ||
+        mtimeMs > newest.mtimeMs ||
+        (mtimeMs === newest.mtimeMs && name > newest.name)
+      ) {
+        newest = { name, file, mtimeMs };
+      }
+    }
+    if (!newest) return null;
+    const text = readFileSync(newest.file, "utf8");
+    return {
+      file: newest.file,
+      status: classifyTurn(text, marker),
+      savedAt: new Date(newest.mtimeMs).toISOString(),
+      excerpt: text.replace(/\s+/g, " ").trim().slice(0, EXCERPT_CHARS),
+    };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Command line for the relay:

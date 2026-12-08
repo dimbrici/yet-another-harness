@@ -320,7 +320,7 @@ settled, and a settled worker is often already gone from the registry.
 
 ## Tool 2 — `orch_status`
 
-> Read workers' live state, model, and report/relay status.
+> Read workers' live state, model, relay status, and the last turn each one ended.
 
 | Parameter | Required | Description |
 | --- | --- | --- |
@@ -330,7 +330,13 @@ Nothing is cached: state and model come from Herdr and from each agent's own pi
 session file. Per agent it reports `exists` (`true`, `false`, or `"unknown"` with a
 `lookupError` when herdr did not answer), `state`, `pane`, `cwd`, `model`, and — if
 a relay was armed for it — the relay `script`/`task`/`alive`, plus
-`report { path, present, markerSeen, newerThanStamp, mtime }`.
+`lastTurn { file, status, savedAt, excerpt }`: the newest final message the relay saved
+for that task (`file` under the relay's turns folder), `status` (`settled` when its first
+non-empty line starts with the marker, else `turn_ended`, the same rule the relay uses),
+`savedAt` (the file's ISO mtime), and `excerpt` (first 200 characters, whitespace
+collapsed). `lastTurn` is `null` when no turn has been saved yet.
+
+The text line reads `name: state=… model=… last turn=<status> at <savedAt>|none relay=…`.
 
 Use it instead of several `herdr agent get` calls. Treat `idle`/`done` as completion;
 a relay event is only a **trigger to go and look**.

@@ -626,6 +626,33 @@ describe("briefMismatch (orch_dispatch pre-submit cross-check)", () => {
     assert.ok(text.indexOf("existsSync(liveWatch) && (await relayAlive(pi, liveWatch))") < firstHerdrWork);
     assert.ok(refusal < firstHerdrWork, "refusal must precede the first herdr tab/agent call");
   });
+
+  test("orch-dispatch.ts settles nothing by itself: orch_status reads the last saved turn", () => {
+    const text = readFileSync(join(import.meta.dirname, "..", "orch-dispatch.ts"), "utf8");
+    assert.doesNotMatch(text, /\.includes\(relay\.marker\)/, "no second marker rule in orch-dispatch.ts");
+    assert.doesNotMatch(text, /markerSeen/);
+    assert.match(text, /lastSavedTurn\(/);
+    assert.match(text, /import \{ lastSavedTurn \} from "\.\/lib\/session-turn\.mjs";/);
+    assert.match(text, /finalDir: field\("FINAL_DIR"\)/);
+  });
+
+  test("the marker rule is defined once, in session-turn.mjs", () => {
+    const libDir = join(import.meta.dirname, "..", "lib");
+    const extDir = join(import.meta.dirname, "..");
+    const sources = [
+      ...readdirSync(libDir).filter((name) => name.endsWith(".mjs")).map((name) => join(libDir, name)),
+      ...readdirSync(extDir).filter((name) => name.endsWith(".ts")).map((name) => join(extDir, name)),
+    ];
+    const defining = sources.filter((file) => /function classifyTurn\b/.test(readFileSync(file, "utf8")));
+    assert.deepEqual(defining.map((file) => file.split("/").pop()), ["session-turn.mjs"]);
+    // Only session-turn.mjs and the relay's brief cross-check (briefMismatch, which asks
+    // whether a brief names the marker) may call includes() on a marker.
+    for (const file of sources) {
+      const name = file.split("/").pop();
+      if (name === "session-turn.mjs" || name === "relay-script.mjs") continue;
+      assert.doesNotMatch(readFileSync(file, "utf8"), /\.includes\(\s*(?:[\w.]+\.)?marker\b/, name);
+    }
+  });
 });
 
 // --- turn end as the completion signal --------------------------------------------
