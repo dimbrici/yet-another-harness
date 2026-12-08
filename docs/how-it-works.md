@@ -181,7 +181,7 @@ The default runtime-state root is `/tmp/orch/<repo>/`, with relay scripts, inbox
 `ORCH_HOME` can relocate that root; the [state resolver](../pi-extensions/lib/orch-home.mjs) defines the convention.
 The Architect's proposed debt-register location is not an established record home.
 
-The advisory [feature exploration skill](../framework/skills/feature-exploration/SKILL.md) can prepare a pending report or a human-confirmed direction and unresolved candidates.
+The advisory [explore-feature skill](../framework/skills/explore-feature/SKILL.md) can prepare a pending report or a human-confirmed direction and unresolved candidates.
 The Orchestrator document routes it: one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement, and the human types in that agent's pane.
 It grants no implementation or canonical-write authority; human direction confirmation does not supply execution permission.
 Generic exploration input and the per-item Researcher lane do not activate that separate conversation route.

@@ -9,7 +9,7 @@ Control-plane invariants live in `.planning/orch/agents/ORCHESTRATOR_AGENT.md`.
 ## When this workflow applies
 
 - The human asks for a structural change to existing code with no new behavior.
-- A diagnosis (`refactor-analysis` discovery mode, `architecture-audit`, or a structural finding) proposes
+- A diagnosis (`review-structure` in discover or boundaries mode, or a structural finding) proposes
   a refactor, and the human accepts it as worth doing on its own.
 - A technical-debt backlog item is the entry point for a standalone refactor: diagnosis at Step 1 turns
   the accepted item into a scoped refactor plan and execution package. A backlog entry or selection is not
@@ -35,20 +35,21 @@ the refactoring work.
 
 ## Steps
 
-1. **Diagnose and scope.** `refactor-analysis` in discovery mode names the target, symptom, root cause,
-   blast radius, invariants, risk, the not-to-change list, and the smallest boundary; `architecture-audit`
-   when the change crosses packages, layers, or ownership. The result is a refactor plan report (a working
+1. **Diagnose and scope.** `review-structure` in discover mode names the target, symptom, root cause,
+   blast radius, invariants, risk, the not-to-change list, and the smallest boundary; its boundaries mode
+   applies when the change crosses packages, layers, or ownership. The result is a refactor plan report (a working
    artifact, never canonical).
-2. **Gate.** `anti-overengineering` reviews the plan and may REJECT it. Reject speculative, architecture-
+2. **Gate.** The complexity gate in `code-factory` (`references/anti-overengineering.md`) reviews the plan and may REJECT it. Reject speculative, architecture-
    cosplay, or non-measurable refactors; a refactor that cannot state a measurable simplification does not
    proceed.
 3. **Authorize.** The human authorizes the refactor scope (owned paths) before any edit. A large refactor is
    HIGH consequence by default. Initiation is a human call.
 4. **Capture the baseline.** Record the baseline commit and a byte-identical `git status`, the full validation
    battery and its current result, and golden output for any behavior not covered by tests. This is the
-   reference the whole refactor is measured against. (`safe-refactor` pre-flight requires the same.)
+   reference the whole refactor is measured against. (`refactor-code` pre-flight requires the same; where running tests is authorized, `measure-code` records
+   the baseline numbers.)
 5. **Split into coherent slices.** Break the plan into small, independently reviewable, behavior-preserving
-   slices that each leave the tree green. Per slice, `safe-refactor` runs small change → format/lint →
+   slices that each leave the tree green. Per slice, `refactor-code` runs small change → format/lint →
    compile/type-check → targeted tests.
 6. **Review each slice for behavior preservation.** A fresh Independent Reviewer verifies: the named
    invariants hold; no behavior change slipped in; the claimed simplification actually happened (structure

@@ -24,7 +24,9 @@ Then, in the clone:
 make hooks
 ```
 
-This installs three git hooks: pre-commit, commit-msg and pre-push. A clone without them
+This installs three git hooks: pre-commit, commit-msg and pre-push. A plain
+`pre-commit install` does the same, because `.pre-commit-config.yaml` lists all three in
+`default_install_hook_types`. A clone without them
 still commits; it just runs no checks. Repeat `make hooks` after a fresh clone, not after
 every change.
 
@@ -64,7 +66,7 @@ pull request, through the upstream `pre-commit/action`.
 | ruff | ruff-pre-commit | Python |
 | repo-privacy | local, inline grep | machine paths, personal email addresses, replaced customer names |
 | repo-tests | local, inline command, pre-push | `node --test` over the extension suite and `.github/scripts/test/` |
-| commit-message-guard | local, `tools/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing |
+| commit-message-guard | local, `tools/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing; the author, committer and signer are not an AI tool or agent |
 | conventional-pre-commit | compilerla/conventional-pre-commit, commit-msg | the commit message follows Conventional Commits |
 
 No hook parses JavaScript or TypeScript on its own. The test suite loads those files for
@@ -111,15 +113,25 @@ A message that names no type, such as `updated the checks`, fails. So does a mis
 - contains a tool session line such as `claude-session:`;
 - contains the robot signature.
 
+It also rejects a commit whose author, committer or signer is an AI tool or agent, such as
+a name of `Claude` with a vendor no-reply address, or the bot login `claude[bot]`. A human name such as
+`Devine Smith` passes, because tool names match only as whole words.
+
 The guard does not judge spelling, grammar or factual accuracy. It reads the message file
 git prepares and fails the commit before the commit exists. The same script has `--stdin`,
-`--range A..B` and `--text` modes for scripts and audits:
+`--range A..B`, `--text` and `--identity` modes for scripts and audits:
 
 ```bash
 tools/check-commit-message.sh --range 7098405
+tools/check-commit-message.sh --identity 'dimbrici <43417646+dimbrici@users.noreply.github.com>'
 ```
 
-`--range` prints the number of messages examined and every flagged commit.
+`--range` checks every commit in the range: its message, author, committer and signer. It
+prints the number of commits examined and every flagged commit, with the identity that
+matched. If a commit is flagged for its identity, set `git config user.name` and
+`user.email` to your own identity. A commit already made with an agent identity needs
+`git commit --amend --reset-author`, or a rebase with
+`--exec 'git commit --amend --no-edit --reset-author'`.
 
 To commit without these checks, add `--no-verify`:
 
@@ -143,9 +155,10 @@ What does not run where:
 - `pre-commit run --all-files` runs neither message hook. That command runs file hooks only,
   and no file is a commit message, so `make checks`, `make checks-full` and the CI jobs
   verify file contents and not message wording.
-- No CI job replays commit messages over a range. The pull-request check reads the title and
-  body only. A trailer in an individual commit is caught by the local hook when hooks are
-  installed, not by CI.
+- The pull-request check runs `--range` over every commit of the pull request, with the
+  messages and the author, committer and signer identities. That catches a commit that
+  bypassed the local hook with `--no-verify`, and it is the layer that sees a merge or rebase
+  that keeps the original commits.
 - A trailer already on `main` is not removed by this change. Removing it needs a history
   rewrite, which this repository does not do.
 

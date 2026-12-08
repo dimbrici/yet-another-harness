@@ -24,11 +24,18 @@ function withTempDir(prefix, fn) {
   }
 }
 
+// Run the hook inside a temporary repository with a human identity, so the result
+// depends only on the message and not on the identity of the machine running it.
 function checkMessage(text) {
   return withTempDir('t281-message-', (dir) => {
+    initRepo(dir);
     const file = join(dir, 'message');
     writeFileSync(file, text);
-    return runGuard([file]);
+    return spawnSync(guard, [file], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', HOME: dir },
+    });
   });
 }
 
@@ -58,6 +65,28 @@ function commitFile(dir, content, message, ...options) {
   assert.equal(git(dir, 'add', 'file.txt').status, 0);
   return git(dir, 'commit', ...options, '-m', message);
 }
+
+// Commit with the author and committer set through the environment, which is the
+// only way to choose them per commit without changing the repository's config.
+function commitAs(dir, identity, content, message) {
+  writeFileSync(join(dir, 'file.txt'), content);
+  assert.equal(git(dir, 'add', 'file.txt').status, 0);
+  return spawnSync('git', ['commit', '-m', message], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', HOME: dir, ...identity },
+  });
+}
+
+const claudeAuthor = {
+  GIT_AUTHOR_NAME: 'Claude',
+  GIT_AUTHOR_EMAIL: vendorAddress,
+};
+
+const claudeCommitter = {
+  GIT_COMMITTER_NAME: 'Claude',
+  GIT_COMMITTER_EMAIL: vendorAddress,
+};
 
 test('rejects co-author trailers in every casing and for any name', () => {
   const trailers = [
@@ -172,4 +201,86 @@ test('--text accepts a clean pull request title and body', () => {
 
   const body = runGuard(['--text', 'This guard refuses co-author trailer lines.']);
   assert.equal(body.status, 0, body.stderr);
+});
+
+test('--identity rejects AI tools, vendor addresses and bot logins', () => {
+  const identities = [
+    `Claude <${vendorAddress}>`,
+    'claude[bot] <123+claude[bot]@users.noreply.github.com>',
+    `GitHub Copilot <${['copilot', 'github.com'].join('@')}>`,
+  ];
+
+  for (const identity of identities) {
+    const result = runGuard(['--identity', identity]);
+    assert.equal(result.status, 1, `expected rejection for ${identity}`);
+    assert.ok(result.stderr.includes(identity), `offending identity missing: ${result.stderr}`);
+  }
+});
+
+test('--identity accepts human names, including names that contain a tool name', () => {
+  const identities = ['Test Human <test@example.com>', 'Devine Smith <devine@example.com>'];
+
+  for (const identity of identities) {
+    const result = runGuard(['--identity', identity]);
+    assert.equal(result.status, 0, `${identity}: ${result.stderr}`);
+  }
+});
+
+test('the installed hook refuses an AI author or committer and accepts a human commit', () => {
+  withTempDir('t281-identity-', (dir) => {
+    initRepo(dir);
+    installHook(dir);
+
+    const human = commitFile(dir, 'one\n', 'feat: add a file');
+    assert.equal(human.status, 0, human.stderr);
+
+    const aiAuthor = commitAs(dir, claudeAuthor, 'two\n', 'feat: change the file');
+    assert.equal(aiAuthor.status, 1, 'the hook must refuse an AI author');
+    assert.ok(aiAuthor.stderr.includes(`Claude <${vendorAddress}>`), aiAuthor.stderr);
+    assert.equal(git(dir, 'rev-list', '--count', 'HEAD').stdout.trim(), '1');
+
+    const aiCommitter = commitAs(dir, claudeCommitter, 'three\n', 'feat: change the file again');
+    assert.equal(aiCommitter.status, 1, 'the hook must refuse an AI committer');
+    assert.ok(aiCommitter.stderr.includes('committer'), aiCommitter.stderr);
+    assert.equal(git(dir, 'rev-list', '--count', 'HEAD').stdout.trim(), '1');
+
+    const humanAgain = commitFile(dir, 'four\n', 'feat: change the file by hand');
+    assert.equal(humanAgain.status, 0, humanAgain.stderr);
+    assert.equal(git(dir, 'rev-list', '--count', 'HEAD').stdout.trim(), '2');
+  });
+});
+
+test('--range flags an AI-authored or AI-committed commit and passes a clean range', () => {
+  withTempDir('t281-range-identity-', (dir) => {
+    initRepo(dir);
+
+    assert.equal(commitFile(dir, 'one\n', 'feat: add a file').status, 0);
+    assert.equal(commitAs(dir, claudeAuthor, 'two\n', 'feat: change a file').status, 0);
+    const committedByAi = { ...claudeCommitter, GIT_AUTHOR_NAME: 'Test Human' };
+    assert.equal(commitAs(dir, committedByAi, 'three\n', 'feat: tidy').status, 0);
+
+    const result = spawnSync(guard, ['--range', 'HEAD~2..HEAD'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /examined 2 commit messages, flagged 2/);
+    assert.ok(result.stderr.includes(`  author: Claude <${vendorAddress}>`), result.stderr);
+    assert.ok(result.stderr.includes(`  committer: Claude <${vendorAddress}>`), result.stderr);
+
+    // HEAD~2 is the root commit alone, the one human commit in this repository.
+    const clean = spawnSync(guard, ['--range', 'HEAD~2'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.match(clean.stderr, /examined 1 commit messages, flagged 0/);
+  });
+});
+
+test('--range passes a range whose commits all have human identities', () => {
+  withTempDir('t281-range-human-', (dir) => {
+    initRepo(dir);
+
+    assert.equal(commitFile(dir, 'one\n', 'feat: add a file').status, 0);
+    assert.equal(commitFile(dir, 'two\n', 'feat: change a file').status, 0);
+
+    const result = spawnSync(guard, ['--range', 'HEAD'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /examined 2 commit messages, flagged 0/);
+  });
 });
