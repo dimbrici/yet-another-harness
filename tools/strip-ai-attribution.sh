@@ -33,7 +33,7 @@ usage() {
     exit 2
 }
 
-mode=strip
+mode='strip'
 case "${1:-}" in
     "") ;;
     --check) mode=check ;;
