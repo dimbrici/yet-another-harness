@@ -1,0 +1,142 @@
+# Code metrics: crapper (CRAP per function), dryer (structural duplication) and mutator
+# (mutation testing), the tools code-factory's Make it Right steps name. Report only:
+# the numbers go to the job summary and, on a pull request from this repository, to
+# one comment that each run edits in place. The job fails only when a tool cannot be
+# installed or cannot run, never on a number. See docs/contributing-checks.md.
+#
+# A pull request is compared with its base: both are measured the same way in this run,
+# so no snapshot is committed to go stale. Mutation testing is slow and runs on pull
+# requests only, on the source files they change; its rule is absolute (no survivors,
+# no uncovered sites), so it is reported for the head alone.
+name: code metrics
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Each job asks for exactly the permissions it needs.
+permissions: {}
+
+# A new push to a pull request supersedes the run for the previous push.
+concurrency:
+  group: code-metrics-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  measure:
+    name: measure (report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      # The full history, so the pull request's base can be checked out beside it.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # The tools fetch tree-sitter grammars on first use; keep them between runs.
+      - name: Cache tree-sitter grammars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tree-sitter-language-pack
+          key: tree-sitter-${{ runner.os }}-${{ hashFiles('tools/metrics/requirements.txt') }}
+
+      - name: Install crapper, dryer and mutator (pinned)
+        run: tools/metrics/install.sh
+
+      # The yeah suite's pack test builds with esbuild, so the tests need the
+      # devDependencies, in each tree that is measured.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Measure the head
+        run: tools/metrics/measure.sh --required --out "$RUNNER_TEMP/metrics/head"
+
+      # On a pull request the checkout is the merge commit, so its first parent is the
+      # base it is compared with, and the diff between them is the pull request.
+      - name: Measure the base
+        if: github.event_name == 'pull_request'
+        run: |
+          base="$RUNNER_TEMP/base-tree"
+          git worktree add --detach "$base" HEAD^1
+          (cd "$base" && npm ci)
+          tools/metrics/measure.sh --required --root "$base" --out "$RUNNER_TEMP/metrics/base"
+
+      - name: Mutate the changed source files
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 40
+        run: tools/metrics/mutate.sh --base HEAD^1 --out "$RUNNER_TEMP/metrics/head"
+
+      - name: Write the report
+        run: |
+          dir="$RUNNER_TEMP/metrics"
+          set -- --crap-head "$dir/head/crap.edn" --dry-head "$dir/head/dry.edn"
+          if [ -f "$dir/base/crap.edn" ]; then
+            set -- "$@" --crap-base "$dir/base/crap.edn" --dry-base "$dir/base/dry.edn"
+          else
+            set -- "$@" --note "No base to compare with: every finding in the tree is listed."
+          fi
+          if [ -d "$dir/head/mutate" ]; then
+            set -- "$@" --mutate-dir "$dir/head/mutate"
+          fi
+          if [ -f "$dir/head/notes.txt" ]; then
+            while IFS= read -r note; do
+              set -- "$@" --note "$note"
+            done < "$dir/head/notes.txt"
+          fi
+          node tools/metrics/report.ts "$@" > "$dir/report.md"
+          cat "$dir/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the snapshots and the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: code-metrics
+          path: ${{ runner.temp }}/metrics
+          retention-days: 14
+
+  # A separate job holds the write token, so the measuring job, which runs the tests,
+  # never has it. It runs only for pull requests from this repository, whose authors can
+  # push here anyway, and the report reaches it only as a file. A pull request from a
+  # fork gets a read-only token, so it keeps the job summary and gets no comment.
+  comment:
+    name: comment on the pull request
+    needs: measure
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: code-metrics
+          path: ${{ runner.temp }}/metrics
+
+      - name: Post or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: tools/metrics/sticky-comment.sh "$REPO" "$PR_NUMBER" "$RUNNER_TEMP/metrics/report.md"

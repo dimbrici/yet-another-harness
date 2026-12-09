@@ -135,7 +135,20 @@ repos:
         stages: [pre-push, manual]
         entry: >-
           bash -c 'ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh
-          exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs'
+          exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs
+          tools/metrics/test/*.test.ts'
+
+      # crapper and dryer, report only: a summary line, the full report in
+      # .metrics/report.md. Skipped with a notice where the tools are not installed,
+      # which includes the pre-commit CI job; the code-metrics workflow runs them for real.
+      - id: code-metrics
+        name: code metrics (crapper, dryer; report only)
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+        stages: [pre-push, manual]
+        entry: tools/metrics/measure.sh
 
       # The commit-msg stage is the only local place a message is seen before the
       # commit exists. Squash merges bypass it; the pull-request check covers those.

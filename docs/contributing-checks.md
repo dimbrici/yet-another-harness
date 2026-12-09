@@ -40,9 +40,11 @@ The `Makefile` wraps the commands, so nobody has to remember paths or flags.
 | Target | Runs |
 | --- | --- |
 | `make checks` | `pre-commit run --all-files`, every hook on every file |
-| `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension test suite |
+| `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension test suite and the code metrics |
 | `make fix` | the same hooks, which is where the autofix hooks live (whitespace, final newlines, Markdown) |
-| `make test` | `node --test pi-extensions/test/*.test.mjs` with `ORCH_RELAY_LIB` set to the tracked fixture |
+| `make test` | `node --test` over `pi-extensions/test/*.test.mjs` and `tools/metrics/test/*.test.ts`, with `ORCH_RELAY_LIB` set to the tracked fixture |
+| `make metrics` | crapper and dryer over the tree, report only (see [Code metrics](#code-metrics)) |
+| `make metrics-install` | install crapper, dryer and mutator at the pinned versions |
 | `make hooks` | `pre-commit install` for the pre-commit, commit-msg and pre-push stages |
 
 `make checks` is the default target. The same two pre-commit commands run in CI on every
@@ -65,7 +67,8 @@ pull request, through the upstream `pre-commit/action`.
 | shellcheck | shellcheck-py | shell syntax and static analysis |
 | ruff | ruff-pre-commit | Python |
 | repo-privacy | local, inline grep | machine paths, personal email addresses, replaced customer names |
-| repo-tests | local, inline command, pre-push | `node --test` over the extension suite |
+| repo-tests | local, inline command, pre-push | `node --test` over the extension suite and the metrics scripts' tests |
+| code-metrics | local, `tools/metrics/measure.sh`, pre-push | crapper and dryer, report only; skipped with a notice when they are not installed |
 | commit-message-guard | local, `tools/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing; the author, committer and signer are not an AI tool or agent |
 | conventional-pre-commit | compilerla/conventional-pre-commit, commit-msg | the commit message follows Conventional Commits |
 
@@ -75,6 +78,45 @@ real, which is stronger evidence than a syntax check, so `repo-tests` covers the
 Markdown link targets are not verified: markdownlint checks structure, and no maintained
 hook checks relative targets without a nodeenv bootstrap or a Rust build from source. A
 broken relative link in the docs is caught only by the reader.
+
+## Code metrics
+
+[crapper](https://github.com/unclebob/crapper) (CRAP per function),
+[dryer](https://github.com/unclebob/dryer) (structural duplication) and
+[mutator](https://github.com/unclebob/mutator) (mutation testing) are the tools
+code-factory's Make it Right steps name. The thresholds are code-factory's: CRAP under
+10, duplicate pairs at 0.8 or above removed, no surviving or uncovered mutants.
+
+Everything lives in `tools/metrics/`. `requirements.txt` pins the three tools by commit
+(none is on PyPI) and pins tree-sitter-language-pack to 1.29.0: its 2.x releases
+removed the `download()` helper all three call. `install.sh` (or `make metrics-install`)
+installs them into `~/.cache/yet-another-harness/metrics-venv`, outside the tree, since
+the tools would otherwise measure the environment. `measure.sh` looks there first, then
+on `PATH`.
+
+Locally, `make metrics` and the pre-push `code-metrics` hook run crapper and dryer, print
+one summary line and write the full report to `.metrics/report.md`. Coverage comes from
+the node suites (`tools/metrics/suite.sh all --coverage`), so the suite runs a second time
+on push, which adds about a minute. Without the tools installed the hook prints a notice
+and passes.
+
+In CI, the `code metrics` workflow installs the pinned tools and fails if they cannot run.
+On a pull request it measures the base and the head in the same run and compares them,
+so no `.metrics/` snapshot is committed to go stale; it runs mutator on the changed
+source files, each against the suite that owns it (`mutate.sh`); and it writes one
+report to the job summary and to a single pull request comment that later runs edit in
+place. A pull request from a fork gets the summary only, because its token cannot
+comment. On `main` it measures the head alone.
+
+The workflow is report only: a number never fails it. Once the reports have been
+trusted for a while, the plan is to pass `--fail-on-regression` to `report.ts`, which
+then fails on a function above the CRAP threshold that is new or got worse, a new
+duplicate pair, or a surviving or uncovered mutant in a changed file.
+
+What the tools do not see: shell scripts (no tool reads them), JavaScript for dryer
+(it reads `.ts` but not `.mjs`), and the coverage of extensions the tests load through
+jiti, which node's coverage does not record, so those files score 0% and their mutants
+count as uncovered.
 
 ## Commit messages
 

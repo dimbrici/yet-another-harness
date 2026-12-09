@@ -1,0 +1,14 @@
+{:candidates [
+ {:score 1.0
+  :language "typescript"
+  :left {:file "tools/demo/a.ts", :start-line 14, :end-line 20}
+  :right {:file "tools/demo/b.ts", :start-line 40, :end-line 46}
+  :left-nodes 51
+  :right-nodes 51}
+ {:score 0.9
+  :language "typescript"
+  :left {:file "tools/demo/c.ts", :start-line 5, :end-line 12}
+  :right {:file "tools/demo/d.ts", :start-line 7, :end-line 14}
+  :left-nodes 25
+  :right-nodes 24}
+]}

@@ -2,3 +2,7 @@ dist/
 .yeah-framework.json
 node_modules/
 *.tgz
+# Code metrics (tools/metrics): snapshots, logs and the coverage they are built from.
+.metrics/
+target/
+coverage/

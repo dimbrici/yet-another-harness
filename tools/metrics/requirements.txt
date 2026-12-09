@@ -1,0 +1,10 @@
+# Uncle Bob's code-quality tools, pinned by commit: none of them is published to PyPI.
+# Install with tools/metrics/install.sh. Move a pin by testing the new commit locally
+# with `make metrics`, then changing it here.
+crapper @ git+https://github.com/unclebob/crapper@fdd0c01387e4211c74b23c2cdd11c06d90883838
+dryer @ git+https://github.com/unclebob/dryer@ad371d460854b937039410d2c3889a4da94a753a
+mutator @ git+https://github.com/unclebob/mutator@264dc965fa79b60942018143e7e323b517635a69
+# Their own requirements are open-ended. tree-sitter-language-pack 2.x removed the
+# download() helper all three call, so it stays on the last 1.x release.
+tree-sitter==0.27.0
+tree-sitter-language-pack==1.29.0

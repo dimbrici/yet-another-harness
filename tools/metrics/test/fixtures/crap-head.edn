@@ -1,0 +1,8 @@
+{:entries [
+  {:name "steady", :namespace "tools.demo.a", :complexity 2, :coverage 100.0, :crap 2.0}
+  {:name "worse", :namespace "tools.demo.a", :complexity 5, :coverage 20.0, :crap 17.8}
+  {:name "fixed", :namespace "tools.demo.b", :complexity 3, :coverage 100.0, :crap 3.0}
+  {:name "stillBad", :namespace "tools.demo.b", :complexity 5, :coverage 0.0, :crap 30.0}
+  {:name "GET /users", :namespace "tools.demo.c", :complexity 4, :coverage 0.0, :crap 20.0}
+  {:name "unmeasured", :namespace "tools.demo.c", :complexity 9, :coverage nil, :crap nil}
+]}
