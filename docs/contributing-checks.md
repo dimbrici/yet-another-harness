@@ -40,9 +40,9 @@ The `Makefile` wraps the commands, so nobody has to remember paths or flags.
 | Target | Runs |
 | --- | --- |
 | `make checks` | `pre-commit run --all-files`, every hook on every file |
-| `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension test suite |
+| `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension suite and the `.github/tests/` suite |
 | `make fix` | the same hooks, which is where the autofix hooks live (whitespace, final newlines, Markdown) |
-| `make test` | `node --test pi-extensions/test/*.test.mjs` with `ORCH_RELAY_LIB` set to the tracked fixture |
+| `make test` | `node --test pi-extensions/test/*.test.mjs .github/tests/*.test.mjs` with `ORCH_RELAY_LIB` set to the tracked fixture |
 | `make hooks` | `pre-commit install` for the pre-commit, commit-msg and pre-push stages |
 
 `make checks` is the default target. The same two pre-commit commands run in CI on every
@@ -244,5 +244,6 @@ each hook's environment, so the repository only records the pins.
 
 Add an upstream hook to `.pre-commit-config.yaml` and run `pre-commit autoupdate`. Only
 when no upstream hook exists, add a `repo: local` hook. Keep a one-line check as an inline
-`entry:`; put logic worth testing in `tools/` and put its tests in `pi-extensions/test/`, so
-pre-commit can run it and `make test` can prove it.
+`entry:`; put logic worth testing in `tools/` and put its tests in `.github/tests/`, so
+pre-commit can run it and `make test` can prove it. Tests for hooks, workflows and other
+git or GitHub plumbing live in `.github/tests/`, never under `pi-extensions/` or `tools/`.
