@@ -130,6 +130,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: write
     steps:
       # The trailer check below runs .github/scripts/check-commit-message.sh, so the
       # scripts have to be in the workspace. fetch-depth 0 brings the full history,
@@ -139,6 +140,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # Some tools append footer lines and session links to a PR body, and that cannot
+      # be turned off where the body is written, so remove them before the body is
+      # checked. A fork PR's token is read-only, so this step fails there. An edit made
+      # with GITHUB_TOKEN does not trigger a new run, so this does not loop.
+      - name: Clean the PR body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: .github/scripts/clean-pr-body.sh "$REPO" "$PR_NUMBER"
 
       - name: Check the PR title
         env:
@@ -162,9 +174,13 @@ jobs:
 
       - name: Check the PR title and body for AI credit
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          # The event payload still holds the body from before the cleaning step.
+          PR_BODY=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.body // ""')
           .github/scripts/check-commit-message.sh --text "$PR_TITLE"
           .github/scripts/check-commit-message.sh --text "$PR_BODY"
 
