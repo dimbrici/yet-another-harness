@@ -243,13 +243,6 @@ const countChange = (before, after) => (before === null ? `${after}` : `${before
 const crapLine = (r) => `- ${code(r.name)} in ${code(r.namespace)}: ${change(r.before, r.after)}`;
 const headLine = (r) => `- ${code(r.name)} in ${code(r.namespace)}: ${score(r.after)}`;
 
-// Without a base nothing is known to be new or gone: show the head's list alone.
-const compared = (before, headOnly, changes) => (before === null ? [headOnly] : changes);
-const crapGroups = (crap) =>
-  compared(crap.aboveBefore, ["Above the threshold", crap.regressions.map(headLine)], [
-    ["Regressions", crap.regressions.map(crapLine)],
-    ["Fixed", crap.fixed.map(crapLine)],
-  ]);
 const location = (side) => `${side.file}:${side["start-line"]}-${side["end-line"]}`;
 const pairLine = (p) =>
   `- ${code(location(p.left))} ↔ ${code(location(p.right))} score ${p.score} (${p.language})`;
@@ -259,15 +252,16 @@ const survivorLine = (s) => {
 };
 const uncoveredLine = (f) => `- ${code(f.file)} ${code(f.form)}: ${f.uncovered} uncovered`;
 
-const dryGroups = (dry) =>
-  compared(dry.countBefore, ["At or above the threshold", dry.added.map(pairLine)], [
-    ["New", dry.added.map(pairLine)],
-    ["Gone", dry.removed.map(pairLine)],
-  ]);
-
 function section(title, summary, groups) {
   const groupLines = ([label, lines]) => ["", `**${label}**`, ...orNone(lines)];
   return [`### ${title}`, "", summary, ...groups.flatMap(groupLines)];
+}
+
+// A section that compares head with base. Without a base nothing is known to be new
+// or gone, so the head's own list stands alone.
+function comparedSection({ title, count, before, after, headOnly, changes }) {
+  const groups = before === null ? [headOnly] : changes;
+  return section(title, `${count}: ${countChange(before, after)}`, groups);
 }
 
 function mutationSection(mutation) {
@@ -290,9 +284,29 @@ export function renderReport({ crap, dry, mutation, thresholds, notes = [] }) {
     "",
     "Report only: this check does not fail yet.",
     "",
-    ...section("CRAP", `Functions above ${thresholds.crap}: ${countChange(crap.aboveBefore, crap.aboveAfter)}`, crapGroups(crap)),
+    ...comparedSection({
+      title: "CRAP",
+      count: `Functions above ${thresholds.crap}`,
+      before: crap.aboveBefore,
+      after: crap.aboveAfter,
+      headOnly: ["Above the threshold", crap.regressions.map(headLine)],
+      changes: [
+        ["Regressions", crap.regressions.map(crapLine)],
+        ["Fixed", crap.fixed.map(crapLine)],
+      ],
+    }),
     "",
-    ...section("Duplication", `Pairs at or above ${thresholds.dry}: ${countChange(dry.countBefore, dry.countAfter)}`, dryGroups(dry)),
+    ...comparedSection({
+      title: "Duplication",
+      count: `Pairs at or above ${thresholds.dry}`,
+      before: dry.countBefore,
+      after: dry.countAfter,
+      headOnly: ["At or above the threshold", dry.added.map(pairLine)],
+      changes: [
+        ["New", dry.added.map(pairLine)],
+        ["Gone", dry.removed.map(pairLine)],
+      ],
+    }),
     "",
     ...mutationSection(mutation),
     ...notesSection(notes),
