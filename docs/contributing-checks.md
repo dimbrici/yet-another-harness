@@ -149,7 +149,10 @@ trailer lines reached `main`: three squash commits (`fbba10f`, `e8728d4`, `ef2a7
 14 of them. So the `pr-title` job in `.github/workflows/checks.yml` runs the guard's `--text`
 mode over `github.event.pull_request.title` and `github.event.pull_request.body` on every
 pull request. That is the layer that binds a squash merge, because GitHub uses the PR text
-as the squash commit message.
+as the squash commit message. Before that check, the job removes footer lines and session
+links from the PR body with `.github/scripts/clean-pr-body.sh`, because some tools append
+them and cannot be told not to. It then checks the current body, not the text in the event.
+The cleaning step needs a write token, so it fails on a pull request from a fork.
 
 What does not run where:
 
