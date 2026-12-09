@@ -147,7 +147,7 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit, pre-push]
-        entry: tools/check-branch-name.sh
+        entry: .github/scripts/check-branch-name.sh
 
       # The commit-msg stage is the only local place a message is seen before the
       # commit exists. Squash merges bypass it; the pull-request check covers those.
@@ -156,4 +156,4 @@ repos:
         language: system
         stages: [commit-msg]
         pass_filenames: true
-        entry: tools/check-commit-message.sh
+        entry: .github/scripts/check-commit-message.sh

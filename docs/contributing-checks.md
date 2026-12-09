@@ -4,7 +4,7 @@ Every check is a [pre-commit](https://pre-commit.com/) hook. Most come from upst
 repositories, pinned by tag; `pre-commit autoupdate` moves the pins. Three hooks are local
 because no upstream hook covers them: this repository's privacy rules, the extension test
 suite, and the commit-message guard. The first two are inline `entry:` commands; the guard
-is `tools/check-commit-message.sh`, tested beside the extension suite. Two hooks inspect
+is `.github/scripts/check-commit-message.sh`, tested beside the extension suite. Two hooks inspect
 commit messages instead of files; see [Commit messages](#commit-messages).
 
 ## Install
@@ -66,9 +66,9 @@ pull request, through the upstream `pre-commit/action`.
 | ruff | ruff-pre-commit | Python |
 | repo-privacy | local, inline grep | machine paths, personal email addresses, replaced customer names |
 | repo-tests | local, inline command, pre-push | `node --test` over the extension suite |
-| commit-message-guard | local, `tools/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing; the author, committer and signer are not an AI tool or agent |
+| commit-message-guard | local, `.github/scripts/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing; the author, committer and signer are not an AI tool or agent |
 | conventional-pre-commit | compilerla/conventional-pre-commit, commit-msg | the commit message follows Conventional Commits |
-| branch-name | local, `tools/check-branch-name.sh`, pre-commit and pre-push | the branch starts with a Conventional Commit type, such as `feat/` or `fix/` |
+| branch-name | local, `.github/scripts/check-branch-name.sh`, pre-commit and pre-push | the branch starts with a Conventional Commit type, such as `feat/` or `fix/` |
 
 No hook parses JavaScript or TypeScript on its own. The test suite loads those files for
 real, which is stronger evidence than a syntax check, so `repo-tests` covers them.
@@ -123,8 +123,8 @@ git prepares and fails the commit before the commit exists. The same script has 
 `--range A..B`, `--text` and `--identity` modes for scripts and audits:
 
 ```bash
-tools/check-commit-message.sh --range 7098405
-tools/check-commit-message.sh --identity 'dimbrici <43417646+dimbrici@users.noreply.github.com>'
+.github/scripts/check-commit-message.sh --range 7098405
+.github/scripts/check-commit-message.sh --identity 'dimbrici <43417646+dimbrici@users.noreply.github.com>'
 ```
 
 `--range` checks every commit in the range: its message, author, committer and signer. It
@@ -186,7 +186,7 @@ agent-chosen `claude/project-thread-xxxx`, is refused.
 
 Three layers apply the same rule:
 
-- **Local hook.** `branch-name` runs `tools/check-branch-name.sh` at the pre-commit stage on
+- **Local hook.** `branch-name` runs `.github/scripts/check-branch-name.sh` at the pre-commit stage on
   the current branch, and at the pre-push stage on the remote branch being pushed to, so
   `git push origin HEAD:claude/x` fails too. A detached HEAD passes. Rename a branch with
   `git branch -m <type>/<slug>`.
@@ -244,6 +244,7 @@ each hook's environment, so the repository only records the pins.
 
 Add an upstream hook to `.pre-commit-config.yaml` and run `pre-commit autoupdate`. Only
 when no upstream hook exists, add a `repo: local` hook. Keep a one-line check as an inline
-`entry:`; put logic worth testing in `tools/` and put its tests in `.github/tests/`, so
-pre-commit can run it and `make test` can prove it. Tests for hooks, workflows and other
-git or GitHub plumbing live in `.github/tests/`, never under `pi-extensions/` or `tools/`.
+`entry:`; put logic worth testing in `.github/scripts/` and its tests in `.github/tests/`, so
+pre-commit can run it and `make test` can prove it. Scripts and tests for hooks, workflows
+and other git or GitHub plumbing live under `.github/`, never under `pi-extensions/` or
+`tools/`, which hold the product code.

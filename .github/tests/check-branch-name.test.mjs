@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const guard = fileURLToPath(new URL('../../tools/check-branch-name.sh', import.meta.url));
+const guard = fileURLToPath(new URL('../scripts/check-branch-name.sh', import.meta.url));
 
 // The environment without the variable pre-commit sets at the pre-push stage, so a
 // developer pushing while the suite runs cannot change the outcome.
