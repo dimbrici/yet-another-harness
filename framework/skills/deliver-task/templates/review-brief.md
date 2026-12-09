@@ -1,6 +1,6 @@
-# REVIEW-BRIEF template (Planner-authored or direct → Reviewer)
+# review-brief template (Planner-authored or direct → Reviewer)
 
-Short, package-specific. The reviewer's standing rules — output criteria, finding classes, report sections, skill modes — live in `.planning/orch/agents/REVIEWER_AGENT.md`; this brief carries only the package variables. Written per `.planning/orch/workflows/templates/BRIEF_RULES.md`. Authorship, the gate and self-check, and defective-direct-brief handling follow `.planning/orch/workflows/EXECUTION_WORKFLOW.md`, Briefs.
+Short, package-specific. The reviewer's standing rules — output criteria, finding classes, report sections — live in `deliver-task`, Review (Reviewer standing rules); this brief carries only the package variables. Written per `.planning/orch/skills/deliver-task/templates/brief-rules.md`. Authorship, the gate and self-check, and defective-direct-brief handling follow `deliver-task`, Briefs.
 
 ## R1 — Package identity
 
@@ -19,20 +19,20 @@ Short, package-specific. The reviewer's standing rules — output criteria, find
 ## R4 — Report and marker
 
 - Report path.
-- Exact end-marker line: `REVIEW_COMPLETE: <ID> RESULT=<PASS|FAIL> REPORT=<path>`, or `REVIEW_INSUFFICIENT: <ID> REQUIRED_CAPABILITY=<capability> REASON=<reason> REPORT=<path>` per `REVIEWER_AGENT.md`.
+- Exact end-marker line: `REVIEW_COMPLETE: <ID> RESULT=<PASS|FAIL> REPORT=<path>`, or `REVIEW_INSUFFICIENT: <ID> REQUIRED_CAPABILITY=<capability> REASON=<reason> REPORT=<path>` per `deliver-task`, Markers (Reviewer).
 - Callback line to the Orchestrator.
 - Final message rule: the reviewer writes the review file at the report path, then ends its turn with a final message whose first line is the exact marker line, followed by a short summary pointing to the review file. The marker never appears only in the file. If blocked or asking a question, the reviewer ends the turn with a final message that says so.
 
 ## R5 — Pointers
 
-- `.planning/orch/agents/REVIEWER_AGENT.md` (standing review rules, RC1–RC12, report sections).
+- `deliver-task`, Review (Reviewer standing rules): standing review rules, RC1–RC12, report sections.
 - Review skill: `.planning/orch/skills/review-structure/SKILL.md`, diff mode.
-- Refactoring reviews additionally name the skills and modes listed in `REVIEWER_AGENT.md`.
+- Refactoring reviews additionally name the specific skill paths and modes (`brief-rules.md`).
 
-## FORBIDDEN in this brief (gate rejects; see BRIEF_RULES.md)
+## FORBIDDEN in this brief (gate rejects; see `brief-rules.md`)
 
 Routing/model/provider/family content; hand-typed commit hashes; verdict language or expected findings; refusal authority on routing/model grounds.
 
 ## Revision-cycle variant
 
-For a re-review, the Orchestrator dispatches via `CORRECTION-BRIEF-template.md`: the original review brief plus links to the recorded findings/reproductions, no new content.
+For a re-review, the Orchestrator dispatches via `fix-brief.md`: the original review brief plus links to the recorded findings/reproductions, no new content.

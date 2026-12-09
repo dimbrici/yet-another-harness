@@ -37,16 +37,16 @@ const PROJECT = '/tmp/yeah-map-project';
 test('table: declared shape, unique ids, and the four-plus-two-plus-one split', () => {
   const table = loadOwnedTable();
   assert.equal(TABLE_VERSION, 'yeah-owned-table/v1');
-  assert.equal(table.roots.length, 4);
+  assert.equal(table.roots.length, 3);
   assert.equal(table.files.length, 2);
   assert.equal(table.seeds.length, 1);
-  assert.ok(table.excluded.length >= 3, 'legacy, docs and README are declared excluded');
+  assert.ok(table.excluded.length >= 2, 'docs and README are declared excluded');
 
   const ids = [...table.roots.map((r) => r.id), ...table.files.map((f) => f.id), ...table.seeds.map((s) => s.id)];
   assert.equal(new Set(ids).size, ids.length, `duplicate id in ${ids.join(', ')}`);
 
   const rootIds = table.roots.map((root) => root.id);
-  assert.deepEqual(rootIds.sort(), ['agents', 'extensions', 'skills', 'workflows']);
+  assert.deepEqual(rootIds.sort(), ['agents', 'extensions', 'skills']);
   for (const root of table.roots) {
     assert.ok(root.selections.length > 0, `${root.id} declares at least one selection`);
     const ownedRel = root.id === 'extensions' ? '.pi/agent/' : '.planning/orch/';
@@ -79,7 +79,7 @@ test('destinations: every root, file and seed resolves under the home framework 
   assert.equal(frameworkHome, path.join(home, '.pi/agent/orch/framework'));
   const dests = destinationsFor(home);
 
-  assert.equal(dests.roots.length, 4);
+  assert.equal(dests.roots.length, 3);
   for (const root of dests.roots) {
     if (root.root.id === 'extensions') {
       assert.equal(root.destAbs, path.join(path.resolve(home), '.pi/agent/extensions'));

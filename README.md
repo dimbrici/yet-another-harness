@@ -97,7 +97,6 @@ Running the `.ts` sources directly (`node tools/yeah/cli.ts <verb>`, the test su
 The user floor for the released package stays `node >= 22`.
 
 - Source `framework/agents/` contains role instructions and replaceable routing assignments.
-- Source `framework/workflows/` contains the three workflow rules, current templates, and a historical template.
 - Source `framework/skills/` contains skills with supporting references, evaluations, and license material.
 - Source `framework/helpers/` contains four helper sources with installed-layout assumptions, plus the interim Herdr usage notes, not a source-layout launch command.
 - Source `pi-extensions/` contains versioned extensions; source `pi-extensions/lib/` contains their supporting library files. Installed copies are deployment output, not the source of truth.
@@ -119,9 +118,7 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 | Editable source or consumer location | Intended installed path or status |
 | --- | --- |
 | `framework/agents/**` | `.planning/orch/agents/**` |
-| `framework/workflows/*.md` | `.planning/orch/workflows/*.md` |
-| `framework/workflows/templates/**` | `.planning/orch/workflows/templates/**` |
-| `framework/workflows/legacy/REVIEWER-BRIEF-template.md` | Historical `.planning/workflow/REVIEWER-BRIEF-template.md`; legacy only |
+| `docs/legacy/REVIEWER-BRIEF-template.md` | Historical `.planning/workflow/REVIEWER-BRIEF-template.md`; legacy only |
 | `framework/skills/**` | `.planning/orch/skills/**` |
 | `framework/helpers/start-agent.sh` | `.planning/orch/agents/start-agent.sh` |
 | `framework/helpers/routing_lookup.py` | `.planning/orch/agents/routing_lookup.py` |
@@ -142,7 +139,7 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 | `.github/dependabot.yml` | Repository CI only; weekly Dependabot updates, with a 7-day cooldown, for npm devDependencies and GitHub Actions; excluded from runtime payload |
 | Consumer `.planning/**` | Excluded from this source project's runtime payload; consumer-owned |
 
-The legacy reviewer template does not replace the [current review template](framework/workflows/templates/REVIEW-BRIEF-template.md).
+The legacy reviewer template does not replace the [current review template](framework/skills/deliver-task/templates/review-brief.md).
 Excluding these supporting docs does not remove existing installed documentation or other legacy paths.
 Installed `start-agent.sh` expects `orchestrator-routing.yaml` and `routing_lookup.py` beside itself in installed `.planning/orch/agents/`.
 The relay helpers expect the installed framework's planning layout.

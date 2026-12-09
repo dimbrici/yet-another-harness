@@ -190,9 +190,9 @@ test('cli: check on a fresh home reports every root absent, exits drift, and wri
     assert.equal(run.code, EXIT_CODES.drift, run.stdout);
     const report = reportLines(run.stdout);
     assert.match(report[report.length - 1] ?? '', /^check: fail sha=[0-9a-f]{12} identity=current-ref exit=4$/);
-    // §3's owned roots: agents, workflows, skills, and the gated extensions root.
+    // §3's owned roots: agents, skills, and the gated extensions root.
     // The helper scripts are files inside the agents root, not a root of their own.
-    for (const id of ['agents', 'workflows', 'skills', 'extensions']) {
+    for (const id of ['agents', 'skills', 'extensions']) {
       assert.ok(
         report.some((line) => line.startsWith(`root ${id}: absent `)),
         `check names ${id} as absent`,

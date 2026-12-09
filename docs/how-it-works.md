@@ -24,13 +24,13 @@ The Decision Maker proposes a minor decision; one fresh Critic appends a critiqu
 Those two roles share the `deliberation` assignment and have no human contact or canonical-write authority.
 The Researcher supplies one read-only evidence brief per requested item; it does not decide.
 Decision-side pairs require fresh contexts, not different model families.
-Their procedures are in the [Decision Workflow](../framework/workflows/DECISION_WORKFLOW.md).
+Their procedures are in the [`settle-question` skill](../framework/skills/settle-question/SKILL.md).
 
 ## Choose one of three workflows
 
 Unresolved product or architecture questions use the Decision Workflow.
-Settled requirements use the [Execution Workflow](../framework/workflows/EXECUTION_WORKFLOW.md).
-A large, one-time structural change without a feature trigger uses the [Refactoring Workflow](../framework/workflows/REFACTORING_WORKFLOW.md).
+Settled requirements use the [`deliver-task` skill](../framework/skills/deliver-task/SKILL.md).
+A large, one-time structural change without a feature trigger uses the [Refactor variant of `deliver-task`](../framework/skills/deliver-task/SKILL.md).
 Refactoring needed by a feature stays within that feature's execution package.
 An unresolved design is a decision problem, not a reason to send work to a Planner.
 
@@ -73,7 +73,7 @@ Different permissions, ownership, security boundaries, objectives, or unresolved
 A Planner is required for multiple acceptance packages, cross-component work, or high consequences or coordination, including high risk.
 Otherwise, the Orchestrator may write direct task and review briefs for simple, quick, clear, bounded work.
 Small effort never overrides a Planner trigger.
-Both paths use [the brief checklist](../framework/workflows/templates/BRIEF_RULES.md).
+Both paths use [the brief checklist](../framework/skills/deliver-task/templates/brief-rules.md).
 The Orchestrator checks Planner-authored briefs without rewriting them; direct drafts receive its pre-dispatch self-check.
 A direct brief found deficient after that check goes to Planner rework, not an in-place patch or correction cycle.
 A Planner's specification doubt gets one clarification round with the Architect; a genuinely new decision returns to the Question Pool.
@@ -89,7 +89,7 @@ The Orchestrator can make one replacement review assignment within an existing r
 A correctable same-scope failure may enter a bounded correction loop.
 First, the Orchestrator records a concrete reproduction of every blocking finding; an unsupported finding cannot start a cycle.
 A cycle uses a fresh implementation assignment, then fresh independent review, limited to recorded blocking findings and direct consequences.
-The [correction template](../framework/workflows/templates/CORRECTION-BRIEF-template.md) links existing briefs, findings, and reproductions; it adds no instructions or scope.
+The [correction template](../framework/skills/deliver-task/templates/fix-brief.md) links existing briefs, findings, and reproductions; it adds no instructions or scope.
 Tests and invariants must not be weakened to obtain a passing result.
 The limit is three revision cycles, not a target.
 No progress, disagreement, changed scope or design, new ambiguity, the cap, or an irreversible next step stops the loop and escalates.

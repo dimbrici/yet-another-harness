@@ -118,7 +118,7 @@ test('materialize: stages exactly the payload, with payload hashes and file mode
   }
 });
 
-test('materialize: the payload excludes legacy, docs and README, and carries the seed apart from the roots', () => {
+test('materialize: the payload excludes docs and README, and carries the seed apart from the roots', () => {
   const root = tempDir('materialize-selection');
   try {
     const fx = makeRemote(root);
