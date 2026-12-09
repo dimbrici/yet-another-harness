@@ -17,15 +17,15 @@ Correction briefs inherit these rules: the original task brief plus links to the
 
 ## Review brief — required items
 
-Every review brief carries the package-specific variables only — standing review rules live in the `reviewer` role card:
+Every review brief carries the package-specific variables only — standing review rules live in `deliver-task`, Review (Reviewer standing rules):
 
-Package id; branch + base (never a commit hash); diff range; declared/owned vs protected files; contract rows; risk; report path and exact marker; pointers to the `reviewer` role card and the review skill (below). Which items apply is marked per brief; correction reviews reuse the original review brief plus finding links.
+Package id; branch + base (never a commit hash); diff range; declared/owned vs protected files; contract rows; risk; report path and exact marker; pointer to the review skill (below). Which items apply is marked per brief; correction reviews reuse the original review brief plus finding links.
 
-## Explicit skill and agent-doc paths (no auto-loading)
+## Explicit skill paths (no auto-loading)
 
 - Implementation briefs reference the code-quality skill: `~/.pi/agent/npm/node_modules/@firstpick/pi-skill-code-quality/skills/code-quality/SKILL.md` (a brief spells out the absolute path for its machine).
-- Reviewer briefs reference the independent review skill: `.planning/orch/skills/review-structure/SKILL.md`, diff mode, alongside the review requirements in the `reviewer` role card.
-- Refactor work names the specific skill paths and modes (`review-structure` diff vs discover vs boundaries mode, `refactor-code` only for an authorized executor assignment). Agent role boundaries live in the role cards: `planning`, `implementation`, `reviewer`.
+- Reviewer briefs reference the independent review skill: `.planning/orch/skills/review-structure/SKILL.md`, diff mode, alongside the review requirements in `deliver-task`, Review (Reviewer standing rules).
+- Refactor work names the specific skill paths and modes (`review-structure` diff vs discover vs boundaries mode, `refactor-code` only for an authorized executor assignment).
 
 ## Forbidden list (a brief containing any of these fails the gate)
 
@@ -33,7 +33,7 @@ Package id; branch + base (never a commit hash); diff range; declared/owned vs p
 - Hand-typed commit hashes. Pin capture is branch name + pasted command output, never retyped. The reviewer records the commit in its header; the Orchestrator compares it with the implementation report and stops on mismatch as baseline drift.
 - Verdict language or expected findings.
 - Refusal authority on routing/model grounds for any agent.
-- Overriding role-card invariants (executor worktree isolation, reviewer read-only).
+- Overriding role invariants (executor worktree isolation, reviewer read-only).
 
 ## Gate behavior
 

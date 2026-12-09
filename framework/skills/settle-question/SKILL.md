@@ -35,8 +35,6 @@ Decision Maker + Critic, one shared `deliberation` route, always dispatched toge
 
 Every artifact: (a) consistent with existing specs — at integration coherence across seams a per-item critic cannot see, not a repeat of the critic's spec-conflict pass; (b) correctly laned (no major smuggled through minor); (c) complete enough to integrate. For items citing a research brief, "complete enough to integrate" includes evidence traceability: every decision-grade claim traces to documented fact, reproducible command output, or an authorized external source — never to unlabelled model recall.
 
-Architect role, skills, ownership, and backlog responsibilities are defined once in the `architect` role card; this skill defines the decision work.
-
 ## Minor-lane conflict
 
 Agree → batch queue. Conflict + architectural → promote to major, architect's recorded opinion attached. Conflict + non-architectural → architect rules with recorded reasoning, onward to batch; human recourse is the batch veto only. Loop bound: one return per item, shared across conformance conflict and batch denial. Architectural items then promote through the major lane; non-architectural rulings then stand into the batch. A batch denial recycles once under the same rule; a repeated architectural conflict reaches the human through the major lane. If the single-return budget is already consumed at batch denial, an architectural item promotes through the major lane, and a denied non-architectural item is terminal (recorded DENIED) unless the human promotes it at their word. A denied item never earns a second return. Re-entry after a terminal denial is only as a new Question Pool item. Exactly one return per item.

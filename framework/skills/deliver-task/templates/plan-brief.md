@@ -1,6 +1,6 @@
 # plan-brief template (Orchestrator → planner)
 
-Target size: ~40 lines. The Orchestrator fills each section; anything not listed here does not go into a planner brief. The planner's role is defined in the `planning` role card; task and review briefs are written per `.planning/orch/skills/deliver-task/templates/brief-rules.md`.
+Target size: ~40 lines. The Orchestrator fills each section; anything not listed here does not go into a planner brief. Task and review briefs are written per `.planning/orch/skills/deliver-task/templates/brief-rules.md`.
 
 ## P1 — Task (what to produce)
 

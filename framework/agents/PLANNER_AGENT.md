@@ -21,8 +21,4 @@ Planning never changes decisions and never controls workers. The Planner does no
 
 ## Markers
 
-```text
-TASK_CONTRACT_READY: <ID> ARTIFACT=<path>
-```
-
-The marker line is the first line of the Planner's final message, followed by a short summary pointing to the artifact; the Orchestrator receives that message when the turn ends. If the Planner is blocked or has a question, it ends the turn with a final message that says so; it never stops silently.
+This role's markers and final-message rule are in `.planning/orch/skills/deliver-task/SKILL.md`, Markers (Planner).

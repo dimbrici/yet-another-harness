@@ -12,7 +12,7 @@ use only its own ring or an inner one* and today's directories ranked
 
 | measure | at start | after slice 2 | after slice 3 | after slice 4 | after slice 5 | target |
 | --- | --- | --- | --- | --- | --- | --- |
-| modules / reference edges | 34 / 121 | 30 / 120 | 28 / 102 | 28 / 103 | 21 / 55 (templates count inside `deliver-task`) | 26 / 59 |
+| modules / reference edges | 34 / 121 | 30 / 120 | 28 / 102 | 28 / 103 | 21 / 54 (templates count inside `deliver-task`) | 26 / 59 |
 | skills (incl. workflow docs) | 17 | 13 | 11 | 11 | 10 | **10** |
 | dependency-rule violations | **25** (workflow → role doc 11, template → role doc 10, `principle-never-block` → orchestrator/brief rules 2, `HERDR_USAGE.md` → helpers 2) | 24 | 24 | 18 (workflow or template → role doc 17, `orchestrator` → `herdr-usage` 1) | 1 (`orchestrator` → `herdr-usage`, slice 7b) | 0 |
 | two-way references (cycles) | **21**, of which 10 are role doc ↔ workflow or template | 21 | 19 (none between skills) | 19 (`house-rules` ↔ workflows 4, until slice 5) | 2 (`orchestrator` ↔ routing file, `start-agent` ↔ `routing_lookup`; slices 6–7) | 0 |
@@ -164,9 +164,12 @@ code-factory's Practice section collides with this framework's authority rules. 
    Text moved word for word; lifecycle steps keep their numbers 1–11 as `**Step N.**` paragraphs, because
    markdownlint rejects a numbered list that does not start at 1. The templates are
    `deliver-task/templates/` (`brief-rules`, `plan-brief`, `task-brief`, `review-brief`, `fix-brief`).
-   Every role-doc link in the harness skills and templates is now a role id ("the `reviewer` role card").
-   `house-rules` names no workflow any more; the routes moved to the `orchestrator` card. `deliver-task`
-   may name `settle-question`, never the reverse. The legacy reviewer template moved to `docs/legacy/`.
+   Harness skills and templates no longer point at role cards at all, by file or by id: what they
+   needed from the cards (the executor, reviewer and planner markers, the simplicity bar, the reviewer's
+   standing rules RC1–RC12, findings and report sections) moved into `deliver-task`, and the cards point
+   at it. `md_uml.py` now counts "the `x` role card" as an edge, so a pointer by id cannot hide.
+   `house-rules` names no workflow any more; the routes moved to the `orchestrator` card. The two
+   workflow skills do not name each other: unsettled work goes to "decision work", routed by the card. The legacy reviewer template moved to `docs/legacy/`.
    The installer (`tools/yeah/map.ts`) drops its `workflows` root and the selection options only it used;
    repo mode retires the old installed files, home mode leaves a stale `.planning/orch/workflows/` that
    can be deleted by hand.

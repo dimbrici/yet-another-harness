@@ -1,6 +1,6 @@
 # review-brief template (Planner-authored or direct → Reviewer)
 
-Short, package-specific. The reviewer's standing rules — output criteria, finding classes, report sections, skill modes — live in the `reviewer` role card; this brief carries only the package variables. Written per `.planning/orch/skills/deliver-task/templates/brief-rules.md`. Authorship, the gate and self-check, and defective-direct-brief handling follow `deliver-task`, Briefs.
+Short, package-specific. The reviewer's standing rules — output criteria, finding classes, report sections — live in `deliver-task`, Review (Reviewer standing rules); this brief carries only the package variables. Written per `.planning/orch/skills/deliver-task/templates/brief-rules.md`. Authorship, the gate and self-check, and defective-direct-brief handling follow `deliver-task`, Briefs.
 
 ## R1 — Package identity
 
@@ -19,15 +19,15 @@ Short, package-specific. The reviewer's standing rules — output criteria, find
 ## R4 — Report and marker
 
 - Report path.
-- Exact end-marker line: `REVIEW_COMPLETE: <ID> RESULT=<PASS|FAIL> REPORT=<path>`, or `REVIEW_INSUFFICIENT: <ID> REQUIRED_CAPABILITY=<capability> REASON=<reason> REPORT=<path>` per the `reviewer` role card.
+- Exact end-marker line: `REVIEW_COMPLETE: <ID> RESULT=<PASS|FAIL> REPORT=<path>`, or `REVIEW_INSUFFICIENT: <ID> REQUIRED_CAPABILITY=<capability> REASON=<reason> REPORT=<path>` per `deliver-task`, Markers (Reviewer).
 - Callback line to the Orchestrator.
 - Final message rule: the reviewer writes the review file at the report path, then ends its turn with a final message whose first line is the exact marker line, followed by a short summary pointing to the review file. The marker never appears only in the file. If blocked or asking a question, the reviewer ends the turn with a final message that says so.
 
 ## R5 — Pointers
 
-- The `reviewer` role card (standing review rules, RC1–RC12, report sections).
+- `deliver-task`, Review (Reviewer standing rules): standing review rules, RC1–RC12, report sections.
 - Review skill: `.planning/orch/skills/review-structure/SKILL.md`, diff mode.
-- Refactoring reviews additionally name the skills and modes listed in the `reviewer` role card.
+- Refactoring reviews additionally name the specific skill paths and modes (`brief-rules.md`).
 
 ## FORBIDDEN in this brief (gate rejects; see `brief-rules.md`)
 

@@ -19,7 +19,7 @@ These rules are shared by every role. Roles are named by id (`orchestrator`, `pl
 
 ## Role independence
 
-**Role independence.** No agent recursively delegates, approves its own work, or silently resolves product/architecture ambiguity. Planning is advisory — it never changes decisions or controls workers. Executor and Independent Reviewer duties are defined by the `implementation` and `reviewer` role cards. The family-separation invariant applies only to the executor/reviewer pair. Decision-side pairs separate by fresh context, never by family: the Orchestrator's dispatch check for those routes verifies a fresh agent, not a different family. Role and scope authority are model-independent: never dependent on which provider or model is routed. The Orchestrator accepts, blocks, or escalates; it does not turn a worker into its own reviewer.
+**Role independence.** No agent recursively delegates, approves its own work, or silently resolves product/architecture ambiguity. Planning is advisory — it never changes decisions or controls workers. The family-separation invariant applies only to the executor/reviewer pair. Decision-side pairs separate by fresh context, never by family: the Orchestrator's dispatch check for those routes verifies a fresh agent, not a different family. Role and scope authority are model-independent: never dependent on which provider or model is routed. The Orchestrator accepts, blocks, or escalates; it does not turn a worker into its own reviewer.
 
 ## Risk
 
@@ -60,7 +60,7 @@ Use lightweight states such as `PLANNING` (when Planner work is needed; see Clas
 
 ## Classify and route
 
-**Workflows (exact).** Unresolved product or architecture decisions follow the decision chain; settled work follows task execution; a large one-time refactor that is not triggered by a feature follows the refactor variant of task execution, which reuses the execution roles, review contract, ledger, and bounded correction loop. The `orchestrator` role card names the skill for each. The decision log is canonical only through the approved chain; reports and implementation artifacts cannot amend it. Brief construction — including mandatory explicit review-skill paths — is defined once with task execution (Briefs); briefs never assume skill auto-loading.
+**Workflows (exact).** Unresolved product or architecture decisions follow the decision chain; settled work follows task execution; a large one-time refactor that is not triggered by a feature follows the refactor variant of task execution, which reuses the execution roles, review contract, ledger, and bounded correction loop. The decision log is canonical only through the approved chain; reports and implementation artifacts cannot amend it. Brief construction — including mandatory explicit review-skill paths — is defined once with task execution (Briefs); briefs never assume skill auto-loading.
 
 First classify whether requirements and decisions are settled: unsettled product or architecture questions go to decision work; settled work goes to task execution. The Orchestrator judges each task. A **Planner is required** when any of these holds:
 

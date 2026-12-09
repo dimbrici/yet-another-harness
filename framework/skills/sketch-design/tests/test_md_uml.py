@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import md_uml  # noqa: E402
+import md_uml
 
 
 class RoleRefs(unittest.TestCase):

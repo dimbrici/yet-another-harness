@@ -24,15 +24,7 @@ Prefer the simplest maintainable solution that fully satisfies settled requireme
 
 ## Markers
 
-Every Executor report ends with exactly one marker defined here.
-
-- `IMPLEMENTATION_READY_FOR_REVIEW: <ID> REPORT=<path>` only when every contract item is implemented, committed, and reported, and nothing is blocked.
-- `IMPLEMENTATION_BLOCKED: <ID> REASON=<reason> REPORT=<path>` when implementation has started but cannot be completed.
-- `BRIEF_REJECTED: <ID> REASON=<reason> REPORT=<path>` for a contradictory or unimplementable brief, with evidence in the report.
-
-A blocked or rejected report must never end with the ready marker.
-
-The final message of the Executor's turn is what the Orchestrator receives. Its first line is the exact marker line, and the message is the report or a summary pointing to the report file at the brief's report path. The report file may end with the same marker, but the marker never appears only in the file. If the Executor is blocked or has a question, it ends the turn with a final message that says so; it never stops silently.
+This role's markers and final-message rule are in `.planning/orch/skills/deliver-task/SKILL.md`, Markers (Executor).
 
 ## Skills
 

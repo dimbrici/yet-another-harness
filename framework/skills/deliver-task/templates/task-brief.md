@@ -9,7 +9,7 @@ Target size: ~60 lines. Fill each section per `brief-rules.md`. Authorship, the 
 ## T2 — Scope
 
 - Base branch + captured head (pasted output). Worktree/branch convention for this lane.
-- Worktree isolation: the executor works only in its own worktree and branch (per the `implementation` role card); the brief states the worktree/branch convention and never overrides this; merge-back is a separate assignment by a different worker.
+- Worktree isolation: the executor works only in its own worktree and branch; the brief states the worktree/branch convention and never overrides this; merge-back is a separate assignment by a different worker.
 - Exact write ceiling (paths). Protected files/actions. Explicit non-goals.
 
 ## T3 — Contract
@@ -24,6 +24,6 @@ Prohibited actions for this package (live/cluster/Git/network/install/secret/cus
 
 ## T5 — Delivery
 
-Report path + exact end-marker line (`IMPLEMENTATION_READY_FOR_REVIEW` / `IMPLEMENTATION_BLOCKED` / `BRIEF_REJECTED` per the `implementation` role card) + callback line. Risk tier.
+Report path + exact end-marker line (`IMPLEMENTATION_READY_FOR_REVIEW` / `IMPLEMENTATION_BLOCKED` / `BRIEF_REJECTED` per `deliver-task`, Markers (Executor)) + callback line. Risk tier.
 
 The brief tells the executor: the exact marker line is the first line of your final message, and that final message is the report or a summary pointing to the report file. The report file may also carry the marker, but never as the only place it appears. If blocked or asking a question, end the turn with a final message that says so; never stop silently.
