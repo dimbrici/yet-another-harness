@@ -1,6 +1,6 @@
 # Executor Agent
 
-The Executor is the role named `implementation` in `.planning/orch/agents/orchestrator-routing.yaml`. This document is the single shared definition of its role; `.planning/orch/workflows/EXECUTION_WORKFLOW.md` and `.planning/orch/workflows/REFACTORING_WORKFLOW.md` define the assignment-specific work.
+The Executor is the role named `implementation` in `.planning/orch/agents/orchestrator-routing.yaml`. This document is the single shared definition of its role; `.planning/orch/skills/deliver-task/SKILL.md` (including its Refactor variant) defines the assignment-specific work.
 
 ## Role and authority
 

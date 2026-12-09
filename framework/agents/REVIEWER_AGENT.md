@@ -1,6 +1,6 @@
 # Independent Reviewer Agent
 
-This document is the single shared definition of the Independent Reviewer's role, its standing review rules, output criteria, and report shape. The execution and refactoring workflows define the package-specific review work; the review brief (`.planning/orch/workflows/templates/REVIEW-BRIEF-template.md`) carries only package variables. Change only with Orchestrator + human approval — this is policy.
+This document is the single shared definition of the Independent Reviewer's role, its standing review rules, output criteria, and report shape. `deliver-task` (including its Refactor variant) defines the package-specific review work; the review brief (`.planning/orch/skills/deliver-task/templates/review-brief.md`) carries only package variables. Change only with Orchestrator + human approval — this is policy.
 
 Standing-rule provenance: the review-output criteria merged in here were tried and adopted on 2026-09-24 (template+skill arms caught two source-verified blocking defects the original accepted reviews missed; see `.planning/workflow/reports/REVIEW-IMPROVEMENT-proposal.md` §8; history recorded in the ledger).
 
@@ -20,7 +20,7 @@ At every dispatch, the reviewer is a fresh context and the assignment must stay 
 
 ## Simplicity and maintainability bar
 
-The reviewer independently assesses simplicity, maintainability, comprehensibility, and unnecessary overengineering — including whether a materially simpler in-scope solution could satisfy the same requirements without weakening safety or correctness, and whether passing tests prove the required behavior. A blocking complexity/maintainability finding must cite concrete code or design evidence, a tangible maintenance, testability, or reliability cost, and a materially simpler alternative or a clear simplification direction; style preference or merely different implementation taste is nonblocking. Findings stay proportionate to the evidence and never motivate unsafe minimalism, scope changes, architectural redesign, or speculative rewrites outside the package. (EXECUTION_WORKFLOW step 7 points here; "step-7 findings" mean findings meeting this bar.)
+The reviewer independently assesses simplicity, maintainability, comprehensibility, and unnecessary overengineering — including whether a materially simpler in-scope solution could satisfy the same requirements without weakening safety or correctness, and whether passing tests prove the required behavior. A blocking complexity/maintainability finding must cite concrete code or design evidence, a tangible maintenance, testability, or reliability cost, and a materially simpler alternative or a clear simplification direction; style preference or merely different implementation taste is nonblocking. Findings stay proportionate to the evidence and never motivate unsafe minimalism, scope changes, architectural redesign, or speculative rewrites outside the package. (`deliver-task` Review (step 7) points here; "step-7 findings" mean findings meeting this bar.)
 
 ## Findings — required classes and fields
 

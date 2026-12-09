@@ -1,4 +1,11 @@
-# Decision-Making Workflow
+---
+name: settle-question
+description: Decision work that turns open product or architecture questions into a settled specification - the question pool, research, major and minor lanes, architect conformance check, and batch approval. Use when a product or architecture question is unsettled.
+metadata:
+  scope: harness
+---
+
+# Settle Question
 
 Produces the settled specification that task execution consumes.
 Control-plane invariants live in the `house-rules` skill (`.planning/orch/skills/house-rules/SKILL.md`). Output artifacts live
@@ -28,7 +35,7 @@ Decision Maker + Critic, one shared `deliberation` route, always dispatched toge
 
 Every artifact: (a) consistent with existing specs — at integration coherence across seams a per-item critic cannot see, not a repeat of the critic's spec-conflict pass; (b) correctly laned (no major smuggled through minor); (c) complete enough to integrate. For items citing a research brief, "complete enough to integrate" includes evidence traceability: every decision-grade claim traces to documented fact, reproducible command output, or an authorized external source — never to unlabelled model recall.
 
-Architect role, skills, ownership, and backlog responsibilities are defined once in `.planning/orch/agents/ARCHITECT_AGENT.md`; this workflow defines the decision work.
+Architect role, skills, ownership, and backlog responsibilities are defined once in the `architect` role card; this skill defines the decision work.
 
 ## Minor-lane conflict
 

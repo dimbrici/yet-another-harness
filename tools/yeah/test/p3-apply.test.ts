@@ -44,8 +44,8 @@ const EXPECTED_INSTALL = [
   `${ORCH}/relay-lib.sh`,
   `${ORCH}/relay-template.sh`,
   `${ORCH}/skills/brainstorming/SKILL.md`,
-  `${ORCH}/workflows/make-plan.md`,
-  `${ORCH}/workflows/templates/task.md`,
+  `${ORCH}/skills/make-plan/SKILL.md`,
+  `${ORCH}/skills/make-plan/templates/task.md`,
   '.pi/agent/extensions/alpha/index.ts',
   '.pi/agent/extensions/beta/index.ts',
 ];
@@ -66,8 +66,7 @@ test('install: writes exactly the owned content table, byte for byte, with the e
     assert.deepEqual(installed.sort(), [...EXPECTED_INSTALL].sort());
 
     for (const [source, fixture] of Object.entries(FIXTURE_TREE)) {
-      if (source === 'framework/workflows/notes.txt' || source.startsWith('docs/') || source === 'README.md') continue;
-      if (source.includes('/legacy/')) continue;
+      if (source.startsWith('docs/') || source === 'README.md') continue;
       // Match the whole tail below the payload's own base directory, never just the
       // basename: two extensions both end in `index.ts`. The helpers land under a
       // different destination directory per file, so they match on their basename.
@@ -153,7 +152,7 @@ test('install: a path the payload does not explain stops the run with exit 5 and
     // One stray file and one stray directory, both in framework-owned roots: the
     // extensions root was the only one the first implementation guarded.
     const strayFile = path.join(home, ORCH, 'agents/stray.md');
-    const strayDir = path.join(home, ORCH, 'workflows/my-templates');
+    const strayDir = path.join(home, ORCH, 'skills/my-skill');
     const strayNested = path.join(strayDir, 'mine.md');
     fs.writeFileSync(strayFile, '# not ours\n');
     fs.mkdirSync(strayDir, { recursive: true });
@@ -162,7 +161,7 @@ test('install: a path the payload does not explain stops the run with exit 5 and
     const run = runCli(args, env);
     assert.equal(run.code, EXIT_CODES.foreign, run.stdout);
     assert.match(run.stdout, /blocked \(foreign\): foreign path in .*agents: stray\.md/);
-    assert.match(run.stdout, /blocked \(foreign\): foreign path in .*workflows: my-templates/);
+    assert.match(run.stdout, /blocked \(foreign\): foreign path in .*skills: my-skill/);
     assert.match(run.stdout, /install: blocked .* exit=5/);
 
     // Nothing was deleted, and nothing was written into the owned roots either.
@@ -311,23 +310,23 @@ test('install: an aborted swap restores every swapped root and keeps the .old co
     assert.equal(runCli([...installArgs(fx, home, project), '--allow-extensions-root'], env).code, 0);
 
     const agentsDir = path.join(home, ORCH, 'agents');
-    const workflowsDir = path.join(home, ORCH, 'workflows');
+    const skillsDir = path.join(home, ORCH, 'skills');
     fs.writeFileSync(path.join(agentsDir, 'orchestrator.md'), '# edited agents\n');
-    fs.writeFileSync(path.join(workflowsDir, 'make-plan.md'), '# edited workflows\n');
+    fs.writeFileSync(path.join(skillsDir, 'make-plan/SKILL.md'), '# edited skills\n');
     const agentsBefore = hashTree(agentsDir);
-    const workflowsBefore = hashTree(workflowsDir);
+    const skillsBefore = hashTree(skillsDir);
     const homeBefore = hashTree(home);
 
-    // Order in the table puts agents before workflows: swap agents, then abort.
+    // Order in the table puts agents before skills: swap agents, then abort.
     const run = runCli([...installArgs(fx, home, project), '--fault', 'after-root:agents'], env);
     assert.equal(run.code, 7, `expected an apply exit, got ${run.code}: ${run.stdout}`);
     assert.match(run.stdout, /error \(apply\)/);
     assert.match(run.stdout, /\.old copies are kept/);
 
     assert.deepEqual(diffHashes(agentsBefore, hashTree(agentsDir)), [], 'the swapped root is back to its pre-run state');
-    assert.deepEqual(diffHashes(workflowsBefore, hashTree(workflowsDir)), []);
+    assert.deepEqual(diffHashes(skillsBefore, hashTree(skillsDir)), []);
     assert.equal(fs.readFileSync(path.join(agentsDir, 'orchestrator.md'), 'utf8'), '# edited agents\n');
-    assert.equal(fs.readFileSync(path.join(workflowsDir, 'make-plan.md'), 'utf8'), '# edited workflows\n');
+    assert.equal(fs.readFileSync(path.join(skillsDir, 'make-plan/SKILL.md'), 'utf8'), '# edited skills\n');
 
     const oldAgents = path.join(home, ORCH, 'agents.old');
     assert.ok(fs.existsSync(oldAgents), `${oldAgents} holds the pre-run state`);
@@ -556,7 +555,7 @@ test('install: a foreign path in any owned root blocks the run and deletes nothi
     const args = [...installArgs(fx, home, project), '--allow-extensions-root'];
     assert.equal(runCli(args, env).code, 0);
 
-    const strayTop = path.join(home, ORCH, 'workflows/scratch.md');
+    const strayTop = path.join(home, ORCH, 'skills/scratch.md');
     const strayNested = path.join(home, ORCH, 'agents/mine/notes.md');
     fs.writeFileSync(strayTop, '# mine\n');
     fs.mkdirSync(path.dirname(strayNested), { recursive: true });

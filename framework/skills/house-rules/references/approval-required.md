@@ -21,7 +21,7 @@ dependent work unconfirmed, finish what is not blocked, and return. See `house-r
 - Any file outside the scope named in the brief or request.
 - Any file you are not the sole writable owner of.
 - Overwriting or deleting a file you did not create, including a pre-existing or unexplained diff.
-- Editing policy: role documents, workflows, `BRIEF_RULES.md`, routing assignments that change invariants.
+- Editing policy: role documents, workflow skills, brief rules, routing assignments that change invariants.
 
 ### Git
 
