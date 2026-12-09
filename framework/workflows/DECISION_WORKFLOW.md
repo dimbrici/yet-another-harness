@@ -1,7 +1,7 @@
 # Decision-Making Workflow
 
 Produces the settled specification that task execution consumes.
-Control-plane invariants live in `.planning/orch/agents/ORCHESTRATOR_AGENT.md`. Output artifacts live
+Control-plane invariants live in the `house-rules` skill (`.planning/orch/skills/house-rules/SKILL.md`). Output artifacts live
 under repo-root `.planning/` (created if missing).
 
 ## Decision chain (exact)

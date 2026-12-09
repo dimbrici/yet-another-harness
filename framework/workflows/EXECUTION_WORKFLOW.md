@@ -1,7 +1,7 @@
 # Task Execution Workflow
 
 Settled work only. Unsettled questions go to `.planning/orch/workflows/DECISION_WORKFLOW.md` first.
-Control-plane invariants (authorization, routing, risk) live in `.planning/orch/agents/ORCHESTRATOR_AGENT.md`.
+Control-plane invariants (authorization, risk; routing stays in the Orchestrator role document) live in the `house-rules` skill (`.planning/orch/skills/house-rules/SKILL.md`).
 The Architect's shared role definition is `.planning/orch/agents/ARCHITECT_AGENT.md`; this workflow defines its work with the Planner and execution packages.
 Standalone, non-feature refactors — large one-time structural changes not triggered by a feature — follow
 `.planning/orch/workflows/REFACTORING_WORKFLOW.md`, which reuses this lifecycle's roles, review contract,
@@ -9,7 +9,7 @@ ledger, and correction loop.
 
 ## Planner (conditional)
 
-The Planner is required under `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, Classification and planning. Its role definition is `.planning/orch/agents/PLANNER_AGENT.md`. Authorship and defective-direct-brief rework follow Briefs below. The Orchestrator supplies intent and evidence pointers; the checklist is `.planning/orch/workflows/templates/BRIEF_RULES.md`.
+The Planner is required under `house-rules`, Classify and route. Its role definition is `.planning/orch/agents/PLANNER_AGENT.md`. Authorship and defective-direct-brief rework follow Briefs below. The Orchestrator supplies intent and evidence pointers; the checklist is `.planning/orch/workflows/templates/BRIEF_RULES.md`.
 
 The planner partitions the settled specification (`.planning/specs`, produced by the decision workflow) into acceptance packages (Acceptance package lifecycle, step 1): each package the smallest slice that is independently useful, testable, and reviewable — small enough for the assigned executor route to deliver, big enough to be worth a review. Executor capability constrains package granularity only, not acceptance criteria, risk tier, or evidence. Where granularity and risk conflict, risk and the settled spec win. It never lowers the acceptance bar, which is fixed by the settled spec. The planner records the breakdown in a plan report (working artifact under the reports convention, cross-linked by ID; never canonical), surfaces spec doubt instead of improvising, and never redesigns.
 
@@ -19,7 +19,7 @@ The planner partitions the settled specification (`.planning/specs`, produced by
 
 This section governs execution-lane task briefs and review briefs. It does not change the Planner-brief template (Orchestrator to Planner) or decision-side briefs. `.planning/orch/workflows/templates/BRIEF_RULES.md` is the single checklist: required items, explicit skill and agent-doc paths (no auto-loading is ever assumed), and the forbidden list. Templates: `.planning/orch/workflows/templates/TASK-BRIEF-template.md` and `REVIEW-BRIEF-template.md`.
 
-**Authorship.** When a trigger in `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, Classification and planning holds, the Planner authors the task brief and the review brief. Otherwise, for simple, quick, clear, bounded work, the Orchestrator may author a direct task brief and review brief. This residual option is not mandatory. Short duration or small effort never overrides a trigger. Direct briefs follow the same checklist; review briefs carry package variables only, never verdict language or expected findings.
+**Authorship.** When a trigger in `house-rules`, Classify and route holds, the Planner authors the task brief and the review brief. Otherwise, for simple, quick, clear, bounded work, the Orchestrator may author a direct task brief and review brief. This residual option is not mandatory. Short duration or small effort never overrides a trigger. Direct briefs follow the same checklist; review briefs carry package variables only, never verdict language or expected findings.
 
 **Gate.** The Orchestrator checks a Planner-authored brief against `BRIEF_RULES.md`. It passes the brief or rejects it back to the Planner with a reason; it never rewrites it. For a direct brief, the Orchestrator checks its own brief against the same checklist before dispatch. This self-check is checklist conformance, not acceptance of the work. Independent review of the work is unchanged.
 
@@ -98,4 +98,4 @@ Marker formats are defined in the documents for the agents that emit them: `.pla
 
 ## States and task ledger
 
-Execution states: `PLANNING` (when Planner work is needed; see `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, Classification and planning, and Briefs above), `READY`, `AUTHORIZED`, `IMPLEMENTING`, `READY_FOR_REVIEW`, `REVIEWING`, `ACCEPTED`, `AWAITING_INTEGRATION` (accepted, worktree branch not yet merged — the resting state of a `pending` merge), `INTEGRATED` (step 11 done), `BLOCKED`, `ESCALATED`. `ACCEPTED` alone is not a finished package: a worktree package is finished only at `INTEGRATED`. The Orchestrator keeps a lean task ledger in `.planning/ledger` — package, state, date, report link — recording every package state transition through to `INTEGRATED` (a worktree package is finished there, not at `ACCEPTED`). Only the Orchestrator writes it; all other roles read. It sits alongside the decision log and the spec artifact (`.planning/decisions`, `.planning/specs`) and never amends them. Decision-item transitions are recorded in the same ledger by item ID (decision doc, States).
+Execution states: `PLANNING` (when Planner work is needed; see `house-rules`, Classify and route, and Briefs above), `READY`, `AUTHORIZED`, `IMPLEMENTING`, `READY_FOR_REVIEW`, `REVIEWING`, `ACCEPTED`, `AWAITING_INTEGRATION` (accepted, worktree branch not yet merged — the resting state of a `pending` merge), `INTEGRATED` (step 11 done), `BLOCKED`, `ESCALATED`. `ACCEPTED` alone is not a finished package: a worktree package is finished only at `INTEGRATED`. The Orchestrator keeps a lean task ledger in `.planning/ledger` — package, state, date, report link — recording every package state transition through to `INTEGRATED` (a worktree package is finished there, not at `ACCEPTED`). Only the Orchestrator writes it; all other roles read. It sits alongside the decision log and the spec artifact (`.planning/decisions`, `.planning/specs`) and never amends them. Decision-item transitions are recorded in the same ledger by item ID (decision doc, States).

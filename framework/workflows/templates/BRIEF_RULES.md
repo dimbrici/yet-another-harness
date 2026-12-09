@@ -10,7 +10,7 @@ Every task brief (and every correction's original brief) carries exactly these i
 2. Writable/owned boundaries and protected files/actions.
 3. Acceptance checks and proportionate evidence.
 4. Prohibited actions.
-5. Risk tier (risk never selects a model; see `.planning/orch/agents/ORCHESTRATOR_AGENT.md`).
+5. Risk tier (risk never selects a model; see `house-rules`, Risk).
 6. Callback/report requirements (exact marker line, report path). The worker's final message is its report: the relay captures it when the turn ends, so the brief asks for the marker line inside that final message, not only in a report file.
 
 Correction briefs inherit these rules: the original task brief plus links to the recorded findings/reproductions, filled by the Orchestrator with no new content.

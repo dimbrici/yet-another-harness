@@ -6,7 +6,7 @@ The linked framework sources below own the rules, including qualifications that 
 
 ## Roles before procedures
 
-The [Orchestrator](../framework/agents/ORCHESTRATOR_AGENT.md) is the control plane: it classifies work, resolves dependencies, assigns workers, gathers evidence, and reports.
+The [Orchestrator](../framework/agents/ORCHESTRATOR_AGENT.md) is the control plane: it classifies work, resolves dependencies, assigns workers, gathers evidence, and reports. The rules every role shares are in the [house-rules skill](../framework/skills/house-rules/SKILL.md).
 It does not perform delegated repository edits, tests, Git mutations, or live-system actions.
 It owns the ledger and local `tsk` board, rather than delegating their state changes to relays.
 

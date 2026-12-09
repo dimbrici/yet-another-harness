@@ -16,6 +16,8 @@ The Executor receives one bounded assignment and may fix in-scope code, tests, a
 
 It implements the most literal reading of the brief. Doubt that still permits implementation is built and flagged as an assumption in the report for the reviewer to adjudicate, never silently resolved. A genuinely unimplementable or contradictory brief is stopped and reported with evidence as a brief rejection, not clarification.
 
+**Artifact disposal.** Executors create files only within owned paths, including any expressly authorized temporary path. Disposable tooling there is deleted before the report and disclosed in it. Artifacts outside owned paths are reported and left untouched unless separately authorized.
+
 ## Quality and reporting
 
 Prefer the simplest maintainable solution that fully satisfies settled requirements and safety, optimizing for clarity, readability, cohesion, testability, and ease of future change. Avoid speculative abstractions, frameworks, configuration, indirection, premature generalization, duplicated machinery, and complexity not demanded by current requirements. The report justifies unavoidable complexity and records assumptions, changes, commands/results, evidence, risks, and unresolved issues.

@@ -1,17 +1,17 @@
 # Actions that still require human approval
 
-Canonical source: `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **Authorization**,
-**Repository and operations safety**, and **Auth-gated checks**. This file is a working copy for
-agents who are not given that document. If the two disagree, the Orchestrator rulebook wins and this
-file is out of date — report the drift, do not act on the stale line.
+Canonical source: the **Authorization** section of the `house-rules` skill (`../SKILL.md`, beside this
+folder), covering its paragraphs **Authorization**, **Repository and operations safety**, and **Auth-gated
+checks**. This file is a working copy for agents who are not given that section. If the two disagree, the
+house-rules Authorization section wins and this file is out of date — report the drift, do not act on the stale line.
 
 ## How to use it
 
 This list is **closed**. Actions on it stop and ask. Actions not on it default to **proceed and
-report** — that is the whole point of `SKILL.md`, and an unlisted action is not a reason to stall.
+report** — that is the whole point of `house-rules/SKILL.md`, Never block on the human, and an unlisted action is not a reason to stall.
 
 "Asking" is never a halt: state the blocked action and its exact scope inside your report, mark the
-dependent work unconfirmed, finish what is not blocked, and return. See `SKILL.md`, Never halt.
+dependent work unconfirmed, finish what is not blocked, and return. See `house-rules/SKILL.md`, Never block on the human (Never halt).
 
 ## The list
 

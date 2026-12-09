@@ -6,7 +6,7 @@ The layout is computed by the Reladraw engine from placement sentences ("below X
 
 Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC** = `.planning/orch/workflows/EXECUTION_WORKFLOW.md`,
 **DEC** = `.planning/orch/workflows/DECISION_WORKFLOW.md`, **REF** = `.planning/orch/workflows/REFACTORING_WORKFLOW.md`,
-**HERDR** = `.planning/orch/agents/HERDR_USAGE.md`, **ROUTE** = `.planning/orch/agents/orchestrator-routing.yaml`.
+**HERDR** = `.planning/orch/agents/herdr-usage.md`, **ROUTE** = `.planning/orch/agents/orchestrator-routing.yaml`.
 
 ## Orchestrator and gates
 
