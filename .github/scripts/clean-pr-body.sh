@@ -1,7 +1,7 @@
 #!/bin/sh
 # Remove footer lines from a pull request body: credit lines, co-author trailers and
 # session links that some tools append to the body and that cannot be turned off where
-# the body is written. The pr-title job in checks.yml runs this before it checks the
+# the body is written. The pr-title job in pr-text.yml runs this before it checks the
 # body, so the text that reaches a squash merge is clean.
 #
 # The line patterns are the ones in check-commit-message.sh, plus the forms with

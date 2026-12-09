@@ -78,7 +78,7 @@ It keeps updating, and nothing ships until it merges.
 
 A squash merge uses the pull request title as the commit release-please reads.
 So titles must be Conventional Commits, for example `feat(yeah): add a verb` or `fix: handle a missing marker`.
-The `pr-title` job in `checks.yml` enforces this.
+The `pr-title` job in `pr-text.yml` enforces this.
 
 ## One-time setup
 
