@@ -4,9 +4,9 @@ Diagram: `workflows-overview.svg`. Source (the only thing edited by hand): `work
 Regenerate: `node ~/.pi/agent/skills/reladraw/dist/cli.js workflows-overview.reladraw -o workflows-overview.svg`
 The layout is computed by the Reladraw engine from placement sentences ("below X", "right of Y"). No coordinates are written by hand.
 
-Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC** = `.planning/orch/workflows/EXECUTION_WORKFLOW.md`,
-**DEC** = `.planning/orch/workflows/DECISION_WORKFLOW.md`, **REF** = `.planning/orch/workflows/REFACTORING_WORKFLOW.md`,
-**HERDR** = `.planning/orch/agents/HERDR_USAGE.md`, **ROUTE** = `.planning/orch/agents/orchestrator-routing.yaml`.
+Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC** = `.planning/orch/skills/deliver-task/SKILL.md`,
+**DEC** = `.planning/orch/skills/settle-question/SKILL.md`, **REF** = the Refactor variant of `.planning/orch/skills/deliver-task/SKILL.md`,
+**HERDR** = `.planning/orch/agents/herdr-usage.md`, **ROUTE** = `.planning/orch/agents/orchestrator-routing.yaml`.
 
 ## Orchestrator and gates
 
@@ -52,9 +52,9 @@ Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC*
 | Brief-path selector: Planner triggers outrank short duration or small effort | ORCH, Classification and planning owns the three triggers: multiple acceptance packages, cross-component work, high consequences or coordination (including HIGH risk). EXEC, Briefs owns the residual option and trigger precedence. Unresolved design goes to the decision workflow, not planning. |
 | Planner branch: advisory, partitions settled spec, authors task and review briefs when required | ORCH, Classification and planning; EXEC, Planner (conditional) and Briefs; ORCH, Role independence. |
 | Residual branch: Orchestrator MAY author direct task and review briefs; no mandatory Planner | EXEC, Briefs, Authorship. This branch is optional only after the triggers are excluded; it is not a shortcut for short work with a trigger. |
-| Both branches: one BRIEF_RULES checklist; Planner-authored gate or pre-dispatch direct self-check | EXEC, Briefs, Gate; `.planning/orch/workflows/templates/BRIEF_RULES.md`. The self-check is not acceptance; independent review remains unchanged. A failed draft self-check returns to Orchestrator drafting; unclear or unbounded work returns to the Planner trigger rule (EXEC, Briefs, Defective direct briefs). |
+| Both branches: one BRIEF_RULES checklist; Planner-authored gate or pre-dispatch direct self-check | EXEC, Briefs, Gate; `.planning/orch/skills/deliver-task/templates/brief-rules.md`. The self-check is not acceptance; independent review remains unchanged. A failed draft self-check returns to Orchestrator drafting; unclear or unbounded work returns to the Planner trigger rule (EXEC, Briefs, Defective direct briefs). |
 | Defect branch: direct brief deficient after self-check; no in-place patch; Planner rework and Orchestrator gate | EXEC, Briefs, Defective direct briefs. Executor rejection, a Reviewer finding traced to the brief, or Orchestrator discovery can each start it. The Orchestrator records the wrong call through its existing ledger responsibility. This is not a correction cycle. The return edge ends at Planner authorship and then the same gate. |
-| Correction briefs remain Orchestrator-filled and links-only | EXEC, Briefs, Correction exception and lifecycle step 9; `CORRECTION-BRIEF-template.md`. No new instructions, findings content, or scope. R1–R5 apply only to execution-lane task/review briefs, not Planner or decision-side briefs (EXEC, Briefs). |
+| Correction briefs remain Orchestrator-filled and links-only | EXEC, Briefs, Correction exception and lifecycle step 9; `fix-brief.md`. No new instructions, findings content, or scope. R1–R5 apply only to execution-lane task/review briefs, not Planner or decision-side briefs (EXEC, Briefs). |
 | Implementation agent: fresh, one bounded assignment, edits in scope, never reviews itself | EXEC:34 |
 | Independent Reviewer: fresh, read-only, different model family; PASS or FAIL, never repairs | ORCH:15; EXEC:56-57 |
 | PASS accepted by the Orchestrator completes the package; dependents unlock | EXEC:74 |

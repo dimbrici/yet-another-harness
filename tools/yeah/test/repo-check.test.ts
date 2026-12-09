@@ -53,8 +53,8 @@ test('check: a clean repository passes, and upstream moving ahead does not fail 
     assert.match(pass.stdout, /exit=0$/m);
 
     // Upstream gains a file and rewrites another: check still passes.
-    writeFrameworkFile(framework.repo, 'framework/workflows/make-plan.md', '# make plan v2\n');
-    writeFrameworkFile(framework.repo, 'framework/workflows/later.md', '# later\n');
+    writeFrameworkFile(framework.repo, 'framework/skills/make-plan/SKILL.md', '# make plan v2\n');
+    writeFrameworkFile(framework.repo, 'framework/skills/make-plan/later.md', '# later\n');
     framework.commit('upstream moves ahead');
 
     const after = runCli(repoArgs('check', project, framework.repo), cliEnv(home));
@@ -89,11 +89,11 @@ test('check: a missing claimed file and a missing record each fail with exit 4',
   try {
     const { project, framework } = initProject(root);
     const home = repoHome(root);
-    fs.rmSync(path.join(project, '.planning/orch/workflows/make-plan.md'));
+    fs.rmSync(path.join(project, '.planning/orch/skills/make-plan/SKILL.md'));
 
     const missingFile = runCli(repoArgs('check', project, framework.repo), cliEnv(home));
     assert.equal(missingFile.code, EXIT_CODES.drift, missingFile.stdout);
-    assert.match(missingFile.stdout, /^missing: \.planning\/orch\/workflows\/make-plan\.md$/m);
+    assert.match(missingFile.stdout, /^missing: \.planning\/orch\/skills\/make-plan\/SKILL\.md$/m);
 
     fs.rmSync(path.join(project, '.planning/orch/init-record.json'));
     const noRecord = runCli(repoArgs('check', project, framework.repo), cliEnv(home));

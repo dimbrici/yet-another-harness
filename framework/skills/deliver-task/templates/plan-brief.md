@@ -1,6 +1,6 @@
-# PLANNER-BRIEF template (Orchestrator → planner)
+# plan-brief template (Orchestrator → planner)
 
-Target size: ~40 lines. The Orchestrator fills each section; anything not listed here does not go into a planner brief. The planner's role is defined in `.planning/orch/agents/PLANNER_AGENT.md`; task and review briefs are written per `.planning/orch/workflows/templates/BRIEF_RULES.md`.
+Target size: ~40 lines. The Orchestrator fills each section; anything not listed here does not go into a planner brief. Task and review briefs are written per `.planning/orch/skills/deliver-task/templates/brief-rules.md`.
 
 ## P1 — Task (what to produce)
 
@@ -20,7 +20,7 @@ Target size: ~40 lines. The Orchestrator fills each section; anything not listed
 
 ## P4 — Contract shape to author
 
-- Acceptance-row families the brief must contain, proof bounds to set, interpreter/PATH lines, report gate + marker (first line of the worker's final message, per `BRIEF_RULES.md` item 6), callback line.
+- Acceptance-row families the brief must contain, proof bounds to set, interpreter/PATH lines, report gate + marker (first line of the worker's final message, per `brief-rules.md` item 6), callback line.
 
 ## FORBIDDEN in planner briefs (gate rejects; Orchestrator never rewrites)
 

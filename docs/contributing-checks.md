@@ -4,7 +4,7 @@ Every check is a [pre-commit](https://pre-commit.com/) hook. Most come from upst
 repositories, pinned by tag; `pre-commit autoupdate` moves the pins. Three hooks are local
 because no upstream hook covers them: this repository's privacy rules, the extension test
 suite, and the commit-message guard. The first two are inline `entry:` commands; the guard
-is `tools/check-commit-message.sh`, tested beside the extension suite. Two hooks inspect
+is `.github/scripts/check-commit-message.sh`, tested beside the extension suite. Two hooks inspect
 commit messages instead of files; see [Commit messages](#commit-messages).
 
 ## Install
@@ -40,9 +40,9 @@ The `Makefile` wraps the commands, so nobody has to remember paths or flags.
 | Target | Runs |
 | --- | --- |
 | `make checks` | `pre-commit run --all-files`, every hook on every file |
-| `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension test suite |
+| `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension suite and the `.github/tests/` suite |
 | `make fix` | the same hooks, which is where the autofix hooks live (whitespace, final newlines, Markdown) |
-| `make test` | `node --test pi-extensions/test/*.test.mjs .github/scripts/test/*.test.mjs` with `ORCH_RELAY_LIB` set to the tracked fixture |
+| `make test` | `node --test pi-extensions/test/*.test.mjs .github/tests/*.test.mjs` with `ORCH_RELAY_LIB` set to the tracked fixture |
 | `make hooks` | `pre-commit install` for the pre-commit, commit-msg and pre-push stages |
 
 `make checks` is the default target. The same two pre-commit commands run in CI on every
@@ -65,9 +65,10 @@ pull request, through the upstream `pre-commit/action`.
 | shellcheck | shellcheck-py | shell syntax and static analysis |
 | ruff | ruff-pre-commit | Python |
 | repo-privacy | local, inline grep | machine paths, personal email addresses, replaced customer names |
-| repo-tests | local, inline command, pre-push | `node --test` over the extension suite and `.github/scripts/test/` |
-| commit-message-guard | local, `tools/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing; the author, committer and signer are not an AI tool or agent |
+| repo-tests | local, inline command, pre-push | `node --test` over the extension suite |
+| commit-message-guard | local, `.github/scripts/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing; the author, committer and signer are not an AI tool or agent |
 | conventional-pre-commit | compilerla/conventional-pre-commit, commit-msg | the commit message follows Conventional Commits |
+| branch-name | local, `.github/scripts/check-branch-name.sh`, pre-commit and pre-push | the branch starts with a Conventional Commit type, such as `feat/` or `fix/` |
 
 No hook parses JavaScript or TypeScript on its own. The test suite loads those files for
 real, which is stronger evidence than a syntax check, so `repo-tests` covers them.
@@ -122,8 +123,8 @@ git prepares and fails the commit before the commit exists. The same script has 
 `--range A..B`, `--text` and `--identity` modes for scripts and audits:
 
 ```bash
-tools/check-commit-message.sh --range 7098405
-tools/check-commit-message.sh --identity 'dimbrici <43417646+dimbrici@users.noreply.github.com>'
+.github/scripts/check-commit-message.sh --range 7098405
+.github/scripts/check-commit-message.sh --identity 'dimbrici <43417646+dimbrici@users.noreply.github.com>'
 ```
 
 `--range` checks every commit in the range: its message, author, committer and signer. It
@@ -166,37 +167,54 @@ The local hook protects commits made in a clone with hooks installed. The pull-r
 protects the squash commit text. Neither one makes an unsafe message impossible if a
 contributor bypasses both.
 
-## Attribution on pull requests and comments
+## Branch names
 
-AI tools and cloud sessions append credit footers to pull request bodies, reviews and
-comments, and that cannot be switched off at the source. The `strip AI attribution` workflow
-(`.github/workflows/strip-ai-attribution.yml`) runs when one of those is opened, edited or
-posted. It re-reads the text, removes the attribution with `.github/scripts/strip-ai-attribution.sh`,
-writes the cleaned text back, and checks the stored result again.
+Every branch starts with a Conventional Commit type, a slash and a lowercase slug:
 
-The script removes whole lines that credit an AI tool, co-author trailers, session trailers,
-the robot emoji, claude.ai session and project links, and `claude-projects-attribution`
-comments. It also removes a horizontal rule left dangling at the end. It leaves other text
-alone, and running it twice gives the same output as running it once. `--check` exits 0 when
-`check-commit-message.sh --stdin` passes on the text:
-
-```bash
-.github/scripts/strip-ai-attribution.sh < body.md > cleaned.md
-.github/scripts/strip-ai-attribution.sh --check < cleaned.md
+```text
+feat/enforce-branch-names
+fix/relay-review-bugs
+docs/releasing
 ```
 
-The job fails, and says so in an annotation, when it cannot strip the text. A pull request
-from a fork gets a read-only token, so its edit fails and the failure is intended. The job
-also fails when another tool re-adds a footer after the edit. Its tests are in
-`.github/scripts/test/strip-ai-attribution.test.mjs`.
+The types are the commit types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`,
+`refactor`, `revert`, `style`, `test`. The slug is lowercase letters, digits, dots,
+underscores and hyphens, starts with a letter or digit, and may nest with single slashes
+(`feat/skills/slice-4`). `main`, Dependabot's `dependabot/...` branches and release-please's
+`release-please--...` branch are allowed as they are. Anything else, such as an
+agent-chosen `claude/project-thread-xxxx`, is refused.
 
-An edit made with `GITHUB_TOKEN` does not start another workflow run, so the workflow does not
-loop on its own edits. It uses `pull_request`, not `pull_request_target`, which zizmor flags.
+Three layers apply the same rule:
+
+- **Local hook.** `branch-name` runs `.github/scripts/check-branch-name.sh` at the pre-commit stage on
+  the current branch, and at the pre-push stage on the remote branch being pushed to, so
+  `git push origin HEAD:claude/x` fails too. A detached HEAD passes. Rename a branch with
+  `git branch -m <type>/<slug>`.
+- **Pull-request check.** The `pr-title` job in `.github/workflows/checks.yml` runs the same
+  script on the head branch, which catches a push made without hooks.
+- **Repository ruleset.** `.github/rulesets/branch-names.json` restricts branch creation on
+  GitHub to the allowed prefixes, with no bypass, so a push that creates any other branch
+  is refused by the server. Its patterns cannot check the slug, so the hook and the
+  pull-request check still matter. It only restricts creation: branches that already exist
+  keep working until they are renamed or deleted. A test checks that the file and the
+  script allow the same prefixes.
+
+GitHub does not read the ruleset file; an admin applies it once, and again after editing it:
+
+```bash
+# first time
+gh api -X POST repos/dimbrici/yet-another-harness/rulesets --input .github/rulesets/branch-names.json
+# after a change: find the id, then replace it
+gh api repos/dimbrici/yet-another-harness/rulesets --jq '.[] | select(.name == "branch-names") | .id'
+gh api -X PUT repos/dimbrici/yet-another-harness/rulesets/<id> --input .github/rulesets/branch-names.json
+```
 
 ## Configuration files
 
-- `.pre-commit-config.yaml` — the hooks and their pins, plus two inline local hooks and the
-  local commit-message guard.
+- `.pre-commit-config.yaml` — the hooks and their pins, plus two inline local hooks, the
+  local commit-message guard and the branch-name hook.
+- `.github/rulesets/branch-names.json` — the branch-creation ruleset, applied by hand (see
+  [Branch names](#branch-names)).
 - `.markdownlint.yaml` — long prose lines, deliberate repeat headings, embedded HTML and
   table pipe alignment are allowed; everything else must pass.
 
@@ -226,6 +244,7 @@ each hook's environment, so the repository only records the pins.
 
 Add an upstream hook to `.pre-commit-config.yaml` and run `pre-commit autoupdate`. Only
 when no upstream hook exists, add a `repo: local` hook. Keep a one-line check as an inline
-`entry:`; put logic worth testing in `tools/` and put its tests in `pi-extensions/test/` (logic used
-only by a workflow goes in `.github/scripts/`, tests in `.github/scripts/test/`), so
-pre-commit can run it and `make test` can prove it.
+`entry:`; put logic worth testing in `.github/scripts/` and its tests in `.github/tests/`, so
+pre-commit can run it and `make test` can prove it. Scripts and tests for hooks, workflows
+and other git or GitHub plumbing live under `.github/`, never under `pi-extensions/` or
+`tools/`, which hold the product code.

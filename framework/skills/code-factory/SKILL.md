@@ -166,3 +166,17 @@ Every time you are asked to make a change follow:
   `references/test-behavior-not-implementation.md`.
 * Before approving or implementing a non-trivial refactor or design change, apply the
   complexity gate in `references/anti-overengineering.md`. It may reject the change.
+
+## Name the Branch
+
+* Before the first commit, put the work on a branch named `<type>/<slug>`.
+* The type is the Conventional Commit type of the change the branch delivers: `feat`, `fix`,
+  `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `perf`, `style` or `revert`. Pick the
+  one the squash commit's title will carry.
+* The slug says what the task is, in two to five lowercase, hyphenated words a reviewer can
+  read without opening the branch: `feat/enforce-branch-names`, `fix/relay-turn-end-race`.
+* Never accept a generated or tool-chosen name (`claude/project-thread-x1y2`, `wip`,
+  `patch-1`, a session id, a date). If a harness created one, rename the branch with
+  `git branch -m <type>/<slug>` before pushing, and push to the new name.
+* The `branch-name` hook, the pull-request check and the repository ruleset refuse other
+  names; `docs/contributing-checks.md` (Branch names) has the full rule.

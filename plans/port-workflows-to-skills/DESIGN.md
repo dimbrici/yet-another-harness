@@ -1,6 +1,6 @@
 # Port the workflows to skills and wire them together
 
-Status: proposal. Nothing here is decided; per `.planning/orch/workflows/DECISION_WORKFLOW.md`
+Status: proposal. Nothing here is decided; per the `settle-question` skill (was `DECISION_WORKFLOW.md`)
 the adoption itself is decision work (one Question Pool item, or one per open question below).
 
 ## Problem, measured
@@ -10,14 +10,14 @@ skill names, role-card `skills:` lists) and hands the graph to uml-viewer. With 
 use only its own ring or an inner one* and today's directories ranked
 `skills < workflows < agents < helpers`:
 
-| measure | at start | after slice 2 | after slice 3 | target |
-| --- | --- | --- | --- | --- |
-| modules / reference edges | 34 / 121 | 30 / 120 | 28 / 102 | 26 / 59 |
-| skills (incl. workflow docs) | 17 | 13 | 11 | **10** |
-| dependency-rule violations | **25** (workflow → role doc 11, template → role doc 10, `principle-never-block` → orchestrator/brief rules 2, `HERDR_USAGE.md` → helpers 2) | 24 | 24 | 0 |
-| two-way references (cycles) | **21**, of which 10 are role doc ↔ workflow or template | 21 | 19 (none between skills) | 0 |
-| skills nothing uses | **5**: `code-factory` and all four `principle-*` | 1 (`principle-never-block-on-the-human`, slice 4) | 1 (same) | 0 |
-| skill paths in briefs | hand-written absolute paths, "never auto-loaded" | same | same | ids, resolved by code |
+| measure | at start | after slice 2 | after slice 3 | after slice 4 | after slice 5 | target |
+| --- | --- | --- | --- | --- | --- | --- |
+| modules / reference edges | 34 / 121 | 30 / 120 | 28 / 102 | 28 / 103 | 21 / 54 (templates count inside `deliver-task`) | 26 / 59 |
+| skills (incl. workflow docs) | 17 | 13 | 11 | 11 | 10 | **10** |
+| dependency-rule violations | **25** (workflow → role doc 11, template → role doc 10, `principle-never-block` → orchestrator/brief rules 2, `HERDR_USAGE.md` → helpers 2) | 24 | 24 | 18 (workflow or template → role doc 17, `orchestrator` → `herdr-usage` 1) | 1 (`orchestrator` → `herdr-usage`, slice 7b) | 0 |
+| two-way references (cycles) | **21**, of which 10 are role doc ↔ workflow or template | 21 | 19 (none between skills) | 19 (`house-rules` ↔ workflows 4, until slice 5) | 2 (`orchestrator` ↔ routing file, `start-agent` ↔ `routing_lookup`; slices 6–7) | 0 |
+| skills nothing uses | **5**: `code-factory` and all four `principle-*` | 1 (`principle-never-block-on-the-human`, slice 4) | 1 (same) | 0 | 0 | 0 |
+| skill paths in briefs | hand-written absolute paths, "never auto-loaded" | same | same | same | same | ids, resolved by code |
 
 Workflows and roles define each other (each says "defined once in the other"), templates reach up
 into role docs, and the principle skills (the T282 gap) bind to nothing.
@@ -44,7 +44,7 @@ Names are verb + object and say when to load the skill, except the hub.
 
 The merges remove the two cycles left inside the old skills directory
 (`architecture-audit ↔ modularity-review`, `refactoring-patterns ↔ safe-refactor`). Inside the portable
-ring the order is `code-factory` < `measure-code` < the rest: a skill names only skills inner to it, and
+ring the order is `code-factory` < `measure-code` < `sketch-design` < the rest: a skill names only skills inner to it, and
 a hand-off to a sibling (review → refactor, sketch → review) is the caller's routing, written in the role
 or workflow, not in the skill.
 
@@ -60,7 +60,8 @@ They never link a role card.
 | `deliver-task` | `EXECUTION_WORKFLOW.md` + `REFACTORING_WORKFLOW.md` (as the refactor variant) | Plan, Start, Review, Fix, Finish, Refactor variant, Markers. Owns `templates/`: `plan-brief`, `task-brief`, `review-brief`, `fix-brief`, `brief-rules`. |
 
 Naming roles by id removes 21 of the 25 violations and all 10 role ↔ workflow cycles; the other 4
-go when never-block moves into `house-rules` and `herdr-usage.md` moves to helpers.
+go when never-block moves into `house-rules` (done in slice 4) and the Herdr usage note is retired into
+the tools (slice 7b).
 
 ### 3. roles (`framework/roles/`, was `framework/agents/`)
 
@@ -143,12 +144,43 @@ code-factory's Practice section collides with this framework's authority rules. 
    `policy.example.json`). Role docs, workflows, templates (the legacy reviewer template too), README
    and `docs/how-it-works.md` name the new skills. `docs/workflows-overview.*` keep the old names and are
    redrawn in slice 8.
-4. **Extract `house-rules`** from `ORCHESTRATOR_AGENT.md` + never-block; the doc keeps role-only text.
-5. **Port the workflows** to `settle-question` / `deliver-task`; move and rename templates. Replace
-   every "defined in `X_AGENT.md`" with a role id. Old paths removed in the same slice.
+4. **Extract `house-rules`** — done: `framework/skills/house-rules/` holds Authorization, Role
+   independence, Risk, Evidence, Failures and recovery, Callbacks and markers, Ledger and states,
+   Classify and route, and Never block on the human, moved word for word from `ORCHESTRATOR_AGENT.md`
+   and the pstack principle (now `references/approval-required.md`, with `PROVENANCE.md`).
+   `ORCHESTRATOR_AGENT.md` keeps pre-pool exploration, the Architect pointer and Routing. Workflows,
+   `BRIEF_RULES.md` and the planner card point at `house-rules`. `orchdoc.ts` injects the role doc,
+   `house-rules/SKILL.md` and its approval list into the Orchestrator's prompt every turn, so the rules
+   are still delivered (the installed extension must be redeployed).
+   `HERDR_USAGE.md` is trimmed, by the human's choice, to `framework/helpers/herdr-usage.md` (installed
+   at `.planning/orch/agents/herdr-usage.md`): only the rules no tool enforces yet (tab and session
+   naming, closing empty tabs, the four-level sweep, panes that are not ours) plus relay facts
+   `orch-dispatch.md` does not state yet. Relays, lane state and the tool reference live only in
+   `orch-dispatch.md`; artifact disposal moved to the executor card. The one violation left by it,
+   `orchestrator` → `herdr-usage`, goes in slice 7b.
+5. **Port the workflows** — done: `DECISION_WORKFLOW.md` is `framework/skills/settle-question/`;
+   `EXECUTION_WORKFLOW.md` and `REFACTORING_WORKFLOW.md` are `framework/skills/deliver-task/` (sections Plan
+   with Package sizing, Briefs, Start, Review, Fix, Finish, States and task ledger, Markers, Refactor variant).
+   Text moved word for word; lifecycle steps keep their numbers 1–11 as `**Step N.**` paragraphs, because
+   markdownlint rejects a numbered list that does not start at 1. The templates are
+   `deliver-task/templates/` (`brief-rules`, `plan-brief`, `task-brief`, `review-brief`, `fix-brief`).
+   Harness skills and templates no longer point at role cards at all, by file or by id: what they
+   needed from the cards (the executor, reviewer and planner markers, the simplicity bar, the reviewer's
+   standing rules RC1–RC12, findings and report sections) moved into `deliver-task`, and the cards point
+   at it. `md_uml.py` now counts "the `x` role card" as an edge, so a pointer by id cannot hide.
+   `house-rules` names no workflow any more; the routes moved to the `orchestrator` card. The two
+   workflow skills do not name each other: unsettled work goes to "decision work", routed by the card. The legacy reviewer template moved to `docs/legacy/`.
+   The installer (`tools/yeah/map.ts`) drops its `workflows` root and the selection options only it used;
+   repo mode retires the old installed files, home mode leaves a stale `.planning/orch/workflows/` that
+   can be deleted by hand.
 6. **Role cards** — `framework/agents/` → `framework/roles/`, `skills:` front matter on the five
    cards, three new thin cards, `models.yaml`.
 7. **Dispatch wiring** — `resolve_skills.py` + `start-agent.sh`; `brief-rules` ids rule.
+   7b. **Retire `herdr-usage.md` into the tools** — `orch_dispatch` enforces the `<task> - <description>`
+   tab and `<task>_<role>` session names; `orch_stop` closes the tab once its last pane is gone; a sweep
+   tool (or `orch_status`) kills relays whose agent is gone, lists untracked reports in finished
+   worktrees, prunes worktrees, and skips labelled layout panes; the relay facts move into
+   `orch-dispatch.md`. Then the note is deleted.
 8. **Lever** — `check_scope.py` in `.pre-commit-config.yaml`; `yeah` map, README source-to-installed
    map, `docs/workflows-overview.*` updated.
 

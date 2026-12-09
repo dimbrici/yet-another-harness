@@ -112,10 +112,10 @@ test('inspect: corrupt and missing files inside an owned root are named, and the
   try {
     const env = prepare(root);
     const agents = env.expected.roots.find((entry) => entry.id === 'agents');
-    const workflows = env.expected.roots.find((entry) => entry.id === 'workflows');
-    assert.ok(agents !== undefined && workflows !== undefined);
+    const skills = env.expected.roots.find((entry) => entry.id === 'skills');
+    assert.ok(agents !== undefined && skills !== undefined);
     const orchestrator = agents.files.find((file) => file.rel === 'orchestrator.md');
-    const makePlan = workflows.files.find((file) => file.rel === 'make-plan.md');
+    const makePlan = skills.files.find((file) => file.rel === 'make-plan/SKILL.md');
     assert.ok(orchestrator !== undefined && makePlan !== undefined);
 
     fs.writeFileSync(orchestrator.destAbs, '# local edit\n');
@@ -123,21 +123,21 @@ test('inspect: corrupt and missing files inside an owned root are named, and the
 
     const report = inspect(env);
     const agentsCheck = report.roots.find((entry) => entry.id === 'agents');
-    const workflowsCheck = report.roots.find((entry) => entry.id === 'workflows');
+    const skillsCheck = report.roots.find((entry) => entry.id === 'skills');
     assert.equal(agentsCheck?.status, 'drift');
     assert.deepEqual(agentsCheck?.corrupt, ['orchestrator.md']);
-    assert.equal(workflowsCheck?.status, 'drift');
-    assert.deepEqual(workflowsCheck?.missing, ['make-plan.md']);
+    assert.equal(skillsCheck?.status, 'drift');
+    assert.deepEqual(skillsCheck?.missing, ['make-plan/SKILL.md']);
 
     const plan = planApply(report);
     assert.equal(plan.kind, 'replace');
     const replaceActions = plan.actions.filter((action) => action.kind === 'replace-root');
-    assert.deepEqual(replaceActions.map((action) => action.rootId).sort(), ['agents', 'workflows']);
+    assert.deepEqual(replaceActions.map((action) => action.rootId).sort(), ['agents', 'skills']);
 
     const check = formatCheck(report);
     assert.equal(check.exitCode, EXIT_CODES.drift);
     assert.ok(check.lines.some((line) => line.includes('orchestrator.md')), 'check names the corrupt file');
-    assert.ok(check.lines.some((line) => line.includes('make-plan.md')), 'check names the missing file');
+    assert.ok(check.lines.some((line) => line.includes('make-plan/SKILL.md')), 'check names the missing file');
   } finally {
     cleanup(root);
   }

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const guard = fileURLToPath(new URL('../../tools/check-commit-message.sh', import.meta.url));
+const guard = fileURLToPath(new URL('../scripts/check-commit-message.sh', import.meta.url));
 const robot = '\u{1F916}';
 const vendorAddress = ['noreply', 'anthropic.com'].join('@');
 const agentAddress = ['qp011', 'example.invalid'].join('@');

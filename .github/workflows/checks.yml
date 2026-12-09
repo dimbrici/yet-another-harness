@@ -124,14 +124,14 @@ jobs:
   # reads those messages to pick the next version and write CHANGELOG.md. The
   # commit-msg hook never sees that title, so check it here.
   pr-title:
-    name: PR title is a Conventional Commit
+    name: PR title and branch follow Conventional Commits
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
-      # The trailer check below runs tools/check-commit-message.sh, so the
+      # The trailer check below runs .github/scripts/check-commit-message.sh, so the
       # scripts have to be in the workspace. fetch-depth 0 brings the full history,
       # so the --range check below can read every commit of the pull request.
       - name: Check out
@@ -152,13 +152,21 @@ jobs:
             exit 1
           fi
 
+      # The head branch is named after a Conventional Commit type too. The same
+      # script runs as a local hook, and the repository ruleset in
+      # .github/rulesets/branch-names.json refuses to create other branches.
+      - name: Check the head branch name
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: .github/scripts/check-branch-name.sh "$HEAD_REF"
+
       - name: Check the PR title and body for AI credit
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          tools/check-commit-message.sh --text "$PR_TITLE"
-          tools/check-commit-message.sh --text "$PR_BODY"
+          .github/scripts/check-commit-message.sh --text "$PR_TITLE"
+          .github/scripts/check-commit-message.sh --text "$PR_BODY"
 
       # Squash merges take the PR text, but a merge or rebase keeps each commit's
       # message, author, committer and signer, so every commit is checked too.
@@ -167,4 +175,4 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          tools/check-commit-message.sh --range "$BASE_SHA..$HEAD_SHA"
+          .github/scripts/check-commit-message.sh --range "$BASE_SHA..$HEAD_SHA"

@@ -28,11 +28,26 @@ python3 md_uml.py ROOT --uml-viewer <uml-viewer> \
 
 `md_uml.py` (beside this file) adds a `framework` scanner: one module per skill directory or other file, the component taken from `metadata.scope` when declared and otherwise from the directory, and an edge for every literal reference (a file name, `skills/<name>`, a back-ticked skill name, a role card's `skills:` entry).
 
+Both scanners write the same IR JSON with `--ir`. `ir_to_mermaid.py` (beside this file) turns that IR into one Mermaid flowchart, for a PR body or any Markdown page that cannot embed the page:
+
+```bash
+python3 md_uml.py framework --uml-viewer <uml-viewer> --policy P.json --out /tmp/h.html --ir /tmp/head.json
+# optional, for --base-ir: scan the base revision the same way from a worktree
+git worktree add /tmp/basewt origin/main
+python3 md_uml.py /tmp/basewt/framework --uml-viewer <uml-viewer> --policy P.json --out /tmp/b.html --ir /tmp/base.json
+git worktree remove --force /tmp/basewt
+python3 ir_to_mermaid.py /tmp/head.json --base-ir /tmp/base.json --focus $(git diff --name-only origin/main)
+```
+
+For code, replace the first scan with `python3 <uml-viewer>/scripts/uml.py REPO --ir /tmp/head.json`. Flags: `--focus` takes repository paths and keeps the modules they name plus their direct neighbours; `--max-nodes` (default 25) drops neighbours first and says how many it left out; `--policy` overrides the levels stored in the IR. Edges that break the dependency rule are red and labelled `violates`; with `--base-ir`, new edges are labelled `new` and removed ones are dashed.
+
 ## Modes
 
 ### Map
 
 Draw today's structure. Rank `levels` from what the code is, inner first: pure rules and entities, then use cases and services, then frameworks, I/O, UI and composition roots. Read a few files of each component before ranking it, and state the ranking in one line so it can be corrected. Do not invent layers in the real diagram; a grouping that is not in the directories is a proposal. Report the components, the dependency flow, each violation as `from → to`, and any cycles.
+
+To put a map of a change into a PR or any Markdown page, use the Mermaid output of `ir_to_mermaid.py` (see "The engine"); the interactive page stays the place to explore.
 
 ### What-if
 

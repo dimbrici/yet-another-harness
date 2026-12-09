@@ -15,10 +15,9 @@ export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 export const CLI_PATH = path.join(REPO_ROOT, 'tools', 'yeah', 'cli.ts');
 
 // The fixture repository mirrors the shape the owned-path table cares about:
-// agents plus the seed routing file, workflows split between top-level markdown
-// and recursive templates, an excluded legacy directory, a non-markdown file at
-// the workflows top level, recursive skills, owned helper files, and two
-// extensions.
+// agents plus the seed routing file, recursive skills (a skill with a nested
+// templates directory), owned helper files, two extensions, and the excluded
+// docs/ and README.md.
 export type FixtureFile = { content: string; mode?: number };
 
 export const FIXTURE_TREE: Record<string, FixtureFile> = {
@@ -30,13 +29,12 @@ export const FIXTURE_TREE: Record<string, FixtureFile> = {
     content:
       'planning:\n  provider: fixture\n  model: fixture-models\nimplementation:\n  provider: fixture\n  model: fixture-model-i\n',
   },
-  'framework/workflows/make-plan.md': { content: '# make plan\n' },
-  'framework/workflows/notes.txt': { content: 'not markdown\n' },
-  'framework/workflows/templates/task.md': { content: '# task template\n' },
-  'framework/workflows/legacy/OLD-template.md': { content: 'legacy\n' },
   'framework/skills/brainstorming/SKILL.md': { content: '# brainstorming\n' },
+  'framework/skills/make-plan/SKILL.md': { content: '# make plan\n' },
+  'framework/skills/make-plan/templates/task.md': { content: '# task template\n' },
   'framework/helpers/start-agent.sh': { content: '#!/bin/sh\necho start\n', mode: 0o755 },
   'framework/helpers/routing_lookup.py': { content: 'print("route")\n' },
+  'framework/helpers/herdr-usage.md': { content: '# herdr usage\n' },
   'framework/helpers/relay-lib.sh': { content: '#!/bin/sh\nrelay() { :; }\n', mode: 0o755 },
   'framework/helpers/relay-template.sh': { content: '#!/bin/sh\ntemplate() { :; }\n', mode: 0o755 },
   'README.md': { content: '# readme\n' },
@@ -49,8 +47,6 @@ export const FIXTURE_TREE: Record<string, FixtureFile> = {
 export const EXCLUDED_FROM_PAYLOAD = [
   'README.md',
   'docs/guide.md',
-  'framework/workflows/legacy/OLD-template.md',
-  'framework/workflows/notes.txt',
 ];
 
 export const SEED_SOURCE = 'framework/agents/orchestrator-routing.yaml';
@@ -372,14 +368,15 @@ export const ROUTING_FILE = '.planning/orch/agents/orchestrator-routing.yaml';
 // special-cased).
 export const EXPECTED_INSTALLED = [
   '.planning/orch/agents/executor.md',
+  '.planning/orch/agents/herdr-usage.md',
   '.planning/orch/agents/orchestrator.md',
   '.planning/orch/agents/routing_lookup.py',
   '.planning/orch/agents/start-agent.sh',
   '.planning/orch/relay-lib.sh',
   '.planning/orch/relay-template.sh',
   '.planning/orch/skills/brainstorming/SKILL.md',
-  '.planning/orch/workflows/make-plan.md',
-  '.planning/orch/workflows/templates/task.md',
+  '.planning/orch/skills/make-plan/SKILL.md',
+  '.planning/orch/skills/make-plan/templates/task.md',
 ];
 
 // Installed files that arrive with the executable bit, as the source tree declares

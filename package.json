@@ -31,8 +31,7 @@
     "framework/helpers/routing_lookup.py",
     "framework/helpers/relay-lib.sh",
     "framework/helpers/relay-template.sh",
-    "framework/workflows/*.md",
-    "framework/workflows/templates/",
+    "framework/helpers/herdr-usage.md",
     "framework/skills/"
   ],
   "publishConfig": {
