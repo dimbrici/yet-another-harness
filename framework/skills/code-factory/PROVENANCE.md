@@ -13,7 +13,7 @@ Local changes to `SKILL.md`:
 - Front matter: `name` is `code-factory`, the slash-command trigger names `/code-factory`, and
   `metadata.scope: portable` is added.
 - A section after the marker `<!-- Local addition below; not upstream. -->` points to `LOCAL.md`
-  and `references/`.
+  and `references/`, and sets the branch-naming rule (Name the Branch).
 - A `markdownlint-disable MD025` comment right after the front matter, because the upstream body
   uses several top-level headings, and a blank line before the first list (the markdownlint fixer).
 
