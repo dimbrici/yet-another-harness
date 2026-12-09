@@ -68,6 +68,7 @@ pull request, through the upstream `pre-commit/action`.
 | repo-tests | local, inline command, pre-push | `node --test` over the extension suite |
 | commit-message-guard | local, `tools/check-commit-message.sh`, commit-msg | no AI credit lines and no co-author trailer in any casing; the author, committer and signer are not an AI tool or agent |
 | conventional-pre-commit | compilerla/conventional-pre-commit, commit-msg | the commit message follows Conventional Commits |
+| branch-name | local, `tools/check-branch-name.sh`, pre-commit and pre-push | the branch starts with a Conventional Commit type, such as `feat/` or `fix/` |
 
 No hook parses JavaScript or TypeScript on its own. The test suite loads those files for
 real, which is stronger evidence than a syntax check, so `repo-tests` covers them.
@@ -166,10 +167,54 @@ The local hook protects commits made in a clone with hooks installed. The pull-r
 protects the squash commit text. Neither one makes an unsafe message impossible if a
 contributor bypasses both.
 
+## Branch names
+
+Every branch starts with a Conventional Commit type, a slash and a lowercase slug:
+
+```text
+feat/enforce-branch-names
+fix/relay-review-bugs
+docs/releasing
+```
+
+The types are the commit types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`,
+`refactor`, `revert`, `style`, `test`. The slug is lowercase letters, digits, dots,
+underscores and hyphens, starts with a letter or digit, and may nest with single slashes
+(`feat/skills/slice-4`). `main`, Dependabot's `dependabot/...` branches and release-please's
+`release-please--...` branch are allowed as they are. Anything else, such as an
+agent-chosen `claude/project-thread-xxxx`, is refused.
+
+Three layers apply the same rule:
+
+- **Local hook.** `branch-name` runs `tools/check-branch-name.sh` at the pre-commit stage on
+  the current branch, and at the pre-push stage on the remote branch being pushed to, so
+  `git push origin HEAD:claude/x` fails too. A detached HEAD passes. Rename a branch with
+  `git branch -m <type>/<slug>`.
+- **Pull-request check.** The `pr-title` job in `.github/workflows/checks.yml` runs the same
+  script on the head branch, which catches a push made without hooks.
+- **Repository ruleset.** `.github/rulesets/branch-names.json` restricts branch creation on
+  GitHub to the allowed prefixes, with no bypass, so a push that creates any other branch
+  is refused by the server. Its patterns cannot check the slug, so the hook and the
+  pull-request check still matter. It only restricts creation: branches that already exist
+  keep working until they are renamed or deleted. A test checks that the file and the
+  script allow the same prefixes.
+
+GitHub does not read the ruleset file; an admin applies it once, and again after editing it:
+
+```bash
+# first time
+gh api -X POST repos/dimbrici/yet-another-harness/rulesets --input .github/rulesets/branch-names.json
+# after a change: find the id, then replace it
+gh api repos/dimbrici/yet-another-harness/rulesets --jq '.[] | select(.name == "branch-names") | .id'
+gh api -X PUT repos/dimbrici/yet-another-harness/rulesets/<id> --input .github/rulesets/branch-names.json
+```
+
 ## Configuration files
 
-- `.pre-commit-config.yaml` — the hooks and their pins, plus two inline local hooks and the
-  local commit-message guard.
+- `.pre-commit-config.yaml` — the hooks and their pins, plus two inline local hooks, the
+  local commit-message guard and the branch-name hook.
+- `.github/rulesets/branch-names.json` — the branch-creation ruleset, applied by hand (see
+  [Branch names](#branch-names)).
 - `.markdownlint.yaml` — long prose lines, deliberate repeat headings, embedded HTML and
   table pipe alignment are allowed; everything else must pass.
 

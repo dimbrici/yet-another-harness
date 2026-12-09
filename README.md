@@ -70,6 +70,7 @@ The release PR is opened with `GITHUB_TOKEN`, so `checks.yml` does not run on it
 If branch protection on `main` ever requires status checks, the release PR will need them run another way (a PAT or GitHub App token for release-please), because checks do not run on it.
 If the tarball job fails, re-run that job, or run the workflow by hand (`workflow_dispatch`) with the release tag to rebuild and re-attach the tarball.
 Pull request titles must be Conventional Commits too, because a squash merge uses the title as the commit release-please reads; the `pr-title` check in `checks.yml` enforces this.
+Branch names start with a Conventional Commit type (`feat/`, `fix/`, ...); a local hook, the same check and a repository ruleset enforce it (see [docs/contributing-checks.md](docs/contributing-checks.md#branch-names)).
 One-time repository setting: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" must be on, or release-please cannot open its release PR.
 Full guide: [docs/releasing.md](docs/releasing.md).
 

@@ -124,7 +124,7 @@ jobs:
   # reads those messages to pick the next version and write CHANGELOG.md. The
   # commit-msg hook never sees that title, so check it here.
   pr-title:
-    name: PR title is a Conventional Commit
+    name: PR title and branch follow Conventional Commits
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -151,6 +151,14 @@ jobs:
             echo "::error::PR title is not a Conventional Commit (type(scope)!: subject): $TITLE"
             exit 1
           fi
+
+      # The head branch is named after a Conventional Commit type too. The same
+      # script runs as a local hook, and the repository ruleset in
+      # .github/rulesets/branch-names.json refuses to create other branches.
+      - name: Check the head branch name
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: tools/check-branch-name.sh "$HEAD_REF"
 
       - name: Check the PR title and body for AI credit
         env:

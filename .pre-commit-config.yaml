@@ -10,9 +10,9 @@
 # check on the message itself. `run --all-files` never reaches it (see
 # docs/contributing-checks.md).
 #
-# The two `repo: local` hooks at the bottom exist because no upstream hook covers them:
-# this repository's public-repository privacy rules, and the extension test suite. Both
-# are inline entries, so the repository carries no runner of its own.
+# The `repo: local` hooks at the bottom exist because no upstream hook covers them:
+# this repository's public-repository privacy rules, the extension test suite, the branch
+# name rule and the commit-message guard.
 minimum_pre_commit_version: "3.0.0"
 # A plain `pre-commit install` installs only the pre-commit stage. Listing the three
 # stages here makes it install the commit-msg guard and the pre-push tests too, so a
@@ -136,6 +136,17 @@ repos:
         entry: >-
           bash -c 'ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh
           exec node --test --test-timeout=60000 pi-extensions/test/*.test.mjs'
+
+      # Branch names start with a Conventional Commit type (feat/, fix/, ...). At the
+      # pre-commit stage this checks the current branch; at the pre-push stage, the
+      # remote branch being pushed to. CI and a repository ruleset apply the same rule.
+      - id: branch-name
+        name: branch name starts with a Conventional Commit type
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit, pre-push]
+        entry: tools/check-branch-name.sh
 
       # The commit-msg stage is the only local place a message is seen before the
       # commit exists. Squash merges bypass it; the pull-request check covers those.
