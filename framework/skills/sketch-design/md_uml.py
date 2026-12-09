@@ -10,7 +10,8 @@ adds one scanner, "framework", and hands the result to uml-viewer's own build():
   members = level-2 Markdown headings, YAML top-level keys, shell/Python functions,
             and the files folded into a skill directory
   edge    = a literal reference to another module: its file name, `skills/<name>`,
-            a back-ticked skill name, or an entry of a role card's `skills:` list
+            a back-ticked skill name, an entry of a role card's `skills:` list, or a role card
+            named by id (a back-ticked role id followed by "role card")
 
 Usage:
   python3 <sketch-design>/md_uml.py ROOT --uml-viewer DIR --policy P.json --out O.html [--ir IR.json] [--title T]
@@ -41,6 +42,27 @@ def fm_list(fm, key):
         return []
     return [re.sub(r"\s+#.*$", "", ln.split("-", 1)[1]).strip().split("#")[0].strip()
             for ln in m.group(1).splitlines() if ln.strip()]
+
+
+ROLE_CARD_RE = re.compile(r"((?:`[\w-]+`(?:,\s*|\s+and\s+|,\s+and\s+)?)+)\s+role cards?\b")
+
+
+def role_refs(text):
+    """Role ids a text points at as role cards: back-ticked ids, listed, then "role card(s)"."""
+    ids = set()
+    for m in ROLE_CARD_RE.finditer(text):
+        ids.update(re.findall(r"`([\w-]+)`", m.group(1)))
+    return ids
+
+
+def role_ids(name, text):
+    """Ids a role card answers to: its file name, its front-matter `role:`, a "role named `x`"."""
+    ids = {name}
+    role = fm_value(front_matter(text), "role")
+    if role:
+        ids.add(role)
+    ids.update(re.findall(r"role named `([\w-]+)`", text))
+    return ids
 
 
 def slug(name):
@@ -74,11 +96,12 @@ def scan(root, walker):
     res = scanners.Result()
     modules = {}  # module id -> {file, texts:[(rel,text)], stereotype}
     tokens = {}   # reference token -> module id
+    roles = {}    # role id -> role card module id
 
     for absf, rel in walker.files(EXTS):
         rel = rel.replace(os.sep, "/")
         base = os.path.basename(rel)
-        if base in SKIP_FILES or "/evals/" in rel:
+        if base in SKIP_FILES or "/evals/" in rel or "/tests/" in rel:
             continue
         with open(absf, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
@@ -113,6 +136,9 @@ def scan(root, walker):
             stereo = "template"
         modules[mid] = {"file": rel, "texts": [(rel, text)], "stereotype": stereo, "name": name}
         tokens[base] = mid
+        if stereo == "role":
+            for rid in role_ids(name, text):
+                roles[rid] = mid
 
     tok_re = {t: re.compile(r"(?<![\w-])" + re.escape(t) + r"(?![\w-])") for t in tokens if t[0] != "\x00"}
     for mid, mod in modules.items():
@@ -125,6 +151,11 @@ def scan(root, walker):
             for t, rx in tok_re.items():
                 tgt = tokens[t]
                 if tgt != mid and tgt not in seen and rx.search(text):
+                    seen.add(tgt)
+                    res.edge(mid, tgt)
+            for rid in role_refs(text):
+                tgt = roles.get(rid)
+                if tgt and tgt != mid and tgt not in seen:
                     seen.add(tgt)
                     res.edge(mid, tgt)
             for entry in fm_list(front_matter(text), "skills"):
