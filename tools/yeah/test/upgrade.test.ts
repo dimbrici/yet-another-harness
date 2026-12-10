@@ -18,17 +18,79 @@ import {
   tarballUrlFor,
   type FetchLike,
   type RunNpm,
+  type UpgradeContext,
 } from '../upgrade.ts';
 import { EXIT_CODES, YeahError, type RunResult } from '../util.ts';
 import { cleanup, cliEnv, runCli, tempDir } from './fixture.ts';
 
-function assertYeahError(fn: () => unknown, kind: string, pattern: RegExp): void {
-  assert.throws(fn, (error: unknown) => {
+const REPO_BASE = 'https://github.com/dimbrici/yet-another-harness';
+
+function matchesYeahError(kind: string, pattern: RegExp) {
+  return (error: unknown): boolean => {
     assert.ok(error instanceof YeahError, `expected YeahError, got ${String(error)}`);
     assert.equal(error.kind, kind);
     assert.match(error.message, pattern);
     return true;
-  });
+  };
+}
+
+function assertYeahError(fn: () => unknown, kind: string, pattern: RegExp): void {
+  assert.throws(fn, matchesYeahError(kind, pattern));
+}
+
+function assertYeahRejects(fn: () => Promise<unknown>, kind: string, pattern: RegExp): Promise<void> {
+  return assert.rejects(fn, matchesYeahError(kind, pattern));
+}
+
+function fakeFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>): FetchLike {
+  return async (url, init) => handler(url, init);
+}
+
+function redirectFetch(location: string): FetchLike {
+  return fakeFetch(() => new Response(null, { status: 302, headers: { location } }));
+}
+
+function okNpm(stdout = '11.0.0\n'): RunResult {
+  return { code: 0, stdout, stderr: '', command: 'npm' };
+}
+
+function makeGlobalInstall(
+  root: string,
+  version: string,
+  shortSha: string | null = 'aaaaaaaaaaaa',
+  repository = `git+${REPO_BASE}.git`,
+): { prefix: string; pkgRoot: string } {
+  const prefix = path.join(root, 'prefix');
+  const pkgRoot = path.join(prefix, 'lib', 'node_modules', '@dimbrici', 'yeah');
+  fs.mkdirSync(pkgRoot, { recursive: true });
+  fs.writeFileSync(
+    path.join(pkgRoot, 'package.json'),
+    `${JSON.stringify({ name: '@dimbrici/yeah', version, repository: { type: 'git', url: repository } }, null, 2)}\n`,
+  );
+  if (shortSha !== null) {
+    fs.writeFileSync(
+      path.join(pkgRoot, '.yeah-framework.json'),
+      `${JSON.stringify({ schemaVersion: 1, sha: shortSha.padEnd(40, '0'), shortSha }, null, 2)}\n`,
+    );
+  }
+  return { prefix, pkgRoot };
+}
+
+function upgradeContext(
+  packageRoot: string,
+  overrides: Partial<UpgradeContext> = {},
+): UpgradeContext {
+  return {
+    packageRoot,
+    packageName: '@dimbrici/yeah',
+    target: { kind: 'latest' },
+    dryRun: false,
+    force: false,
+    sink: () => {},
+    runNpm: () => okNpm(),
+    platform: 'darwin',
+    ...overrides,
+  };
 }
 
 test('parseTargetVersion normalizes bare and v-prefixed versions and rejects malformed input', () => {
@@ -43,31 +105,25 @@ test('parseTargetVersion normalizes bare and v-prefixed versions and rejects mal
 });
 
 test('parseReleaseBaseUrl extracts clean release base URL from repository field', () => {
-  assert.equal(
-    parseReleaseBaseUrl({ type: 'git', url: 'git+https://github.com/dimbrici/yet-another-harness.git' }),
-    'https://github.com/dimbrici/yet-another-harness',
-  );
-  assert.equal(
-    parseReleaseBaseUrl('https://github.com/dimbrici/yet-another-harness/'),
-    'https://github.com/dimbrici/yet-another-harness',
-  );
+  assert.equal(parseReleaseBaseUrl({ type: 'git', url: `git+${REPO_BASE}.git` }), REPO_BASE);
+  assert.equal(parseReleaseBaseUrl(`${REPO_BASE}/`), REPO_BASE);
   assert.equal(
     parseReleaseBaseUrl('http://127.0.0.1:4321/dimbrici/yet-another-harness.git'),
     'http://127.0.0.1:4321/dimbrici/yet-another-harness',
   );
-  assert.equal(
-    parseReleaseBaseUrl('http://localhost:8080/repo'),
-    'http://localhost:8080/repo',
-  );
+  assert.equal(parseReleaseBaseUrl('http://localhost:8080/repo'), 'http://localhost:8080/repo');
 
   assertYeahError(() => parseReleaseBaseUrl(undefined), 'prerequisite', /repository/);
   assertYeahError(() => parseReleaseBaseUrl(''), 'prerequisite', /repository/);
+  assertYeahError(() => parseReleaseBaseUrl('not a url'), 'prerequisite', /invalid repository URL/);
   assertYeahError(() => parseReleaseBaseUrl('ssh://git@example.com/a/b.git'), 'prerequisite', /https/);
   assertYeahError(() => parseReleaseBaseUrl('http://example.com/a/b'), 'prerequisite', /https/);
 });
 
-test('compareSemver orders core versions and prereleases correctly', () => {
+test('compareSemver orders core versions and prereleases in both directions', () => {
   assert.equal(compareSemver('0.1.0', '0.1.0'), 0);
+  assert.equal(compareSemver('0.1.0', '0.1.1'), -1);
+  assert.equal(compareSemver('0.1.2', '0.1.1'), 1);
   assert.equal(compareSemver('0.1.0', '0.2.0'), -1);
   assert.equal(compareSemver('0.10.0', '0.2.0'), 1);
   assert.equal(compareSemver('1.0.0', '0.99.99'), 1);
@@ -76,8 +132,14 @@ test('compareSemver orders core versions and prereleases correctly', () => {
   assert.equal(compareSemver('0.2.0-rc.1', '0.2.0-rc.2'), -1);
   assert.equal(compareSemver('0.2.0-rc.10', '0.2.0-rc.2'), 1);
   assert.equal(compareSemver('0.2.0-alpha', '0.2.0-beta'), -1);
+  assert.equal(compareSemver('0.2.0-beta', '0.2.0-alpha'), 1);
   assert.equal(compareSemver('0.2.0-1', '0.2.0-alpha'), -1);
+  assert.equal(compareSemver('0.2.0-alpha', '0.2.0-1'), 1);
   assert.equal(compareSemver('0.2.0-alpha', '0.2.0-alpha.1'), -1);
+  assert.equal(compareSemver('0.2.0-alpha.1', '0.2.0-alpha'), 1);
+
+  assertYeahError(() => compareSemver('bad', '0.1.0'), 'internal', /SemVer.*"bad"/);
+  assertYeahError(() => compareSemver('0.1.0', 'bad'), 'internal', /SemVer.*"bad"/);
 });
 
 test('detectInstallLayout distinguishes checkout, npm link, npx, global, and local layouts', () => {
@@ -143,168 +205,110 @@ test('detectInstallLayout distinguishes checkout, npm link, npx, global, and loc
   }
 });
 
-function fakeFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>): FetchLike {
-  return async (url, init) => handler(url, init);
-}
-
 test('resolveLatestRelease parses absolute and relative redirect targets and builds tarball URLs', async () => {
-  const base = 'https://github.com/dimbrici/yet-another-harness';
   let seenUrl = '';
   let seenRedirect = '';
   const abs = await resolveLatestRelease(
-    base,
+    REPO_BASE,
     fakeFetch((url, init) => {
       seenUrl = url;
       seenRedirect = init?.redirect ?? '';
-      return new Response(null, {
-        status: 302,
-        headers: { location: `${base}/releases/tag/v0.2.0` },
-      });
+      return new Response(null, { status: 302, headers: { location: `${REPO_BASE}/releases/tag/v0.2.0` } });
     }),
   );
-  assert.equal(seenUrl, `${base}/releases/latest`);
+  assert.equal(seenUrl, `${REPO_BASE}/releases/latest`);
   assert.equal(seenRedirect, 'manual');
   assert.deepEqual(abs, { version: '0.2.0', tag: 'v0.2.0' });
-  assert.equal(tarballUrlFor(base, abs.tag), `${base}/releases/download/v0.2.0/yeah.tgz`);
+  assert.equal(tarballUrlFor(REPO_BASE, abs.tag), `${REPO_BASE}/releases/download/v0.2.0/yeah.tgz`);
 
   const rel = await resolveLatestRelease(
-    base,
-    fakeFetch(
-      () =>
-        new Response(null, {
-          status: 302,
-          headers: { location: '/dimbrici/yet-another-harness/releases/tag/v0.3.0-rc.1' },
-        }),
-    ),
+    REPO_BASE,
+    redirectFetch('/dimbrici/yet-another-harness/releases/tag/v0.3.0-rc.1'),
   );
   assert.deepEqual(rel, { version: '0.3.0-rc.1', tag: 'v0.3.0-rc.1' });
 });
 
 test('resolveLatestRelease reports fetch errors on missing releases, bad redirects, HTTP errors, and network failures', async () => {
-  const base = 'https://github.com/dimbrici/yet-another-harness';
-
-  await assert.rejects(
+  await assertYeahRejects(
+    () => resolveLatestRelease(REPO_BASE, redirectFetch(`${REPO_BASE}/releases`)),
+    'fetch',
+    /no releases/i,
+  );
+  await assertYeahRejects(
+    () => resolveLatestRelease(REPO_BASE, fakeFetch(() => new Response(null, { status: 404 }))),
+    'fetch',
+    /no releases/i,
+  );
+  await assertYeahRejects(
+    () => resolveLatestRelease(REPO_BASE, fakeFetch(() => new Response(null, { status: 503 }))),
+    'fetch',
+    /503/,
+  );
+  await assertYeahRejects(
+    () => resolveLatestRelease(REPO_BASE, fakeFetch(() => new Response(null, { status: 302 }))),
+    'fetch',
+    /location/i,
+  );
+  await assertYeahRejects(
     () =>
       resolveLatestRelease(
-        base,
-        fakeFetch(() => new Response(null, { status: 302, headers: { location: `${base}/releases` } })),
+        REPO_BASE,
+        redirectFetch('https://evil.example/dimbrici/yet-another-harness/releases/tag/v9.9.9'),
       ),
-    (error: unknown) => error instanceof YeahError && error.kind === 'fetch' && /no releases/i.test(error.message),
+    'fetch',
+    /cross-origin/i,
   );
-
-  await assert.rejects(
-    () => resolveLatestRelease(base, fakeFetch(() => new Response(null, { status: 404 }))),
-    (error: unknown) => error instanceof YeahError && error.kind === 'fetch' && /no releases/i.test(error.message),
+  await assertYeahRejects(
+    () => resolveLatestRelease(REPO_BASE, redirectFetch(`${REPO_BASE}/releases/tag/vnot-semver`)),
+    'fetch',
+    /unexpected redirect/i,
   );
-
-  await assert.rejects(
-    () => resolveLatestRelease(base, fakeFetch(() => new Response(null, { status: 503 }))),
-    (error: unknown) => error instanceof YeahError && error.kind === 'fetch' && /503/.test(error.message),
+  await assertYeahRejects(
+    () => resolveLatestRelease(REPO_BASE, redirectFetch(`${REPO_BASE}/other`)),
+    'fetch',
+    /unexpected redirect/i,
   );
-
-  await assert.rejects(
-    () => resolveLatestRelease(base, fakeFetch(() => new Response(null, { status: 302 }))),
-    (error: unknown) => error instanceof YeahError && error.kind === 'fetch' && /location/i.test(error.message),
-  );
-
-  await assert.rejects(
+  await assertYeahRejects(
     () =>
       resolveLatestRelease(
-        base,
-        fakeFetch(
-          () =>
-            new Response(null, {
-              status: 302,
-              headers: { location: 'https://evil.example/dimbrici/yet-another-harness/releases/tag/v9.9.9' },
-            }),
-        ),
-      ),
-    (error: unknown) => error instanceof YeahError && error.kind === 'fetch' && /cross-origin/i.test(error.message),
-  );
-
-  await assert.rejects(
-    () =>
-      resolveLatestRelease(
-        base,
-        fakeFetch(() => new Response(null, { status: 302, headers: { location: `${base}/other` } })),
-      ),
-    (error: unknown) => error instanceof YeahError && error.kind === 'fetch' && /unexpected redirect/i.test(error.message),
-  );
-
-  await assert.rejects(
-    () =>
-      resolveLatestRelease(
-        base,
+        REPO_BASE,
         fakeFetch(() => {
           throw new Error('ECONNREFUSED');
         }),
       ),
-    (error: unknown) => error instanceof YeahError && error.kind === 'fetch' && /ECONNREFUSED/.test(error.message),
+    'fetch',
+    /ECONNREFUSED/,
   );
 });
 
 test('planUpgrade decides upgrade, up-to-date, ahead, downgrade, and forced reinstall', () => {
-  const base = {
-    tarballUrl: 'https://github.com/dimbrici/yet-another-harness/releases/download/v0.2.0/yeah.tgz',
-    prefix: '/opt/node',
-    target: { version: '0.2.0', tag: 'v0.2.0' },
-  };
-
-  assert.equal(
-    planUpgrade({ ...base, currentVersion: '0.1.0', explicitTarget: false, force: false }).kind,
-    'install',
+  assert.deepEqual(
+    planUpgrade({ currentVersion: '0.1.0', targetVersion: '0.2.0', explicitTarget: false, force: false }),
+    { kind: 'install', direction: 'upgrade' },
   );
   assert.deepEqual(
-    planUpgrade({ ...base, currentVersion: '0.1.0', explicitTarget: false, force: false }),
-    { ...base, kind: 'install', direction: 'upgrade', currentVersion: '0.1.0' },
+    planUpgrade({ currentVersion: '0.2.0', targetVersion: '0.2.0', explicitTarget: false, force: false }),
+    { kind: 'up-to-date', reason: 'same' },
   );
   assert.deepEqual(
-    planUpgrade({ ...base, currentVersion: '0.2.0', explicitTarget: false, force: false }),
-    { ...base, kind: 'up-to-date', reason: 'same', currentVersion: '0.2.0' },
+    planUpgrade({ currentVersion: '0.3.0', targetVersion: '0.2.0', explicitTarget: false, force: false }),
+    { kind: 'up-to-date', reason: 'ahead' },
   );
   assert.deepEqual(
-    planUpgrade({ ...base, currentVersion: '0.3.0', explicitTarget: false, force: false }),
-    { ...base, kind: 'up-to-date', reason: 'ahead', currentVersion: '0.3.0' },
+    planUpgrade({ currentVersion: '0.3.0', targetVersion: '0.2.0', explicitTarget: true, force: false }),
+    { kind: 'install', direction: 'downgrade' },
   );
   assert.deepEqual(
-    planUpgrade({ ...base, currentVersion: '0.3.0', explicitTarget: true, force: false }),
-    { ...base, kind: 'install', direction: 'downgrade', currentVersion: '0.3.0' },
+    planUpgrade({ currentVersion: '0.3.0', targetVersion: '0.2.0', explicitTarget: false, force: true }),
+    { kind: 'install', direction: 'downgrade' },
   );
   assert.deepEqual(
-    planUpgrade({ ...base, currentVersion: '0.3.0', explicitTarget: false, force: true }),
-    { ...base, kind: 'install', direction: 'downgrade', currentVersion: '0.3.0' },
-  );
-  assert.deepEqual(
-    planUpgrade({ ...base, currentVersion: '0.2.0', explicitTarget: false, force: true }),
-    { ...base, kind: 'install', direction: 'reinstall', currentVersion: '0.2.0' },
+    planUpgrade({ currentVersion: '0.2.0', targetVersion: '0.2.0', explicitTarget: false, force: true }),
+    { kind: 'install', direction: 'reinstall' },
   );
 });
 
-function makeGlobalInstall(
-  root: string,
-  version: string,
-  shortSha = 'aaaaaaaaaaaa',
-  repository = 'git+https://github.com/dimbrici/yet-another-harness.git',
-): { prefix: string; pkgRoot: string } {
-  const prefix = path.join(root, 'prefix');
-  const pkgRoot = path.join(prefix, 'lib', 'node_modules', '@dimbrici', 'yeah');
-  fs.mkdirSync(pkgRoot, { recursive: true });
-  fs.writeFileSync(
-    path.join(pkgRoot, 'package.json'),
-    `${JSON.stringify({ name: '@dimbrici/yeah', version, repository: { type: 'git', url: repository } }, null, 2)}\n`,
-  );
-  fs.writeFileSync(
-    path.join(pkgRoot, '.yeah-framework.json'),
-    `${JSON.stringify({ schemaVersion: 1, sha: shortSha.padEnd(40, '0'), shortSha }, null, 2)}\n`,
-  );
-  return { prefix, pkgRoot };
-}
-
-function okNpm(stdout = '11.0.0\n'): RunResult {
-  return { code: 0, stdout, stderr: '', command: 'npm' };
-}
-
-test('runUpgrade refuses old Node, non-global layouts, and missing npm before touching network', async () => {
+test('runUpgrade refuses old Node, non-global layouts, corrupt manifests, and missing npm before touching network', async () => {
   const root = tempDir('upgrade-prereq');
   try {
     const { pkgRoot } = makeGlobalInstall(root, '0.1.0');
@@ -314,80 +318,67 @@ test('runUpgrade refuses old Node, non-global layouts, and missing npm before to
       return new Response(null, { status: 500 });
     });
 
-    await assert.rejects(
-      () =>
-        runUpgrade({
-          packageRoot: pkgRoot,
-          packageName: '@dimbrici/yeah',
-          target: { kind: 'latest' },
-          dryRun: false,
-          force: false,
-          sink: () => {},
-          fetch: noFetch,
-          runNpm: () => okNpm(),
-          nodeVersion: '20.18.0',
-          platform: 'darwin',
-        }),
-      (error: unknown) => error instanceof YeahError && error.kind === 'prerequisite' && /node >= 22/.test(error.message),
+    await assertYeahRejects(
+      () => runUpgrade(upgradeContext(pkgRoot, { fetch: noFetch, nodeVersion: '20.18.0' })),
+      'prerequisite',
+      /node >= 22/,
     );
     assert.equal(fetched, false);
 
-    // Git checkout refused.
+    // Git checkout with package.json prints the real release install hint.
     const checkout = path.join(root, 'checkout');
     fs.mkdirSync(path.join(checkout, '.git'), { recursive: true });
-    await assert.rejects(
-      () =>
-        runUpgrade({
-          packageRoot: checkout,
-          packageName: '@dimbrici/yeah',
-          target: { kind: 'latest' },
-          dryRun: false,
-          force: false,
-          sink: () => {},
-          fetch: noFetch,
-          runNpm: () => okNpm(),
-          platform: 'darwin',
-        }),
-      (error: unknown) => error instanceof YeahError && error.kind === 'prerequisite' && /git checkout/.test(error.message),
+    fs.writeFileSync(
+      path.join(checkout, 'package.json'),
+      `${JSON.stringify({ name: '@dimbrici/yeah', version: '0.1.0', repository: { url: `git+${REPO_BASE}.git` } })}\n`,
+    );
+    await assertYeahRejects(
+      () => runUpgrade(upgradeContext(checkout, { fetch: noFetch })),
+      'prerequisite',
+      new RegExp(`git checkout.*npm i -g ${REPO_BASE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/releases/latest/download/yeah\\.tgz`),
     );
 
-    // npx refused.
+    // npx without package.json falls back to the generic install hint.
     const npxPkg = path.join(root, '_npx', 'hash', 'node_modules', '@dimbrici', 'yeah');
     fs.mkdirSync(npxPkg, { recursive: true });
-    await assert.rejects(
-      () =>
-        runUpgrade({
-          packageRoot: npxPkg,
-          packageName: '@dimbrici/yeah',
-          target: { kind: 'latest' },
-          dryRun: false,
-          force: false,
-          sink: () => {},
-          fetch: noFetch,
-          runNpm: () => okNpm(),
-          platform: 'darwin',
-        }),
-      (error: unknown) => error instanceof YeahError && error.kind === 'prerequisite' && /npx/.test(error.message),
+    await assertYeahRejects(
+      () => runUpgrade(upgradeContext(npxPkg, { fetch: noFetch })),
+      'prerequisite',
+      /npx.*npm i -g <release tarball URL>/,
+    );
+
+    // Local non-global install refused.
+    const localPkg = path.join(root, 'proj', 'node_modules', '@dimbrici', 'yeah');
+    fs.mkdirSync(localPkg, { recursive: true });
+    await assertYeahRejects(
+      () => runUpgrade(upgradeContext(localPkg, { fetch: noFetch })),
+      'prerequisite',
+      /non-global installation/,
+    );
+
+    // Corrupt or missing package.json fails with internal error (not usage).
+    const badPkg = makeGlobalInstall(path.join(root, 'bad-version'), '0.1.0').pkgRoot;
+    fs.writeFileSync(path.join(badPkg, 'package.json'), '{"name":"@dimbrici/yeah","version":"not-semver"}\n');
+    await assertYeahRejects(
+      () => runUpgrade(upgradeContext(badPkg, { fetch: noFetch })),
+      'internal',
+      /no valid version string/,
+    );
+    fs.writeFileSync(path.join(badPkg, 'package.json'), '"not-an-object"\n');
+    await assertYeahRejects(
+      () => runUpgrade(upgradeContext(badPkg, { fetch: noFetch })),
+      'internal',
+      /cannot read package\.json/,
     );
 
     // Missing npm refused.
     const missingNpm: RunNpm = () => {
       throw new YeahError('internal', 'cannot run npm --version: spawnSync npm ENOENT');
     };
-    await assert.rejects(
-      () =>
-        runUpgrade({
-          packageRoot: pkgRoot,
-          packageName: '@dimbrici/yeah',
-          target: { kind: 'latest' },
-          dryRun: false,
-          force: false,
-          sink: () => {},
-          fetch: noFetch,
-          runNpm: missingNpm,
-          platform: 'darwin',
-        }),
-      (error: unknown) => error instanceof YeahError && error.kind === 'prerequisite' && /npm/.test(error.message),
+    await assertYeahRejects(
+      () => runUpgrade(upgradeContext(pkgRoot, { fetch: noFetch, runNpm: missingNpm })),
+      'prerequisite',
+      /npm/,
     );
     assert.equal(fetched, false);
   } finally {
@@ -398,50 +389,29 @@ test('runUpgrade refuses old Node, non-global layouts, and missing npm before to
 test('runUpgrade short-circuits when already up to date or ahead of latest without invoking npm install', async () => {
   const root = tempDir('upgrade-uptodate');
   try {
-    const { pkgRoot } = makeGlobalInstall(root, '0.2.0', 'bbbbbbbbbbbb');
+    const { pkgRoot } = makeGlobalInstall(root, '0.2.0', null);
     const calls: string[][] = [];
     const runNpm: RunNpm = (args) => {
       calls.push(args);
       return okNpm();
     };
-    const fetchLatest = fakeFetch(
-      () =>
-        new Response(null, {
-          status: 302,
-          headers: { location: 'https://github.com/dimbrici/yet-another-harness/releases/tag/v0.2.0' },
-        }),
-    );
+    const fetchLatest = redirectFetch(`${REPO_BASE}/releases/tag/v0.2.0`);
 
     const lines: string[] = [];
-    const same = await runUpgrade({
-      packageRoot: pkgRoot,
-      packageName: '@dimbrici/yeah',
-      target: { kind: 'latest' },
-      dryRun: false,
-      force: false,
-      sink: (line) => lines.push(line),
-      fetch: fetchLatest,
-      runNpm,
-      platform: 'darwin',
-    });
+    const same = await runUpgrade(
+      upgradeContext(pkgRoot, { sink: (line) => lines.push(line), fetch: fetchLatest, runNpm }),
+    );
     assert.deepEqual(same, { exitCode: 0, changed: false, previousVersion: '0.2.0', targetVersion: '0.2.0' });
     assert.deepEqual(calls, [['--version']]);
+    assert.ok(lines.includes('current: 0.2.0'), lines.join('\n'));
     assert.ok(lines.some((line) => line.includes('already up to date (0.2.0)')), lines.join('\n'));
 
     // Ahead of latest.
     const { pkgRoot: aheadRoot } = makeGlobalInstall(path.join(root, 'ahead'), '0.3.0', 'cccccccccccc');
     const aheadLines: string[] = [];
-    const ahead = await runUpgrade({
-      packageRoot: aheadRoot,
-      packageName: '@dimbrici/yeah',
-      target: { kind: 'latest' },
-      dryRun: false,
-      force: false,
-      sink: (line) => aheadLines.push(line),
-      fetch: fetchLatest,
-      runNpm,
-      platform: 'darwin',
-    });
+    const ahead = await runUpgrade(
+      upgradeContext(aheadRoot, { sink: (line) => aheadLines.push(line), fetch: fetchLatest, runNpm }),
+    );
     assert.deepEqual(ahead, { exitCode: 0, changed: false, previousVersion: '0.3.0', targetVersion: '0.2.0' });
     assert.ok(aheadLines.some((line) => line.includes('already ahead of latest')), aheadLines.join('\n'));
   } finally {
@@ -454,33 +424,22 @@ test('runUpgrade --dry-run reports plan and skips npm install', async () => {
   try {
     const { prefix, pkgRoot } = makeGlobalInstall(root, '0.1.0', 'aaaaaaaaaaaa');
     const calls: string[][] = [];
-    const runNpm: RunNpm = (args) => {
-      calls.push(args);
-      return okNpm();
-    };
-    const fetchLatest = fakeFetch(
-      () =>
-        new Response(null, {
-          status: 302,
-          headers: { location: 'https://github.com/dimbrici/yet-another-harness/releases/tag/v0.2.0' },
-        }),
-    );
     const lines: string[] = [];
-    const result = await runUpgrade({
-      packageRoot: pkgRoot,
-      packageName: '@dimbrici/yeah',
-      target: { kind: 'latest' },
-      dryRun: true,
-      force: false,
-      sink: (line) => lines.push(line),
-      fetch: fetchLatest,
-      runNpm,
-      platform: 'darwin',
-    });
+    const result = await runUpgrade(
+      upgradeContext(pkgRoot, {
+        dryRun: true,
+        sink: (line) => lines.push(line),
+        fetch: redirectFetch(`${REPO_BASE}/releases/tag/v0.2.0`),
+        runNpm: (args) => {
+          calls.push(args);
+          return okNpm();
+        },
+      }),
+    );
     assert.deepEqual(result, { exitCode: 0, changed: false, previousVersion: '0.1.0', targetVersion: '0.2.0' });
     assert.deepEqual(calls, [['--version']]);
     const text = lines.join('\n');
-    assert.match(text, /source:\s+https:\/\/github\.com\/dimbrici\/yet-another-harness\/releases\/download\/v0\.2\.0\/yeah\.tgz/);
+    assert.ok(text.includes(`source:  ${REPO_BASE}/releases/download/v0.2.0/yeah.tgz`), text);
     assert.ok(text.includes(`prefix:  ${prefix}`), text);
     assert.match(text, /dry-run: would upgrade 0\.1\.0 -> 0\.2\.0/);
   } finally {
@@ -498,7 +457,7 @@ test('runUpgrade executes npm i -g in the exact prefix and verifies the upgraded
       if (args[0] === 'i') {
         fs.writeFileSync(
           path.join(pkgRoot, 'package.json'),
-          `${JSON.stringify({ name: '@dimbrici/yeah', version: '0.2.0', repository: 'https://github.com/dimbrici/yet-another-harness.git' }, null, 2)}\n`,
+          `${JSON.stringify({ name: '@dimbrici/yeah', version: '0.2.0', repository: `${REPO_BASE}.git` }, null, 2)}\n`,
         );
         fs.writeFileSync(
           path.join(pkgRoot, '.yeah-framework.json'),
@@ -507,25 +466,14 @@ test('runUpgrade executes npm i -g in the exact prefix and verifies the upgraded
       }
       return okNpm();
     };
-    const fetchLatest = fakeFetch(
-      () =>
-        new Response(null, {
-          status: 302,
-          headers: { location: 'https://github.com/dimbrici/yet-another-harness/releases/tag/v0.2.0' },
-        }),
-    );
     const lines: string[] = [];
-    const result = await runUpgrade({
-      packageRoot: pkgRoot,
-      packageName: '@dimbrici/yeah',
-      target: { kind: 'latest' },
-      dryRun: false,
-      force: false,
-      sink: (line) => lines.push(line),
-      fetch: fetchLatest,
-      runNpm,
-      platform: 'darwin',
-    });
+    const result = await runUpgrade(
+      upgradeContext(pkgRoot, {
+        sink: (line) => lines.push(line),
+        fetch: redirectFetch(`${REPO_BASE}/releases/tag/v0.2.0`),
+        runNpm,
+      }),
+    );
     assert.deepEqual(result, { exitCode: 0, changed: true, previousVersion: '0.1.0', targetVersion: '0.2.0' });
     assert.deepEqual(calls[1], [
       'i',
@@ -535,7 +483,7 @@ test('runUpgrade executes npm i -g in the exact prefix and verifies the upgraded
       '--no-audit',
       '--no-fund',
       '--prefer-online',
-      'https://github.com/dimbrici/yet-another-harness/releases/download/v0.2.0/yeah.tgz',
+      `${REPO_BASE}/releases/download/v0.2.0/yeah.tgz`,
     ]);
     const text = lines.join('\n');
     assert.match(text, /upgrade: upgrade complete 0\.1\.0 -> 0\.2\.0 \(bbbbbbbbbbbb\)/);
@@ -554,43 +502,30 @@ test('runUpgrade --to skips /releases/latest and reports apply errors on npm fai
       fetched = true;
       return new Response(null, { status: 500 });
     });
+    const toOld = { kind: 'tag', release: parseTargetVersion('0.1.0') } as const;
 
-    // npm i -g failure -> apply error.
-    await assert.rejects(
+    await assertYeahRejects(
       () =>
-        runUpgrade({
-          packageRoot: pkgRoot,
-          packageName: '@dimbrici/yeah',
-          target: { kind: 'tag', release: parseTargetVersion('0.1.0') },
-          dryRun: false,
-          force: false,
-          sink: () => {},
-          fetch: noFetch,
-          runNpm: (args) =>
-            args[0] === '--version'
-              ? okNpm()
-              : { code: 1, stdout: '', stderr: 'npm error EACCES permission denied', command: 'npm i -g' },
-          platform: 'darwin',
-        }),
-      (error: unknown) => error instanceof YeahError && error.kind === 'apply' && /EACCES/.test(error.message),
+        runUpgrade(
+          upgradeContext(pkgRoot, {
+            target: toOld,
+            fetch: noFetch,
+            runNpm: (args) =>
+              args[0] === '--version'
+                ? okNpm()
+                : { code: 1, stdout: '', stderr: 'npm error EACCES permission denied', command: 'npm i -g' },
+          }),
+        ),
+      'apply',
+      /EACCES/,
     );
     assert.equal(fetched, false);
 
     // npm exits 0, but disk version did not change to target -> apply error.
-    await assert.rejects(
-      () =>
-        runUpgrade({
-          packageRoot: pkgRoot,
-          packageName: '@dimbrici/yeah',
-          target: { kind: 'tag', release: parseTargetVersion('0.1.0') },
-          dryRun: false,
-          force: false,
-          sink: () => {},
-          fetch: noFetch,
-          runNpm: () => okNpm(),
-          platform: 'darwin',
-        }),
-      (error: unknown) => error instanceof YeahError && error.kind === 'apply' && /expected installed version 0\.1\.0/.test(error.message),
+    await assertYeahRejects(
+      () => runUpgrade(upgradeContext(pkgRoot, { target: toOld, fetch: noFetch })),
+      'apply',
+      /expected installed version 0\.1\.0/,
     );
   } finally {
     cleanup(root);

@@ -86,6 +86,13 @@ const GIT_ENV: NodeJS.ProcessEnv = {
   GIT_COMMITTER_EMAIL: 'yeah-test@example.com',
 };
 
+const PACK_ENV: NodeJS.ProcessEnv = {
+  ...GIT_ENV,
+  npm_config_audit: 'false',
+  npm_config_fund: 'false',
+  npm_config_update_notifier: 'false',
+};
+
 const ESBUILD = path.join(REPO_ROOT, 'node_modules', 'esbuild');
 const MISSING = !fs.existsSync(ESBUILD);
 const SKIP = MISSING && !process.env.CI ? 'node_modules/esbuild is absent; run npm ci to build and pack the package' : false;
@@ -101,6 +108,14 @@ function parsePackJson(stdout: string): PackInfo[] {
   const end = lines.findLastIndex((line) => line.startsWith(']'));
   assert.ok(start >= 0 && end >= start, `no JSON document in npm pack output:\n${stdout}`);
   return JSON.parse(lines.slice(start, end + 1).join('\n')) as PackInfo[];
+}
+
+function packTarball(copy: string, out: string, label = 'npm pack'): { info: PackInfo; tgz: string } {
+  const packed = sh('npm', ['pack', '--json', '--pack-destination', out], { cwd: copy, env: PACK_ENV });
+  ok(packed, label);
+  const [info] = parsePackJson(packed.stdout);
+  assert.ok(info, `npm pack reported no tarball:\n${packed.stdout}`);
+  return { info, tgz: path.join(out, info.filename) };
 }
 
 test('pack: the tarball installs a real copy that runs with no checkout behind it', {
@@ -124,17 +139,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     // Step 2: pack. prepack writes the marker and dist/; postpack removes the marker.
     const out = path.join(root, 'out');
     fs.mkdirSync(out, { recursive: true });
-    const packEnv: NodeJS.ProcessEnv = {
-      ...GIT_ENV,
-      npm_config_audit: 'false',
-      npm_config_fund: 'false',
-      npm_config_update_notifier: 'false',
-    };
-    const packed = sh('npm', ['pack', '--json', '--pack-destination', out], { cwd: copy, env: packEnv });
-    ok(packed, 'npm pack');
-    const [info] = parsePackJson(packed.stdout);
-    assert.ok(info, `npm pack reported no tarball:\n${packed.stdout}`);
-    const tgz = path.join(root, 'out', info.filename);
+    const { info, tgz } = packTarball(copy, out);
     const packedPaths = new Set(info.files.map((f) => f.path));
 
     // Step 3: tarball contents match the repo-mode payload exactly.
@@ -165,7 +170,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     // Step 4: global install into a temporary prefix, as a real copy.
     const prefix = path.join(root, 'prefix');
     ok(
-      sh('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', tgz], { env: packEnv }),
+      sh('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', tgz], { env: PACK_ENV }),
       'npm i -g',
     );
     const pkgDir = path.join(prefix, 'lib', 'node_modules', '@dimbrici', 'yeah');
@@ -182,15 +187,10 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     const shortSha = marker.shortSha as string;
     const bin = path.join(prefix, 'bin', 'yeah');
 
-    // Step 5: run the installed bin. The node binary's directory is on PATH so the
-    // `#!/usr/bin/env node` line resolves.
+    // Step 5: run the installed bin (`cliEnv` already puts node's directory first on PATH).
     const home = path.join(root, 'home');
     fs.mkdirSync(home, { recursive: true });
-    const base = cliEnv(home);
-    const env: Record<string, string> = {
-      ...base,
-      PATH: `${path.dirname(process.execPath)}${path.delimiter}${base.PATH ?? ''}`,
-    };
+    const env = cliEnv(home);
 
     const help = sh(bin, ['--help'], { env });
     ok(help, 'yeah --help');
@@ -228,7 +228,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     const checkout = spawnSync(
       process.execPath,
       [path.join(copy, 'tools', 'yeah', 'cli.ts'), 'init', '--project', projectB, '--framework', copy],
-      { cwd: copy, env: base, encoding: 'utf8' },
+      { cwd: copy, env, encoding: 'utf8' },
     );
     assert.equal(checkout.status, 0, `checkout init failed:\n${checkout.stdout}\n${checkout.stderr}`);
     assert.equal(readInitRecordFile(projectB).sha, headSha, 'the checkout init record names the same commit');
@@ -303,12 +303,6 @@ test('pack: installed yeah upgrade updates in place, is idempotent, and supports
     copyWorkingTree(copy);
     const out = path.join(root, 'out');
     fs.mkdirSync(out, { recursive: true });
-    const packEnv: NodeJS.ProcessEnv = {
-      ...GIT_ENV,
-      npm_config_audit: 'false',
-      npm_config_fund: 'false',
-      npm_config_update_notifier: 'false',
-    };
 
     const writePkg = (version: string) => {
       const pkgPath = path.join(copy, 'package.json');
@@ -324,10 +318,7 @@ test('pack: installed yeah upgrade updates in place, is idempotent, and supports
       ok(sh('git', ['commit', '-q', '-m', `release ${version}`], { cwd: copy, env: GIT_ENV }), `git commit ${version}`);
       const sha = sh('git', ['-C', copy, 'rev-parse', 'HEAD'], { env: GIT_ENV });
       ok(sha, `git rev-parse ${version}`);
-      const packed = sh('npm', ['pack', '--json', '--pack-destination', out], { cwd: copy, env: packEnv });
-      ok(packed, `npm pack ${version}`);
-      const [info] = parsePackJson(packed.stdout);
-      const tgz = path.join(out, info.filename);
+      const { tgz } = packTarball(copy, out, `npm pack ${version}`);
       assets.set(`v${version}`, fs.readFileSync(tgz));
       return { shortSha: sha.stdout.trim().slice(0, 12), tgz };
     };
@@ -338,15 +329,11 @@ test('pack: installed yeah upgrade updates in place, is idempotent, and supports
 
     // Install v0.1.0 into a temporary global prefix.
     const prefix = path.join(root, 'prefix');
-    ok(sh('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', v1.tgz], { env: packEnv }), 'install 0.1.0');
+    ok(sh('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', v1.tgz], { env: PACK_ENV }), 'install 0.1.0');
     const bin = path.join(prefix, 'bin', 'yeah');
     const home = path.join(root, 'home');
     fs.mkdirSync(home, { recursive: true });
-    const base = cliEnv(home);
-    const env: Record<string, string> = {
-      ...base,
-      PATH: `${path.dirname(process.execPath)}${path.delimiter}${base.PATH ?? ''}`,
-    };
+    const env = cliEnv(home);
 
     const before = await shAsync(bin, ['--version'], { env });
     ok(before, 'yeah --version before upgrade');

@@ -45,6 +45,7 @@ import {
   ensureDir,
   exists,
   isSymlink,
+  readJsonIfExists,
   readTextIfExists,
   removeTree,
   run,
@@ -192,6 +193,12 @@ function payloadAtCommit(frameworkRepo: string, sha: string): RepoPayload {
 // built from (tools/yeah/write-marker.ts), and it is read back here rather than
 // resolved through git.
 export const INSTALLED_FRAMEWORK_MARKER = '.yeah-framework.json';
+
+export function readInstalledShortSha(pkgRoot: string): string | null {
+  const marker = readJsonIfExists(path.join(pkgRoot, INSTALLED_FRAMEWORK_MARKER));
+  const value = (marker as { shortSha?: unknown } | null)?.shortSha;
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
 
 // The commit an installed (non-git) framework root was cut from, or null when
 // the directory is a git checkout and must be resolved through git instead.

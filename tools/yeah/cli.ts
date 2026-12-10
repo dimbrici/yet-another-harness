@@ -22,10 +22,26 @@ import {
   type CheckIdentity,
 } from './inspect.ts';
 import { formatCheck, planApply, listLimit } from './plan.ts';
-import { repoExitCode, runCheck, runDiff, runInit, type RepoContext } from './repo.ts';
+import {
+  INSTALLED_FRAMEWORK_MARKER,
+  readInstalledShortSha,
+  repoExitCode,
+  runCheck,
+  runDiff,
+  runInit,
+  type RepoContext,
+} from './repo.ts';
 import { materialize, resolveRef, shortShaOf } from './source.ts';
 import { parseTargetVersion, runUpgrade, type ReleaseVersion } from './upgrade.ts';
-import { EXIT_CODES, YeahError, exitCodeFor, isEntryPoint, removeTree, run } from './util.ts';
+import {
+  EXIT_CODES,
+  YeahError,
+  exitCodeFor,
+  isEntryPoint,
+  removeTree,
+  run,
+  type ErrorKind,
+} from './util.ts';
 
 export const PACKAGE_NAME = '@dimbrici/yeah';
 
@@ -153,9 +169,9 @@ function takeValue(args: string[], index: number, flag: string): string {
   return value;
 }
 
-function parseUpgradeArgs(args: string[]): Options {
-  const options: Options = {
-    verb: 'upgrade',
+function defaultOptions(verb: Verbs, overrides: Partial<Options> = {}): Options {
+  return {
+    verb,
     remote: '',
     remoteOrigin: null,
     ref: 'main',
@@ -172,7 +188,12 @@ function parseUpgradeArgs(args: string[]): Options {
     fault: null,
     help: false,
     version: false,
+    ...overrides,
   };
+}
+
+function parseUpgradeArgs(args: string[]): Options {
+  const options = defaultOptions('upgrade');
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     switch (arg) {
@@ -201,27 +222,13 @@ export function parseArgs(argv: string[]): Options {
   if (argv.length === 0) throw new YeahError('usage', 'no verb given');
   const first = argv[0];
   if (first === '--help' || first === '-h' || first === 'help' || first === '--version' || first === '-V') {
-    return {
-      verb: 'check',
-      remote: '',
-      remoteOrigin: null,
-      ref: 'main',
-      home: os.homedir(),
-      project: process.cwd(),
-      // Help and version never read the framework, so they must not resolve it:
-      // a missing package.json here must not make them throw.
-      frameworkRepo: '',
+    // Help and version never read the framework, so they must not resolve it:
+    // a missing package.json here must not make them throw.
+    return defaultOptions('check', {
       identity: 'current-ref',
-      allowExtensionsRoot: false,
-      keepOldCopies: false,
-      dryRun: false,
-      overwrite: false,
-      to: null,
-      force: false,
-      fault: null,
       help: true,
       version: first === '--version' || first === '-V',
-    };
+    });
   }
   if (first === 'upgrade') return parseUpgradeArgs(argv.slice(1));
   if (first !== 'install' && first !== 'check' && first !== 'init' && first !== 'diff') {
@@ -231,25 +238,7 @@ export function parseArgs(argv: string[]): Options {
     );
   }
 
-  const options: Options = {
-    verb: first,
-    remote: '',
-    remoteOrigin: null,
-    ref: 'main',
-    home: os.homedir(),
-    project: process.cwd(),
-    frameworkRepo: defaultFramework(),
-    identity: null as unknown as CheckIdentity,
-    allowExtensionsRoot: false,
-    keepOldCopies: false,
-    dryRun: false,
-    overwrite: false,
-    to: null,
-    force: false,
-    fault: null,
-    help: false,
-    version: false,
-  };
+  const options = defaultOptions(first, { frameworkRepo: defaultFramework() });
 
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -384,11 +373,10 @@ export function versionString(): string {
     const version = readPackageJson(root).version ?? '0.0.0';
     let sha = 'unknown';
     try {
-      const stamp = path.join(root, '.yeah-framework.json');
-      if (fs.existsSync(stamp)) {
-        const parsed = JSON.parse(fs.readFileSync(stamp, 'utf8')) as { shortSha?: unknown };
-        if (typeof parsed.shortSha === 'string') sha = parsed.shortSha;
-      } else if (isGitCheckout(root)) {
+      const installedSha = readInstalledShortSha(root);
+      if (installedSha !== null) {
+        sha = installedSha;
+      } else if (!fs.existsSync(path.join(root, INSTALLED_FRAMEWORK_MARKER)) && isGitCheckout(root)) {
         const result = run('git', ['-C', root, 'rev-parse', 'HEAD']);
         if (result.code === 0 && result.stdout.trim() !== '') sha = shortShaOf(result.stdout.trim());
       }
@@ -422,6 +410,13 @@ function repoContext(options: Options): RepoContext {
   };
 }
 
+function reportError(error: unknown): ErrorKind {
+  const kind: ErrorKind = error instanceof YeahError ? error.kind : 'internal';
+  const message = error instanceof Error ? error.message : String(error);
+  print([`error (${kind}): ${message}`]);
+  return kind;
+}
+
 // Repo mode runs before any machine-home prerequisite: it needs git and node, but
 // never a launcher directory or a remote (§R4, R9).
 function runRepoVerb(options: Options): number {
@@ -431,9 +426,7 @@ function runRepoVerb(options: Options): number {
     if (options.verb === 'diff') return runDiff(context).exitCode;
     return runCheck(context).exitCode;
   } catch (error) {
-    const kind = error instanceof YeahError ? error.kind : 'internal';
-    const message = error instanceof Error ? error.message : String(error);
-    print([`error (${kind}): ${message}`]);
+    reportError(error);
     return repoExitCode(error);
   }
 }
@@ -450,10 +443,7 @@ async function runUpgradeVerb(options: Options): Promise<number> {
     });
     return result.exitCode;
   } catch (error) {
-    const kind = error instanceof YeahError ? error.kind : 'internal';
-    const message = error instanceof Error ? error.message : String(error);
-    print([`error (${kind}): ${message}`]);
-    return exitCodeFor(kind);
+    return exitCodeFor(reportError(error));
   }
 }
 
@@ -618,10 +608,7 @@ export async function main(argv: string[]): Promise<number> {
     print(reportLines);
     return 0;
   } catch (error) {
-    const kind = error instanceof YeahError ? error.kind : 'internal';
-    const message = error instanceof Error ? error.message : String(error);
-    print([`error (${kind}): ${message}`]);
-    return exitCodeFor(kind);
+    return exitCodeFor(reportError(error));
   } finally {
     removeTree(stage);
   }
