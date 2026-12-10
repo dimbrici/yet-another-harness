@@ -15,17 +15,17 @@ export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 export const CLI_PATH = path.join(REPO_ROOT, 'tools', 'yeah', 'cli.ts');
 
 // The fixture repository mirrors the shape the owned-path table cares about:
-// agents plus the seed routing file, recursive skills (a skill with a nested
+// roles plus the seed routing file, recursive skills (a skill with a nested
 // templates directory), owned helper files, two extensions, and the excluded
 // docs/ and README.md.
 export type FixtureFile = { content: string; mode?: number };
 
 export const FIXTURE_TREE: Record<string, FixtureFile> = {
-  'framework/agents/orchestrator.md': { content: '# orchestrator\n' },
-  'framework/agents/executor.md': { content: '# executor\n' },
+  'framework/roles/orchestrator.md': { content: '# orchestrator\n' },
+  'framework/roles/executor.md': { content: '# executor\n' },
   // A real `role -> mapping` document: R7 judges the seed structurally, so the
   // fixture's routing file must be one a repository would accept.
-  'framework/agents/orchestrator-routing.yaml': {
+  'framework/roles/models.yaml': {
     content:
       'planning:\n  provider: fixture\n  model: fixture-models\nimplementation:\n  provider: fixture\n  model: fixture-model-i\n',
   },
@@ -49,7 +49,7 @@ export const EXCLUDED_FROM_PAYLOAD = [
   'docs/guide.md',
 ];
 
-export const SEED_SOURCE = 'framework/agents/orchestrator-routing.yaml';
+export const SEED_SOURCE = 'framework/roles/models.yaml';
 
 // The exact seed bytes the fixture ships, so tests assert against the payload
 // instead of retyping it (R7 judges this document structurally).
@@ -361,17 +361,17 @@ export function makeRepoProject(root: string = tempDir('repo-project')): string 
 }
 
 export const INIT_RECORD = '.planning/orch/init-record.json';
-export const ROUTING_FILE = '.planning/orch/agents/orchestrator-routing.yaml';
+export const ROUTING_FILE = '.planning/orch/roles/models.yaml';
 
 // The framework-owned set the fixture payload installs, as the R10 table states it
 // (the routing seed and the record are asserted separately because both are
 // special-cased).
 export const EXPECTED_INSTALLED = [
-  '.planning/orch/agents/executor.md',
-  '.planning/orch/agents/herdr-usage.md',
-  '.planning/orch/agents/orchestrator.md',
-  '.planning/orch/agents/routing_lookup.py',
-  '.planning/orch/agents/start-agent.sh',
+  '.planning/orch/roles/executor.md',
+  '.planning/orch/roles/herdr-usage.md',
+  '.planning/orch/roles/orchestrator.md',
+  '.planning/orch/roles/routing_lookup.py',
+  '.planning/orch/roles/start-agent.sh',
   '.planning/orch/relay-lib.sh',
   '.planning/orch/relay-template.sh',
   '.planning/orch/skills/brainstorming/SKILL.md',
@@ -382,7 +382,7 @@ export const EXPECTED_INSTALLED = [
 // Installed files that arrive with the executable bit, as the source tree declares
 // it for `framework/helpers/start-agent.sh` and the owned relay helpers.
 export const EXECUTABLE_INSTALLED = [
-  '.planning/orch/agents/start-agent.sh',
+  '.planning/orch/roles/start-agent.sh',
   '.planning/orch/relay-lib.sh',
   '.planning/orch/relay-template.sh',
 ];

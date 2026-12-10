@@ -35,12 +35,12 @@ const ORCH = path.join(FRAMEWORK_HOME, '.planning/orch');
 
 // The complete content table a full install must produce, as home-relative paths.
 const EXPECTED_INSTALL = [
-  `${ORCH}/agents/executor.md`,
-  `${ORCH}/agents/herdr-usage.md`,
-  `${ORCH}/agents/orchestrator-routing.yaml`,
-  `${ORCH}/agents/orchestrator.md`,
-  `${ORCH}/agents/routing_lookup.py`,
-  `${ORCH}/agents/start-agent.sh`,
+  `${ORCH}/roles/executor.md`,
+  `${ORCH}/roles/herdr-usage.md`,
+  `${ORCH}/roles/models.yaml`,
+  `${ORCH}/roles/orchestrator.md`,
+  `${ORCH}/roles/routing_lookup.py`,
+  `${ORCH}/roles/start-agent.sh`,
   `${ORCH}/relay-lib.sh`,
   `${ORCH}/relay-template.sh`,
   `${ORCH}/skills/brainstorming/SKILL.md`,
@@ -78,7 +78,7 @@ test('install: writes exactly the owned content table, byte for byte, with the e
       assert.equal(fs.readFileSync(path.join(home, rel as string), 'utf8'), fixture.content, `${source} content`);
     }
 
-    const startAgent = fs.statSync(path.join(home, ORCH, 'agents/start-agent.sh'));
+    const startAgent = fs.statSync(path.join(home, ORCH, 'roles/start-agent.sh'));
     assert.notEqual(startAgent.mode & 0o111, 0, 'start-agent.sh stays executable');
     for (const rel of installed) {
       if (!rel.endsWith('.sh')) continue;
@@ -151,7 +151,7 @@ test('install: a path the payload does not explain stops the run with exit 5 and
 
     // One stray file and one stray directory, both in framework-owned roots: the
     // extensions root was the only one the first implementation guarded.
-    const strayFile = path.join(home, ORCH, 'agents/stray.md');
+    const strayFile = path.join(home, ORCH, 'roles/stray.md');
     const strayDir = path.join(home, ORCH, 'skills/my-skill');
     const strayNested = path.join(strayDir, 'mine.md');
     fs.writeFileSync(strayFile, '# not ours\n');
@@ -160,7 +160,7 @@ test('install: a path the payload does not explain stops the run with exit 5 and
 
     const run = runCli(args, env);
     assert.equal(run.code, EXIT_CODES.foreign, run.stdout);
-    assert.match(run.stdout, /blocked \(foreign\): foreign path in .*agents: stray\.md/);
+    assert.match(run.stdout, /blocked \(foreign\): foreign path in .*roles: stray\.md/);
     assert.match(run.stdout, /blocked \(foreign\): foreign path in .*skills: my-skill/);
     assert.match(run.stdout, /install: blocked .* exit=5/);
 
@@ -180,7 +180,7 @@ test('install: produced markdown in all six protected paths survives in the home
     const project = makeProject(root);
     const env = cliEnv(home);
     const homeSpace = path.join(home, FRAMEWORK_HOME);
-    const ownedFile = path.join(home, ORCH, 'agents/orchestrator.md');
+    const ownedFile = path.join(home, ORCH, 'roles/orchestrator.md');
     const installRun = [...installArgs(fx, home, project), '--allow-extensions-root'];
 
     // Install first: the owned roots must exist before the records can sit inside
@@ -206,7 +206,7 @@ test('install: produced markdown in all six protected paths survives in the home
     assert.match(run.stdout, /replaced: orchestrator\.md/);
 
     for (const [abs, content] of before) {
-      if (abs.endsWith('agents/orchestrator.md')) continue;
+      if (abs.endsWith('roles/orchestrator.md')) continue;
       assert.ok(fs.existsSync(abs), `${abs} still exists`);
       assert.equal(fs.readFileSync(abs, 'utf8'), content, `${abs} unchanged`);
     }
@@ -214,7 +214,7 @@ test('install: produced markdown in all six protected paths survives in the home
     const check = runCli([...checkArgs(fx, home, project), '--allow-extensions-root'], env);
     assert.equal(check.code, 0, check.stdout);
     for (const [abs, content] of before) {
-      if (abs.endsWith('agents/orchestrator.md')) continue;
+      if (abs.endsWith('roles/orchestrator.md')) continue;
       assert.equal(fs.readFileSync(abs, 'utf8'), content, `${abs} unchanged after check`);
     }
   } finally {
@@ -230,25 +230,25 @@ test('install: the seed is written only when absent, and space-edited content is
     const project = makeProject(root);
     const env = cliEnv(home);
     const args = [...installArgs(fx, home, project), '--allow-extensions-root'];
-    const seed = path.join(home, ORCH, 'agents/orchestrator-routing.yaml');
+    const seed = path.join(home, ORCH, 'roles/models.yaml');
 
     const first = runCli(args, env);
     assert.equal(first.code, 0, first.stdout);
-    assert.match(first.stdout, new RegExp(`seed routing: written .*orchestrator-routing\\.yaml`));
+    assert.match(first.stdout, new RegExp(`seed routing: written .*models\\.yaml`));
     assert.equal(fs.readFileSync(seed, 'utf8'), SEED_CONTENT);
 
-    // Space edits the seed, and another owned file drifts: the agents root is
+    // Space edits the seed, and another owned file drifts: the roles root is
     // replaced, the seed keeps the human's content.
     fs.writeFileSync(seed, 'roles:\n  planner: {model: hand-edited}\n');
-    fs.writeFileSync(path.join(home, ORCH, 'agents/orchestrator.md'), '# drift\n');
+    fs.writeFileSync(path.join(home, ORCH, 'roles/orchestrator.md'), '# drift\n');
     const second = runCli(args, env);
     assert.equal(second.code, 0, second.stdout);
-    assert.match(second.stdout, /agents: replaced /);
+    assert.match(second.stdout, /roles: replaced /);
     assert.equal(fs.readFileSync(seed, 'utf8'), 'roles:\n  planner: {model: hand-edited}\n');
 
     // Deleted seed is restored on the next writing run.
     fs.rmSync(seed);
-    fs.writeFileSync(path.join(home, ORCH, 'agents/orchestrator.md'), '# drift again\n');
+    fs.writeFileSync(path.join(home, ORCH, 'roles/orchestrator.md'), '# drift again\n');
     const third = runCli(args, env);
     assert.equal(third.code, 0, third.stdout);
     assert.match(third.stdout, /seed routing: written /);
@@ -309,28 +309,28 @@ test('install: an aborted swap restores every swapped root and keeps the .old co
     const env = cliEnv(home);
     assert.equal(runCli([...installArgs(fx, home, project), '--allow-extensions-root'], env).code, 0);
 
-    const agentsDir = path.join(home, ORCH, 'agents');
+    const rolesDir = path.join(home, ORCH, 'roles');
     const skillsDir = path.join(home, ORCH, 'skills');
-    fs.writeFileSync(path.join(agentsDir, 'orchestrator.md'), '# edited agents\n');
+    fs.writeFileSync(path.join(rolesDir, 'orchestrator.md'), '# edited roles\n');
     fs.writeFileSync(path.join(skillsDir, 'make-plan/SKILL.md'), '# edited skills\n');
-    const agentsBefore = hashTree(agentsDir);
+    const rolesBefore = hashTree(rolesDir);
     const skillsBefore = hashTree(skillsDir);
     const homeBefore = hashTree(home);
 
-    // Order in the table puts agents before skills: swap agents, then abort.
-    const run = runCli([...installArgs(fx, home, project), '--fault', 'after-root:agents'], env);
+    // Order in the table puts roles before skills: swap roles, then abort.
+    const run = runCli([...installArgs(fx, home, project), '--fault', 'after-root:roles'], env);
     assert.equal(run.code, 7, `expected an apply exit, got ${run.code}: ${run.stdout}`);
     assert.match(run.stdout, /error \(apply\)/);
     assert.match(run.stdout, /\.old copies are kept/);
 
-    assert.deepEqual(diffHashes(agentsBefore, hashTree(agentsDir)), [], 'the swapped root is back to its pre-run state');
+    assert.deepEqual(diffHashes(rolesBefore, hashTree(rolesDir)), [], 'the swapped root is back to its pre-run state');
     assert.deepEqual(diffHashes(skillsBefore, hashTree(skillsDir)), []);
-    assert.equal(fs.readFileSync(path.join(agentsDir, 'orchestrator.md'), 'utf8'), '# edited agents\n');
+    assert.equal(fs.readFileSync(path.join(rolesDir, 'orchestrator.md'), 'utf8'), '# edited roles\n');
     assert.equal(fs.readFileSync(path.join(skillsDir, 'make-plan/SKILL.md'), 'utf8'), '# edited skills\n');
 
-    const oldAgents = path.join(home, ORCH, 'agents.old');
-    assert.ok(fs.existsSync(oldAgents), `${oldAgents} holds the pre-run state`);
-    assert.deepEqual(diffHashes(agentsBefore, hashTree(oldAgents)), []);
+    const oldRoles = path.join(home, ORCH, 'roles.old');
+    assert.ok(fs.existsSync(oldRoles), `${oldRoles} holds the pre-run state`);
+    assert.deepEqual(diffHashes(rolesBefore, hashTree(oldRoles)), []);
     assert.deepEqual([...homeBefore.keys()].filter((rel) => rel.includes('.yeah-stage-')), []);
   } finally {
     cleanup(root);
@@ -377,7 +377,7 @@ test('install: the record is written once per change and holds the sha and the t
 
     // Under the recorded identity a moved ref does not change what installs: the
     // record still names the installed sha.
-    const nextSha = commitChange(fx, 'framework/agents/orchestrator.md', '# orchestrator v2\n');
+    const nextSha = commitChange(fx, 'framework/roles/orchestrator.md', '# orchestrator v2\n');
     assert.notEqual(nextSha, record.sha, 'the fixture remote moved');
     const moved = runCli(args, env);
     assert.equal(moved.code, 0, moved.stdout);
@@ -385,14 +385,14 @@ test('install: the record is written once per change and holds the sha and the t
 
     // A hand-edited owned file is a change: it is replaced, the record is rewritten
     // for it with the same recorded sha, and --keep-old leaves the .old copy.
-    fs.writeFileSync(path.join(home, ORCH, 'agents/orchestrator.md'), '# local edit\n');
+    fs.writeFileSync(path.join(home, ORCH, 'roles/orchestrator.md'), '# local edit\n');
     const third = runCli([...args, '--keep-old'], env);
     assert.equal(third.code, 0, third.stdout);
-    assert.match(third.stdout, /agents: replaced /);
+    assert.match(third.stdout, /roles: replaced /);
     const updated = JSON.parse(fs.readFileSync(recordPath, 'utf8')) as Record<string, unknown>;
     assert.equal(updated.sha, record.sha);
-    assert.ok(fs.existsSync(path.join(home, ORCH, 'agents.old')), '--keep-old leaves the .old copy');
-    assert.equal(fs.readFileSync(path.join(home, ORCH, 'agents.old', 'orchestrator.md'), 'utf8'), '# local edit\n');
+    assert.ok(fs.existsSync(path.join(home, ORCH, 'roles.old')), '--keep-old leaves the .old copy');
+    assert.equal(fs.readFileSync(path.join(home, ORCH, 'roles.old', 'orchestrator.md'), 'utf8'), '# local edit\n');
   } finally {
     cleanup(root);
   }
@@ -440,7 +440,7 @@ test('apply: the protected-path guard refuses a hand-made plan before any write'
       actions: [
         {
           kind: 'replace-root',
-          rootId: 'agents',
+          rootId: 'roles',
           destAbs: protectedDest,
           added: [],
           changed: [],
@@ -556,7 +556,7 @@ test('install: a foreign path in any owned root blocks the run and deletes nothi
     assert.equal(runCli(args, env).code, 0);
 
     const strayTop = path.join(home, ORCH, 'skills/scratch.md');
-    const strayNested = path.join(home, ORCH, 'agents/mine/notes.md');
+    const strayNested = path.join(home, ORCH, 'roles/mine/notes.md');
     fs.writeFileSync(strayTop, '# mine\n');
     fs.mkdirSync(path.dirname(strayNested), { recursive: true });
     fs.writeFileSync(strayNested, '# mine\n');
@@ -591,7 +591,7 @@ test('check: the stale line reports the recorded sha against the current ref sha
     const recorded = [...installArgs(fx, home, project), '--identity', 'recorded', '--allow-extensions-root'];
     assert.equal(runCli(recorded, env).code, 0);
 
-    const nextSha = commitChange(fx, 'framework/agents/orchestrator.md', '# orchestrator v2\n');
+    const nextSha = commitChange(fx, 'framework/roles/orchestrator.md', '# orchestrator v2\n');
     assert.notEqual(nextSha, fx.sha, 'the fixture remote moved');
 
     const check = runCli([...checkArgs(fx, home, project), '--identity', 'recorded'], env);

@@ -39,7 +39,7 @@ function initWithUpstream(root: string): {
 function moveMainAhead(framework: ReturnType<typeof makeFrameworkRepo>): void {
   writeFrameworkFile(framework.repo, 'framework/skills/make-plan/brand-new.md', '# brand new\n');
   writeFrameworkFile(framework.repo, 'framework/skills/make-plan/SKILL.md', '# make plan v2\n');
-  fs.rmSync(path.join(framework.repo, 'framework/agents/executor.md'));
+  fs.rmSync(path.join(framework.repo, 'framework/roles/executor.md'));
   framework.commit('upstream adds, modifies, retires');
 }
 
@@ -54,7 +54,7 @@ test('diff: reports added, modified, and retired paths against upstream main', (
     assert.equal(run.code, 0, run.stdout);
     assert.match(run.stdout, /^added: \.planning\/orch\/skills\/make-plan\/brand-new\.md$/m);
     assert.match(run.stdout, /^modified: \.planning\/orch\/skills\/make-plan\/SKILL\.md$/m);
-    assert.match(run.stdout, /^retired: \.planning\/orch\/agents\/executor\.md$/m);
+    assert.match(run.stdout, /^retired: \.planning\/orch\/roles\/executor\.md$/m);
     assert.match(run.stdout, /^diff: 1 added, 1 modified, 1 retired; wrote nothing;/m);
     assert.deepEqual(hashTree(project), before, 'diff previews, it never writes');
   } finally {

@@ -4,9 +4,9 @@ Diagram: `workflows-overview.svg`. Source (the only thing edited by hand): `work
 Regenerate: `node ~/.pi/agent/skills/reladraw/dist/cli.js workflows-overview.reladraw -o workflows-overview.svg`
 The layout is computed by the Reladraw engine from placement sentences ("below X", "right of Y"). No coordinates are written by hand.
 
-Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC** = `.planning/orch/skills/deliver-task/SKILL.md`,
+Abbreviations: **ORCH** = `.planning/orch/roles/orchestrator.md`, **EXEC** = `.planning/orch/skills/deliver-task/SKILL.md`,
 **DEC** = `.planning/orch/skills/settle-question/SKILL.md`, **REF** = the Refactor variant of `.planning/orch/skills/deliver-task/SKILL.md`,
-**HERDR** = `.planning/orch/agents/herdr-usage.md`, **ROUTE** = `.planning/orch/agents/orchestrator-routing.yaml`.
+**HERDR** = `.planning/orch/roles/herdr-usage.md`, **ROUTE** = `.planning/orch/roles/models.yaml`.
 
 ## Orchestrator and gates
 

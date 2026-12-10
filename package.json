@@ -26,7 +26,7 @@
   "files": [
     "dist/",
     ".yeah-framework.json",
-    "framework/agents/",
+    "framework/roles/",
     "framework/helpers/start-agent.sh",
     "framework/helpers/routing_lookup.py",
     "framework/helpers/relay-lib.sh",

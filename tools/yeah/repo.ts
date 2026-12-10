@@ -57,9 +57,9 @@ import {
 export const NODE_FLOOR = 22;
 
 const ORCH_REL = '.planning/orch';
-const ROUTING_REL = '.planning/orch/agents/orchestrator-routing.yaml';
+const ROUTING_REL = '.planning/orch/roles/models.yaml';
 const PROJECT_SKILLS_REL = '.agents/skills';
-const FRAMEWORK_ROUTING_SOURCE = 'framework/agents/orchestrator-routing.yaml';
+const FRAMEWORK_ROUTING_SOURCE = 'framework/roles/models.yaml';
 
 export type Sink = (line: string) => void;
 

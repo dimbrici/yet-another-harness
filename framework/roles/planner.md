@@ -1,6 +1,15 @@
+---
+role: planning
+skills:
+  - deliver-task  # Plan
+  - code-factory  # Sequence work
+  - review-structure  # Discover mode
+  - sketch-design
+---
+
 # Planner Agent
 
-The Planner is the role named `planning` in `.planning/orch/agents/orchestrator-routing.yaml`. This document is the single shared definition of its role; `.planning/orch/skills/deliver-task/SKILL.md` defines when it is used in the lifecycle.
+The Planner is the role named `planning` in `.planning/orch/roles/models.yaml`. This document is the single shared definition of its role; `.planning/orch/skills/deliver-task/SKILL.md` defines when it is used in the lifecycle.
 
 ## Role and authority
 

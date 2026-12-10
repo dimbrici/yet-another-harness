@@ -11,7 +11,7 @@ import { join } from "node:path";
 // unreadable document is replaced by a WARNING line; the others still load.
 //
 // The files are read fresh from disk every turn, so editing
-// .planning/orch/agents/ORCHESTRATOR_AGENT.md or .planning/orch/skills/house-rules/
+// .planning/orch/roles/orchestrator.md or .planning/orch/skills/house-rules/
 // takes effect on the Orchestrator's very next prompt — no /reload and no restart
 // needed. /reload is only required when this extension file itself changes.
 //
@@ -26,7 +26,7 @@ import { join } from "node:path";
 
 /** Injected in this order, after the Orchestrator's system prompt. */
 const DOCS: { title: string; path: string }[] = [
-  { title: "Orchestrator rulebook", path: ".planning/orch/agents/ORCHESTRATOR_AGENT.md" },
+  { title: "Orchestrator rulebook", path: ".planning/orch/roles/orchestrator.md" },
   { title: "House rules", path: ".planning/orch/skills/house-rules/SKILL.md" },
   {
     title: "House rules: approval-required list",

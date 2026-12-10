@@ -1,4 +1,4 @@
-// R7 structural routing check: is `.planning/orch/agents/orchestrator-routing.yaml`
+// R7 structural routing check: is `.planning/orch/roles/models.yaml`
 // still a `role -> mapping` document that names every framework-declared role?
 //
 // The accepted YAML subset is deliberately small and stated, not guessed: this

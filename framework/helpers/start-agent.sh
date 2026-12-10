@@ -20,7 +20,7 @@ ROLE="${1:-}"
 NAME="${2:-}"
 PANE="${3:-}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROUTING="$HERE/orchestrator-routing.yaml"
+ROUTING="$HERE/models.yaml"
 LOOKUP="$HERE/routing_lookup.py"
 
 die() { printf 'start-agent: %s\n' "$*" >&2; exit 2; }

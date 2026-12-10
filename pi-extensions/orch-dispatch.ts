@@ -7,7 +7,7 @@
  * model. Every one silently came up on pi's default model instead of the routing
  * assignment, and one of them was a reviewer running the same model family as the
  * executor it was judging. Remembering is not a control. This tool reads
- * `.planning/orch/agents/orchestrator-routing.yaml` through the shared
+ * `.planning/orch/roles/models.yaml` through the shared
  * `routing_lookup.py`, verifies the provider with `pi auth check`, pins `--model`
  * explicitly, and reads the chosen model back out of the live pi session. There is
  * no default role and no fallback provider: an unassigned role is an error.
@@ -64,8 +64,8 @@ const ROLES = [
   "research",
 ] as const;
 
-const ROUTING_RELATIVE = ".planning/orch/agents/orchestrator-routing.yaml";
-const LOOKUP_RELATIVE = ".planning/orch/agents/routing_lookup.py";
+const ROUTING_RELATIVE = ".planning/orch/roles/models.yaml";
+const LOOKUP_RELATIVE = ".planning/orch/roles/routing_lookup.py";
 const RELAY_LIB_RELATIVE = ".planning/orch/relay-lib.sh";
 /**
  * The turn-end reader the relay runs as a command. It travels in ./lib/ with this file
@@ -391,7 +391,7 @@ export default function (pi: ExtensionAPI) {
     name: "orch_dispatch",
     label: "Dispatch worker",
     description:
-      "Start a worker agent on the model its ROLE is assigned in .planning/orch/agents/orchestrator-routing.yaml, " +
+      "Start a worker agent on the model its ROLE is assigned in .planning/orch/roles/models.yaml, " +
       "pin that model explicitly, submit a brief file, arm a watch-only relay, and confirm the agent started a turn. " +
       "Orchestrator-only; refuses an unassigned role or an unready provider with no fallback.",
     promptSnippet: "Start a worker on its role's assigned model and arm a completion relay",

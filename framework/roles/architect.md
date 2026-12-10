@@ -1,3 +1,13 @@
+---
+role: architect
+skills:
+  - settle-question
+  - deliver-task  # Refactor variant
+  - code-factory  # Architecture
+  - review-structure  # Boundaries mode
+  - sketch-design
+---
+
 # Architect Agent
 
 Use this role for decision-side architecture and maintainability stewardship. This document is the single shared definition of the Architect's role; `.planning/orch/skills/settle-question/SKILL.md` defines its decision-work procedures, and the Refactor variant of `.planning/orch/skills/deliver-task/SKILL.md` defines the route for approved standalone refactoring.

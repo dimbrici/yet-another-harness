@@ -6,23 +6,23 @@ The linked framework sources below own the rules, including qualifications that 
 
 ## Roles before procedures
 
-The [Orchestrator](../framework/agents/ORCHESTRATOR_AGENT.md) is the control plane: it classifies work, resolves dependencies, assigns workers, gathers evidence, and reports. The rules every role shares are in the [house-rules skill](../framework/skills/house-rules/SKILL.md).
+The [Orchestrator](../framework/roles/orchestrator.md) is the control plane: it classifies work, resolves dependencies, assigns workers, gathers evidence, and reports. The rules every role shares are in the [house-rules skill](../framework/skills/house-rules/SKILL.md).
 It does not perform delegated repository edits, tests, Git mutations, or live-system actions.
 It owns the ledger and local `tsk` board, rather than delegating their state changes to relays.
 
-The [Planner](../framework/agents/PLANNER_AGENT.md) writes contracts for settled work; it does not design new behavior, judge results, or control workers.
-The [Executor](../framework/agents/EXECUTOR_AGENT.md), named `implementation` in routing, alone edits code, within its contracted files and assignment.
+The [Planner](../framework/roles/planner.md) writes contracts for settled work; it does not design new behavior, judge results, or control workers.
+The [Executor](../framework/roles/executor.md), named `implementation` in routing, alone edits code, within its contracted files and assignment.
 It works in its own branch and worktree, commits only owned paths, and never merges its own work or pushes.
-The [Independent Reviewer](../framework/agents/REVIEWER_AGENT.md) checks one committed package read-only and writes its external review report.
+The [Independent Reviewer](../framework/roles/reviewer.md) checks one committed package read-only and writes its external review report.
 It never repairs the work; disposable copies are permitted for authorized probes.
 The reviewer uses a fresh context and a different model family from the Executor, never the same exact model.
 The Orchestrator checks that separation at dispatch; it is not a worker's refusal decision.
 
-The [Architect](../framework/agents/ARCHITECT_AGENT.md) owns specifications, decisions, and maintainability assessment, but does not edit code or dispatch agents.
-The Interlocutor discusses a major decision with the human.
-The Decision Maker proposes a minor decision; one fresh Critic appends a critique rather than rewriting the proposal.
+The [Architect](../framework/roles/architect.md) owns specifications, decisions, and maintainability assessment, but does not edit code or dispatch agents.
+The [Interlocutor](../framework/roles/interlocutor.md) discusses a major decision with the human.
+The [Decision Maker and Critic](../framework/roles/deliberation.md) handle minor decisions: the Decision Maker proposes a minor decision, and one fresh Critic appends a critique rather than rewriting the proposal.
 Those two roles share the `deliberation` assignment and have no human contact or canonical-write authority.
-The Researcher supplies one read-only evidence brief per requested item; it does not decide.
+The [Researcher](../framework/roles/researcher.md) supplies one read-only evidence brief per requested item; it does not decide.
 Decision-side pairs require fresh contexts, not different model families.
 Their procedures are in the [`settle-question` skill](../framework/skills/settle-question/SKILL.md).
 
@@ -138,7 +138,7 @@ For configuration with live-cluster effects, policy additionally requires bounde
 ## The control loop and completion signals
 
 The repeated control loop is: classify, check authority, assign, collect evidence, verify outcome, then accept, block, or escalate.
-The routing [assignment file](../framework/agents/orchestrator-routing.yaml) selects replaceable model-service data, not role authority or risk policy.
+The routing [assignment file](../framework/roles/models.yaml) selects replaceable model-service data, not role authority or risk policy.
 The [shared lookup](../framework/helpers/routing_lookup.py) supplies assignments to both launch paths.
 The [dispatch extension](../pi-extensions/orch-dispatch.ts) checks service availability, passes an explicit model selection, and reads the actual session model.
 Invalid or unavailable assignments stop dispatch rather than silently selecting a fallback.

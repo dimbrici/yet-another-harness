@@ -29,7 +29,7 @@ test('update: framework wins, dropped paths retire, and repo extras stay', () =>
     const first = runCli(repoArgs('init', project, framework.repo), cliEnv(os.tmpdir()));
     assert.equal(first.code, 0, first.stdout);
 
-    const owned = path.join(project, '.planning/orch/agents/executor.md');
+    const owned = path.join(project, '.planning/orch/roles/executor.md');
     const extra = path.join(project, '.planning/orch/skills/make-plan/local-notes.md');
     fs.writeFileSync(owned, '# locally edited\n');
     fs.writeFileSync(extra, '# mine\n');
@@ -37,7 +37,7 @@ test('update: framework wins, dropped paths retire, and repo extras stay', () =>
     // Upstream renames one workflow template and edits one agent document.
     removeFrameworkFile(framework.repo, 'framework/skills/make-plan/templates/task.md');
     writeFrameworkFile(framework.repo, 'framework/skills/make-plan/templates/plan.md', '# plan\n');
-    writeFrameworkFile(framework.repo, 'framework/agents/executor.md', '# executor v2\n');
+    writeFrameworkFile(framework.repo, 'framework/roles/executor.md', '# executor v2\n');
     framework.commit('upstream rename and edit');
 
     const run = runCli(repoArgs('init', project, framework.repo), cliEnv(os.tmpdir()));

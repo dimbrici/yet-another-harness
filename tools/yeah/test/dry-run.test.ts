@@ -32,7 +32,7 @@ test('dry-run: a fresh init prints the complete plan and writes nothing', () => 
     const run = runCli(repoArgs('init', project, framework.repo, ['--dry-run']), cliEnv(os.tmpdir()));
     assert.equal(run.code, 0, run.stdout);
     assert.match(run.stdout, /^dry-run: wrote nothing$/m);
-    assert.match(run.stdout, /^write: .planning\/orch\/agents\/orchestrator\.md$/m);
+    assert.match(run.stdout, /^write: .planning\/orch\/roles\/orchestrator\.md$/m);
     assert.match(run.stdout, /^seed routing: create \(seed-only\): /m);
     assert.match(run.stdout, /^plan: 10 write, 0 retire, 0 claim, 0 collision, 0 kept, routing ok$/m);
     assert.equal(run.stdout.includes('guidance:'), false, 'a dry run states no invocation guidance');
@@ -82,13 +82,13 @@ test('dry-run: an unreadable record prints the claim line and still writes nothi
     const project = makeRepoProject(path.join(root, 'project'));
     assert.equal(runCli(repoArgs('init', project, framework.repo), cliEnv(os.tmpdir())).code, 0);
     fs.writeFileSync(path.join(project, INIT_RECORD), '{not json', 'utf8');
-    fs.writeFileSync(path.join(project, '.planning/orch/agents/executor.md'), '# local edit\n');
+    fs.writeFileSync(path.join(project, '.planning/orch/roles/executor.md'), '# local edit\n');
     const before = hashTree(project);
 
     const run = runCli(repoArgs('init', project, framework.repo, ['--dry-run']), cliEnv(os.tmpdir()));
     assert.equal(run.code, 0, run.stdout);
     assert.match(run.stdout, /^claim \(unreadable record\): .*init-record\.json — /m);
-    assert.match(run.stdout, /^write: .planning\/orch\/agents\/executor\.md$/m);
+    assert.match(run.stdout, /^write: .planning\/orch\/roles\/executor\.md$/m);
     assert.match(run.stdout, /^dry-run: wrote nothing$/m);
     assert.deepEqual(hashTree(project), before);
   } finally {
