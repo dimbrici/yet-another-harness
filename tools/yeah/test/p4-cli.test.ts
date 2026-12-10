@@ -78,7 +78,7 @@ test('cli: no verb is a usage error that still reports sha=unresolved and the us
 
 test('cli: an unknown verb, an unknown option, and a flag without a value are usage errors', () => {
   const cases: Array<[string[], RegExp]> = [
-    [['frobnicate'], /^yeah: unknown verb "frobnicate"; expected install, check, init or diff$/],
+    [['frobnicate'], /^yeah: unknown verb "frobnicate"; expected install, check, init, diff or upgrade$/],
     [['install', '--nonsense'], /^yeah: unknown option "--nonsense"$/],
     [['install', '--remote'], /^yeah: --remote needs a value$/],
     [['install', '--remote', '--ref', 'main'], /^yeah: --remote needs a value$/],

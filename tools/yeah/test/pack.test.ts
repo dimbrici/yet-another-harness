@@ -10,8 +10,9 @@
 // (CI set), where a missing devDependency fails instead of passing vacuously.
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as http from 'node:http';
 import * as path from 'node:path';
 import test from 'node:test';
 import { collectRepoPayload } from '../map.ts';
@@ -32,8 +33,47 @@ function sh(cmd: string, args: string[], opts: { cwd?: string; env?: NodeJS.Proc
   return { code: result.status ?? -1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
+function shAsync(cmd: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): Promise<Sh> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { cwd: opts.cwd, env: opts.env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code: code ?? -1, stdout, stderr }));
+  });
+}
+
 function ok(result: Sh, what: string): void {
   assert.equal(result.code, 0, `${what} exited ${result.code}:\n${result.stdout}\n${result.stderr}`);
+}
+
+function copyWorkingTree(dest: string): void {
+  const listed = sh(
+    'git',
+    ['-C', REPO_ROOT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    { env: GIT_ENV },
+  );
+  ok(listed, 'git ls-files');
+  const files = listed.stdout
+    .split('\0')
+    .filter((rel) => rel !== '')
+    .filter((rel) => fs.existsSync(path.join(REPO_ROOT, rel)));
+  for (const rel of files) {
+    const src = path.join(REPO_ROOT, rel);
+    const target = path.join(dest, rel);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(src, target);
+    fs.chmodSync(target, fs.statSync(src).mode);
+  }
+  fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(dest, 'node_modules'), 'dir');
 }
 
 const GIT_ENV: NodeJS.ProcessEnv = {
@@ -72,24 +112,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
   try {
     // Step 1: an isolated working copy of every tracked and unignored file.
     const copy = path.join(root, 'work');
-    const listed = sh(
-      'git',
-      ['-C', REPO_ROOT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-      { env: GIT_ENV },
-    );
-    ok(listed, 'git ls-files');
-    const files = listed.stdout
-      .split('\0')
-      .filter((rel) => rel !== '')
-      .filter((rel) => fs.existsSync(path.join(REPO_ROOT, rel)));
-    for (const rel of files) {
-      const src = path.join(REPO_ROOT, rel);
-      const dest = path.join(copy, rel);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.copyFileSync(src, dest);
-      fs.chmodSync(dest, fs.statSync(src).mode);
-    }
-    fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(copy, 'node_modules'), 'dir');
+    copyWorkingTree(copy);
 
     ok(sh('git', ['init', '-q', '--initial-branch=main'], { cwd: copy, env: GIT_ENV }), 'git init');
     ok(sh('git', ['add', '-A'], { cwd: copy, env: GIT_ENV }), 'git add');
@@ -237,6 +260,125 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     ok(check, 'yeah check after the tarball and working copy are removed');
     assert.match(check.stdout, /^check: pass /m, 'the installed copy works with the tarball and the working copy gone');
   } finally {
+    cleanup(root);
+  }
+});
+
+test('pack: installed yeah upgrade updates in place, is idempotent, and supports --to', {
+  skip: SKIP,
+  timeout: 300_000,
+}, async () => {
+  assert.ok(!MISSING, 'node_modules/esbuild is absent in CI; run npm ci before npm test');
+  const root = tempDir('pack-upgrade');
+  const assets = new Map<string, Buffer>();
+  const latestTag = 'v0.2.0';
+  const server = http.createServer((req, res) => {
+    const reqUrl = req.url ?? '';
+    if (reqUrl === '/dimbrici/yet-another-harness/releases/latest') {
+      res.writeHead(302, { Location: `/dimbrici/yet-another-harness/releases/tag/${latestTag}` });
+      res.end();
+      return;
+    }
+    const prefix = '/dimbrici/yet-another-harness/releases/download/';
+    if (reqUrl.startsWith(prefix) && reqUrl.endsWith('/yeah.tgz')) {
+      const tag = reqUrl.slice(prefix.length, -'/yeah.tgz'.length);
+      const body = assets.get(tag);
+      if (body !== undefined) {
+        res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': String(body.length) });
+        res.end(body);
+        return;
+      }
+    }
+    res.writeHead(404);
+    res.end('not found');
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const address = server.address();
+  assert.ok(address !== null && typeof address === 'object', 'server bound to a TCP port');
+  const repoUrl = `http://127.0.0.1:${address.port}/dimbrici/yet-another-harness.git`;
+
+  try {
+    const copy = path.join(root, 'work');
+    copyWorkingTree(copy);
+    const out = path.join(root, 'out');
+    fs.mkdirSync(out, { recursive: true });
+    const packEnv: NodeJS.ProcessEnv = {
+      ...GIT_ENV,
+      npm_config_audit: 'false',
+      npm_config_fund: 'false',
+      npm_config_update_notifier: 'false',
+    };
+
+    const writePkg = (version: string) => {
+      const pkgPath = path.join(copy, 'package.json');
+      const manifest = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
+      manifest.version = version;
+      manifest.repository = { type: 'git', url: `git+${repoUrl}` };
+      fs.writeFileSync(pkgPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    };
+
+    const commitAndPack = (version: string): { shortSha: string; tgz: string } => {
+      writePkg(version);
+      ok(sh('git', ['add', '-A'], { cwd: copy, env: GIT_ENV }), `git add ${version}`);
+      ok(sh('git', ['commit', '-q', '-m', `release ${version}`], { cwd: copy, env: GIT_ENV }), `git commit ${version}`);
+      const sha = sh('git', ['-C', copy, 'rev-parse', 'HEAD'], { env: GIT_ENV });
+      ok(sha, `git rev-parse ${version}`);
+      const packed = sh('npm', ['pack', '--json', '--pack-destination', out], { cwd: copy, env: packEnv });
+      ok(packed, `npm pack ${version}`);
+      const [info] = parsePackJson(packed.stdout);
+      const tgz = path.join(out, info.filename);
+      assets.set(`v${version}`, fs.readFileSync(tgz));
+      return { shortSha: sha.stdout.trim().slice(0, 12), tgz };
+    };
+
+    ok(sh('git', ['init', '-q', '--initial-branch=main'], { cwd: copy, env: GIT_ENV }), 'git init');
+    const v1 = commitAndPack('0.1.0');
+    const v2 = commitAndPack('0.2.0');
+
+    // Install v0.1.0 into a temporary global prefix.
+    const prefix = path.join(root, 'prefix');
+    ok(sh('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', v1.tgz], { env: packEnv }), 'install 0.1.0');
+    const bin = path.join(prefix, 'bin', 'yeah');
+    const home = path.join(root, 'home');
+    fs.mkdirSync(home, { recursive: true });
+    const base = cliEnv(home);
+    const env: Record<string, string> = {
+      ...base,
+      PATH: `${path.dirname(process.execPath)}${path.delimiter}${base.PATH ?? ''}`,
+    };
+
+    const before = await shAsync(bin, ['--version'], { env });
+    ok(before, 'yeah --version before upgrade');
+    assert.equal(before.stdout.trim(), `0.1.0 (${v1.shortSha})`);
+
+    // Dry run writes nothing.
+    const dry = await shAsync(bin, ['upgrade', '--dry-run'], { env });
+    ok(dry, 'yeah upgrade --dry-run');
+    assert.match(dry.stdout, /dry-run: would upgrade 0\.1\.0 -> 0\.2\.0/);
+    const stillV1 = await shAsync(bin, ['--version'], { env });
+    assert.equal(stillV1.stdout.trim(), `0.1.0 (${v1.shortSha})`);
+
+    // Real upgrade 0.1.0 -> 0.2.0.
+    const upgraded = await shAsync(bin, ['upgrade'], { env });
+    ok(upgraded, 'yeah upgrade');
+    assert.match(upgraded.stdout, new RegExp(`upgrade: upgrade complete 0\\.1\\.0 -> 0\\.2\\.0 \\(${v2.shortSha}\\)`));
+    const after = await shAsync(bin, ['--version'], { env });
+    assert.equal(after.stdout.trim(), `0.2.0 (${v2.shortSha})`);
+
+    // Second run is an idempotent no-op.
+    const repeat = await shAsync(bin, ['upgrade'], { env });
+    ok(repeat, 'yeah upgrade repeat');
+    assert.match(repeat.stdout, /upgrade: already up to date \(0\.2\.0\)/);
+
+    // Explicit --to downgrades cleanly to v0.1.0.
+    const downgraded = await shAsync(bin, ['upgrade', '--to', '0.1.0'], { env });
+    ok(downgraded, 'yeah upgrade --to 0.1.0');
+    assert.match(downgraded.stdout, new RegExp(`upgrade: downgrade complete 0\\.2\\.0 -> 0\\.1\\.0 \\(${v1.shortSha}\\)`));
+    const back = await shAsync(bin, ['--version'], { env });
+    assert.equal(back.stdout.trim(), `0.1.0 (${v1.shortSha})`);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     cleanup(root);
   }
 });
