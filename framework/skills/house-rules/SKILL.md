@@ -60,7 +60,7 @@ Use lightweight states such as `PLANNING` (when Planner work is needed; see Clas
 
 ## Classify and route
 
-**Workflows (exact).** Unresolved product or architecture decisions follow the decision chain; settled work follows task execution; a large one-time refactor that is not triggered by a feature follows the refactor variant of task execution, which reuses the execution roles, review contract, ledger, and bounded correction loop. The decision log is canonical only through the approved chain; reports and implementation artifacts cannot amend it. Brief construction — including mandatory explicit review-skill paths — is defined once with task execution (Briefs); briefs never assume skill auto-loading.
+**Workflows (exact).** Unresolved product or architecture decisions follow the decision chain; settled work follows task execution; a large one-time refactor that is not triggered by a feature follows the refactor variant of task execution, which reuses the execution roles, review contract, ledger, and bounded correction loop. The decision log is canonical only through the approved chain; reports and implementation artifacts cannot amend it. Brief construction — including mandatory explicit review-skill ids — is defined once with task execution (Briefs); briefs name skills by id and never assume auto-discovery.
 
 First classify whether requirements and decisions are settled: unsettled product or architecture questions go to decision work; settled work goes to task execution. The Orchestrator judges each task. A **Planner is required** when any of these holds:
 

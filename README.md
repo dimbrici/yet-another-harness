@@ -99,7 +99,7 @@ The user floor for the released package stays `node >= 22`.
 
 - Source `framework/roles/` contains role cards and replaceable routing assignments (`models.yaml`).
 - Source `framework/skills/` contains skills with supporting references, evaluations, and license material.
-- Source `framework/helpers/` contains four helper sources with installed-layout assumptions, plus the interim Herdr usage notes, not a source-layout launch command.
+- Source `framework/helpers/` contains five helper sources with installed-layout assumptions, plus the interim Herdr usage notes, not a source-layout launch command.
 - Source `pi-extensions/` contains versioned extensions; source `pi-extensions/lib/` contains their supporting library files. Installed copies are deployment output, not the source of truth.
 - Source `docs/` contains supporting documentation, including the overview diagram's source and rendering.
 - Source `README.md` is this entry point and the owner of the placement map below.
@@ -123,6 +123,7 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 | `framework/skills/**` | `.planning/orch/skills/**` |
 | `framework/helpers/start-agent.sh` | `.planning/orch/roles/start-agent.sh` |
 | `framework/helpers/routing_lookup.py` | `.planning/orch/roles/routing_lookup.py` |
+| `framework/helpers/resolve_skills.py` | `.planning/orch/roles/resolve_skills.py` |
 | `framework/helpers/herdr-usage.md` | `.planning/orch/roles/herdr-usage.md` |
 | `framework/helpers/relay-lib.sh` | `.planning/orch/relay-lib.sh` |
 | `framework/helpers/relay-template.sh` | `.planning/orch/relay-template.sh` |
@@ -142,7 +143,7 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 
 The legacy reviewer template does not replace the [current review template](framework/skills/deliver-task/templates/review-brief.md).
 Excluding these supporting docs does not remove existing installed documentation or other legacy paths.
-Installed `start-agent.sh` expects `models.yaml` and `routing_lookup.py` beside itself in installed `.planning/orch/roles/`.
+Installed `start-agent.sh` expects `models.yaml`, `routing_lookup.py`, and `resolve_skills.py` beside itself in installed `.planning/orch/roles/` and the skills directory at `.planning/orch/skills/`.
 The relay helpers expect the installed framework's planning layout.
 Their source locations are for editing and preservation, not direct execution.
 

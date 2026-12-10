@@ -13,7 +13,7 @@ graph TD
   E --> OH["lib/orch-home.mjs<br/><i>where lane state lives</i>"]
   E --> RI["lib/run-identity.mjs<br/>herdrBin / whoami / listAgents"]
   RS -.->|"the relay sources it at run time"| RL[".planning/orch/relay-lib.sh<br/><i>in the orchestrated repo</i>"]
-  E -.->|"reads via python3"| RO[".planning/orch/roles/models.yaml<br/>.planning/orch/roles/routing_lookup.py"]
+  E -.->|"reads via python3"| RO[".planning/orch/roles/models.yaml<br/>.planning/orch/roles/routing_lookup.py<br/>.planning/orch/roles/resolve_skills.py"]
   RL -.->|"files / delivers"| IB["lib/orch-events.mjs<br/>relay inbox"]
   IB -.-> RIW["relay-inbox.ts<br/><i>delivers events to the Orchestrator</i>"]
   E --> RND["lib/run-store.mjs<br/>lib/run-relay.mjs<br/><i>run_command run folders</i>"]
@@ -130,7 +130,7 @@ Give **either** `pane` **or** `tabLabel`.
 flowchart TD
   A["execute()"] --> G{"orchestratorOnly()<br/>name matches the orchestrator pattern?"}
   G -- no --> GR["REFUSE<br/><i>worker must not dispatch workers</i>"]
-  G -- yes --> R["routeFor(cwd, role)<br/>python3 routing_lookup.py<br/>reads models.yaml"]
+  G -- yes --> R["routeFor + skillsFor(cwd, role)<br/>python3 routing_lookup.py + resolve_skills.py<br/>reads models.yaml + role card"]
   R --> RQ{"routing + lookup<br/>files exist?"}
   RQ -- no --> GR2["THROW<br/>routing file not found"]
   RQ -- yes --> P{"assertProviderReady<br/>pi auth check --provider"}
@@ -143,7 +143,7 @@ flowchart TD
   W -- no --> PA["pane given?<br/>else herdr tab create<br/>--cwd --label"]
   PA --> X{"agent name<br/>already exists?"}
   X -- yes --> GR6["REFUSE<br/><i>will not replace it</i>"]
-  X -- no --> S["herdr agent start<br/>--kind pi --pane<br/>-- --model provider/model<br/>--thinking level"]
+  X -- no --> S["herdr agent start<br/>--kind pi --pane<br/>-- --model provider/model<br/>--thinking level --skill ..."]
   S --> ARM["<b>arm relay BEFORE submitting</b><br/>stamp .armed, write watch.sh, chmod 755"]
   ARM --> RD["waitReady()<br/>herdr agent wait --until idle"]
   RD --> SL["sleep 3 s<br/><i>a fresh agent answers idle while attaching</i>"]
@@ -216,7 +216,7 @@ the point of reading the model back at all. Never a prefix, never a substring.
 | Refusal | Cause |
 | --- | --- |
 | `the orch_* tools are Orchestrator-only` | session name does not match the pattern |
-| `routing file not found` / `routing lookup not found` | `.planning/orch/roles/` incomplete |
+| `routing file not found` / `routing lookup not found` / `skill resolver not found` | `.planning/orch/roles/` incomplete |
 | `provider '<p>' is not ready` | `pi auth check` did not say `ready`. **No substitution is made.** |
 | `brief not found` | bad `briefPath` |
 | `brief is N bytes (limit 100000)` | prompt the agent with the path instead |

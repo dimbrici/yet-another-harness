@@ -29,6 +29,7 @@
     "framework/roles/",
     "framework/helpers/start-agent.sh",
     "framework/helpers/routing_lookup.py",
+    "framework/helpers/resolve_skills.py",
     "framework/helpers/relay-lib.sh",
     "framework/helpers/relay-template.sh",
     "framework/helpers/herdr-usage.md",

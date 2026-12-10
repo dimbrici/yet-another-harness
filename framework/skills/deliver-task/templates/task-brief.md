@@ -16,7 +16,7 @@ Target size: ~60 lines. Fill each section per `brief-rules.md`. Authorship, the 
 
 - Numbered acceptance rows, each with its evidence (commands, receipts).
 - Interpreter/PATH lines.
-- Maintainability criteria + named skill paths where the plan requires them.
+- Maintainability criteria + named skill ids and modes where the plan requires them.
 
 ## T4 — Prohibitions
 

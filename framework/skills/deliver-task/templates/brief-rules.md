@@ -21,11 +21,13 @@ Every review brief carries the package-specific variables only — standing revi
 
 Package id; branch + base (never a commit hash); diff range; declared/owned vs protected files; contract rows; risk; report path and exact marker; pointer to the review skill (below). Which items apply is marked per brief; correction reviews reuse the original review brief plus finding links.
 
-## Explicit skill paths (no auto-loading)
+## Explicit skill ids
 
-- Implementation briefs reference the code-quality skill: `~/.pi/agent/npm/node_modules/@firstpick/pi-skill-code-quality/skills/code-quality/SKILL.md` (a brief spells out the absolute path for its machine).
-- Reviewer briefs reference the independent review skill: `.planning/orch/skills/review-structure/SKILL.md`, diff mode, alongside the review requirements in `deliver-task`, Review (Reviewer standing rules).
-- Refactor work names the specific skill paths and modes (`review-structure` diff vs discover vs boundaries mode, `refactor-code` only for an authorized executor assignment).
+Briefs name framework skills by **id** and optional section or mode (for example `code-factory`, `deliver-task#Start`, `review-structure` diff mode), never by hand-written `.planning/orch/skills/...` paths. Role cards bind each role's skills in front matter and launch tooling resolves them to installed `SKILL.md` paths explicitly (no auto-discovery from `.agents/skills`).
+
+- Implementation briefs reference the external code-quality skill by absolute path for the machine in use (`~/.pi/agent/npm/node_modules/@firstpick/pi-skill-code-quality/skills/code-quality/SKILL.md`) because it lives outside the framework skills directory.
+- Reviewer briefs name `review-structure`, diff mode, alongside the review requirements in `deliver-task`, Review (Reviewer standing rules).
+- Refactor work names the specific skill ids and modes (`review-structure` diff vs discover vs boundaries mode, `refactor-code` only for an authorized executor assignment, `measure-code`, `sketch-design`).
 
 ## Forbidden list (a brief containing any of these fails the gate)
 

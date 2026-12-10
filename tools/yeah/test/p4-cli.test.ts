@@ -199,7 +199,7 @@ test('cli: check on a fresh home reports every root absent, exits drift, and wri
       );
     }
     const rolesMissing = report.find((line) => line.trimStart().startsWith('missing: ')) ?? '';
-    for (const helper of ['start-agent.sh', 'routing_lookup.py']) {
+    for (const helper of ['start-agent.sh', 'routing_lookup.py', 'resolve_skills.py']) {
       assert.ok(rolesMissing.includes(helper), `check names the helper ${helper} as missing`);
     }
     for (const file of ['relay-lib', 'relay-template']) {

@@ -39,6 +39,7 @@ const EXPECTED_INSTALL = [
   `${ORCH}/roles/herdr-usage.md`,
   `${ORCH}/roles/models.yaml`,
   `${ORCH}/roles/orchestrator.md`,
+  `${ORCH}/roles/resolve_skills.py`,
   `${ORCH}/roles/routing_lookup.py`,
   `${ORCH}/roles/start-agent.sh`,
   `${ORCH}/relay-lib.sh`,

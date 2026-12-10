@@ -51,7 +51,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROLES = [
@@ -66,6 +66,9 @@ const ROLES = [
 
 const ROUTING_RELATIVE = ".planning/orch/roles/models.yaml";
 const LOOKUP_RELATIVE = ".planning/orch/roles/routing_lookup.py";
+const ROLES_RELATIVE = ".planning/orch/roles";
+const SKILLS_RELATIVE = ".planning/orch/skills";
+const SKILL_RESOLVER_RELATIVE = ".planning/orch/roles/resolve_skills.py";
 const RELAY_LIB_RELATIVE = ".planning/orch/relay-lib.sh";
 /**
  * The turn-end reader the relay runs as a command. It travels in ./lib/ with this file
@@ -256,6 +259,30 @@ async function routeFor(
 }
 
 /**
+ * Resolve the SKILL.md paths bound in the role's card, or throw. No silent omission.
+ */
+async function skillsFor(pi: ExtensionAPI, cwd: string, role: string): Promise<string[]> {
+  const rolesDir = join(cwd, ROLES_RELATIVE);
+  const skillsDir = join(cwd, SKILLS_RELATIVE);
+  const resolver = join(cwd, SKILL_RESOLVER_RELATIVE);
+  if (!existsSync(resolver)) throw new Error(`skill resolver not found: ${resolver}`);
+  if (!existsSync(skillsDir)) throw new Error(`skills directory not found: ${skillsDir}`);
+
+  const result = await sh(pi, "python3", [resolver, rolesDir, skillsDir, role]);
+  if (result.code !== 0) {
+    throw new Error((result.stderr || result.stdout).trim() || `could not resolve skills for role '${role}'`);
+  }
+  const paths = result.stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (paths.length === 0) {
+    throw new Error(`skill resolver returned no skills for role '${role}'`);
+  }
+  return paths;
+}
+
+/**
  * Read-only availability probe. Never prints or transmits a secret value.
  *
  * `pi auth check` only knows providers it can build without loading packages, so a
@@ -428,6 +455,7 @@ export default function (pi: ExtensionAPI) {
 
       const cwd = ctx.cwd;
       const route = await routeFor(pi, cwd, params.role);
+      const skills = await skillsFor(pi, cwd, params.role);
       await assertProviderReady(pi, route.provider, route.model);
 
       const briefPath = absolute(cwd, params.briefPath);
@@ -536,6 +564,7 @@ export default function (pi: ExtensionAPI) {
       // Pin the level when the routing file names one; otherwise the agent inherits
       // pi's per-provider default, which differs between providers.
       if (route.thinking) startArgs.push("--thinking", route.thinking);
+      for (const skillPath of skills) startArgs.push("--skill", skillPath);
 
       await shOk(pi, "herdr", startArgs);
 
@@ -619,6 +648,7 @@ export default function (pi: ExtensionAPI) {
         `dispatched ${params.agent}  role=${params.role}`,
         `  assigned model : ${route.provider}/${route.model}  thinking=${route.thinking ?? "inherited"}`,
         `  session model  : ${model ?? "(not recorded yet)"}  -> ${modelOk}`,
+        `  skills         : ${skills.map((p) => basename(dirname(p))).join(", ")}`,
         `  pane           : ${pane}${tab ? `   tab=${tab}` : ""}`,
         `  brief          : ${briefPath} (${briefBytes} bytes)`,
         `  prompt         : ${promptNote ? `rejected: ${promptNote}` : "submitted"}${retried ? " (after one retry)" : ""}`,
@@ -644,6 +674,7 @@ export default function (pi: ExtensionAPI) {
           provider: route.provider,
           assignedModel: route.model,
           assignedThinking: route.thinking ?? null,
+          skills,
           sessionModel: model ?? null,
           modelConfirmed: modelOk === "ok",
           pane,
