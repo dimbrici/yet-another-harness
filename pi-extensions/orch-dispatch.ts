@@ -171,8 +171,7 @@ async function resolveIdentity(pi: ExtensionAPI): Promise<{ name?: string; sourc
 
   const pane = process.env.HERDR_PANE_ID;
   if (pane) {
-    const result = await sh(pi, "herdr", ["agent", "list"]);
-    const agents = result.code === 0 ? asJson(result.stdout)?.result?.agents : undefined;
+    const agents = (await herdrResult(pi, ["agent", "list"]))?.agents;
     if (Array.isArray(agents)) {
       const mine = agents.find((entry: any) => entry?.pane_id === pane);
       const herdrName = typeof mine?.name === "string" ? mine.name.trim() : "";
@@ -213,10 +212,14 @@ async function orchestratorOnly(pi: ExtensionAPI): Promise<string | null> {
   return null;
 }
 
+/** Run a read-only herdr command and unwrap its `.result` JSON payload, or undefined. */
+async function herdrResult(pi: ExtensionAPI, args: string[]): Promise<any> {
+  const result = await sh(pi, "herdr", args);
+  return result.code === 0 ? asJson(result.stdout)?.result : undefined;
+}
+
 async function agentInfo(pi: ExtensionAPI, target: string): Promise<HerdrAgent | undefined> {
-  const result = await sh(pi, "herdr", ["agent", "get", target]);
-  if (result.code !== 0) return undefined;
-  return asJson(result.stdout)?.result?.agent;
+  return (await herdrResult(pi, ["agent", "get", target]))?.agent;
 }
 
 /** Read the model pi actually chose, out of the live agent's session file. */
@@ -822,11 +825,8 @@ export default function (pi: ExtensionAPI) {
           continue;
         }
 
-        let paneInfo: any;
-        if (pane) {
-          const paneRes = await sh(pi, "herdr", ["pane", "get", pane]);
-          if (paneRes.code === 0) paneInfo = asJson(paneRes.stdout)?.result?.pane ?? asJson(paneRes.stdout)?.result;
-        }
+        const rawPane = pane ? await herdrResult(pi, ["pane", "get", pane]) : undefined;
+        const paneInfo = rawPane?.pane ?? rawPane;
         const tabId: string | undefined = paneInfo?.tab_id;
 
         if (pane) await sh(pi, "herdr", ["pane", "run", pane, "/quit"]);
@@ -852,8 +852,7 @@ export default function (pi: ExtensionAPI) {
             if (closed.code !== 0) {
               row.paneCloseError = (closed.stderr || closed.stdout).trim();
             } else if (closeTab && tabId) {
-              const tabRes = await sh(pi, "herdr", ["tab", "list"]);
-              const tabs: any[] = tabRes.code === 0 ? asJson(tabRes.stdout)?.result?.tabs ?? [] : [];
+              const tabs: any[] = (await herdrResult(pi, ["tab", "list"]))?.tabs ?? [];
               const tabEntry = tabs.find((t: any) => t?.tab_id === tabId);
               const remainingPanes: any[] = Array.isArray(tabEntry?.panes) ? tabEntry.panes : [];
               if (tabEntry && remainingPanes.length === 0) {
@@ -904,11 +903,8 @@ export default function (pi: ExtensionAPI) {
       const workspaceId = process.env.HERDR_WORKSPACE_ID?.trim() || null;
       const myPaneId = process.env.HERDR_PANE_ID?.trim() || null;
 
-      const agentsRes = await sh(pi, "herdr", ["agent", "list"]);
-      const liveAgents: HerdrAgent[] = agentsRes.code === 0 ? asJson(agentsRes.stdout)?.result?.agents ?? [] : [];
-
-      const tabsRes = await sh(pi, "herdr", ["tab", "list"]);
-      const tabs: any[] = tabsRes.code === 0 ? asJson(tabsRes.stdout)?.result?.tabs ?? [] : [];
+      const liveAgents: HerdrAgent[] = (await herdrResult(pi, ["agent", "list"]))?.agents ?? [];
+      const tabs: any[] = (await herdrResult(pi, ["tab", "list"]))?.tabs ?? [];
       const orchTab = myPaneId
         ? tabs.find((t: any) => Array.isArray(t?.panes) && t.panes.some((p: any) => p?.pane_id === myPaneId))
         : undefined;

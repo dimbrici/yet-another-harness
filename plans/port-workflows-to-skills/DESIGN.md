@@ -12,7 +12,7 @@ use only its own ring or an inner one* and today's directories ranked
 
 | measure | at start | after slice 2 | after slice 3 | after slice 4 | after slice 5 | after slice 6 | after slice 7 | after slice 7b | after slice 8 | target |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| modules / reference edges | 34 / 121 | 30 / 120 | 28 / 102 | 28 / 103 | 21 / 54 (templates count inside `deliver-task`) | 24 / 62 | 25 / 63 | 24 / 60 | **25 / 61** | 26 / 59 |
+| modules / reference edges | 34 / 121 | 30 / 120 | 28 / 102 | 28 / 103 | 21 / 54 (templates count inside `deliver-task`) | 24 / 62 | 25 / 63 | 24 / 60 | **25 / 59** | 26 / 59 |
 | skills (incl. workflow docs) | 17 | 13 | 11 | 11 | 10 | 10 | 10 | 10 | **10** | **10** |
 | dependency-rule violations | **25** (workflow → role doc 11, template → role doc 10, `principle-never-block` → orchestrator/brief rules 2, `HERDR_USAGE.md` → helpers 2) | 24 | 24 | 18 (workflow or template → role doc 17, `orchestrator` → `herdr-usage` 1) | 1 (`orchestrator` → `herdr-usage`, slice 7b) | 1 (`orchestrator` → `herdr-usage`, slice 7b) | 1 (`orchestrator` → `herdr-usage`, slice 7b) | 0 | **0** | 0 |
 | two-way references (cycles) | **21**, of which 10 are role doc ↔ workflow or template | 21 | 19 (none between skills) | 19 (`house-rules` ↔ workflows 4, until slice 5) | 2 (`orchestrator` ↔ routing file, `start-agent` ↔ `routing_lookup`; slices 6–7) | 1 (`start-agent` ↔ `routing_lookup`; slice 7) | 0 | 0 | **0** | 0 |
@@ -202,7 +202,7 @@ code-factory's Practice section collides with this framework's authority rules. 
    `framework/helpers/check_scope.py` (tested in `framework/helpers/tests/test_check_scope.py`) and
    wired it as the `framework-scope` hook in `.pre-commit-config.yaml` (`make checks`), updated
    `README.md`, `docs/contributing-checks.md`, and redrew `docs/workflows-overview.{reladraw,svg,md}`.
-   Acceptance met: `check_scope.py` passes in `make checks` with 25 modules, 61 edges, **0 violations**,
+   Acceptance met: `check_scope.py` passes in `make checks` with 25 modules, 59 edges, **0 violations**,
    and **0 cycles**.
 
 Acceptance for the whole port: `md_uml.py` over the real `framework/` reports 0 violations and no

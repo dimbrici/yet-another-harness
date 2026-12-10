@@ -93,13 +93,13 @@ export const OWNED_FILES: OwnedFile[] = [
   },
 ];
 
-export const SEEDED_FILES: SeedFile[] = [
-  {
-    id: 'routing',
-    source: 'framework/roles/models.yaml',
-    destRel: '.planning/orch/roles/models.yaml',
-  },
-];
+export const ROUTING_SEED: SeedFile = {
+  id: 'routing',
+  source: 'framework/roles/models.yaml',
+  destRel: '.planning/orch/roles/models.yaml',
+};
+
+export const SEEDED_FILES: SeedFile[] = [ROUTING_SEED];
 
 export const EXCLUDED_SOURCES: ExcludedSource[] = [
   { source: 'docs', reason: 'supporting documentation, excluded from the runtime payload' },

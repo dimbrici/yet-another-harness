@@ -53,9 +53,7 @@ def parse_card(text):
             stripped = line.strip()
             if not stripped.startswith("-"):
                 continue
-            item = stripped[1:].strip()
-            item = re.sub(r"\s+#.*$", "", item).strip()
-            item = item.split("#", 1)[0].strip().strip("'\"")
+            item = stripped[1:].split("#", 1)[0].strip().strip("'\"")
             if item:
                 skills.append(item)
 
