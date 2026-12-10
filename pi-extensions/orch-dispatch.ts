@@ -40,6 +40,13 @@ import { briefMismatch } from "./lib/relay-script.mjs";
 // convention and for how to pin a repo to a legacy directory.
 import { relayDir } from "./lib/orch-home.mjs";
 import {
+  isProtectedPane,
+  parseWorktrees,
+  planSweep,
+  validateAgentName,
+  validateTabLabel,
+} from "./lib/orch-hygiene.mjs";
+import {
   chmodSync,
   closeSync,
   existsSync,
@@ -454,6 +461,12 @@ export default function (pi: ExtensionAPI) {
       if (refusal) throw new Error(refusal);
 
       const cwd = ctx.cwd;
+      const agentCheck = validateAgentName(params.agent);
+      if (!agentCheck.ok) throw new Error(`refused: ${agentCheck.reason}`);
+      if (params.tabLabel !== undefined) {
+        const tabCheck = validateTabLabel(params.tabLabel);
+        if (!tabCheck.ok) throw new Error(`refused: ${tabCheck.reason}`);
+      }
       const route = await routeFor(pi, cwd, params.role);
       const skills = await skillsFor(pi, cwd, params.role);
       await assertProviderReady(pi, route.provider, route.model);
@@ -772,16 +785,18 @@ export default function (pi: ExtensionAPI) {
     name: "orch_stop",
     label: "Stop worker",
     description:
-      "Retire workers: send /quit through the pane, wait until the agent is actually GONE, then close the pane. " +
+      "Retire workers: send /quit through the pane, wait until the agent is actually GONE, then close the pane " +
+      "(skipping labelled layout panes) and close the tab once its last pane is gone. " +
       "Verifies disappearance instead of assuming the quit worked.",
-    promptSnippet: "Quit workers, verify they are gone, and close their panes",
+    promptSnippet: "Quit workers, verify they are gone, and close their panes and empty tabs",
     promptGuidelines: [
-      "Use orch_stop to retire a finished worker: it sends /quit, waits for the agent to disappear, and only then closes the pane.",
-      "Set orch_stop closePane=false when the pane should be kept.",
+      "Use orch_stop to retire a finished worker: it sends /quit, waits for the agent to disappear, closes the pane (never labelled layout panes), and closes the tab once its last pane is gone.",
+      "Set orch_stop closePane=false or closeTab=false when the pane or tab should be kept.",
     ],
     parameters: Type.Object({
       agents: Type.Array(Type.String(), { description: "Agent names to retire" }),
       closePane: Type.Optional(Type.Boolean({ description: "Close the pane after the agent is gone (default true)" })),
+      closeTab: Type.Optional(Type.Boolean({ description: "Close the tab when closing the pane leaves it empty (default true)" })),
       timeoutMs: Type.Optional(Type.Number({ description: `Milliseconds to wait for each agent to disappear (default ${DEFAULT_STOP_MS})` })),
     }),
 
@@ -790,6 +805,7 @@ export default function (pi: ExtensionAPI) {
       if (refusal) throw new Error(refusal);
 
       const closePane = params.closePane !== false;
+      const closeTab = params.closeTab !== false;
       const timeout = params.timeoutMs ?? DEFAULT_STOP_MS;
       const lines: string[] = [];
       const details: any[] = [];
@@ -806,6 +822,13 @@ export default function (pi: ExtensionAPI) {
           continue;
         }
 
+        let paneInfo: any;
+        if (pane) {
+          const paneRes = await sh(pi, "herdr", ["pane", "get", pane]);
+          if (paneRes.code === 0) paneInfo = asJson(paneRes.stdout)?.result?.pane ?? asJson(paneRes.stdout)?.result;
+        }
+        const tabId: string | undefined = paneInfo?.tab_id;
+
         if (pane) await sh(pi, "herdr", ["pane", "run", pane, "/quit"]);
 
         const deadline = Date.now() + timeout;
@@ -820,20 +843,145 @@ export default function (pi: ExtensionAPI) {
         row.outcome = gone ? "gone" : "STILL PRESENT after timeout";
 
         if (gone && closePane && pane) {
-          const closed = await sh(pi, "herdr", ["pane", "close", pane]);
-          row.paneClosed = closed.code === 0;
-          if (closed.code !== 0) {
-            row.paneCloseError = (closed.stderr || closed.stdout).trim();
+          if (isProtectedPane(paneInfo)) {
+            row.paneClosed = false;
+            row.paneProtected = true;
+          } else {
+            const closed = await sh(pi, "herdr", ["pane", "close", pane]);
+            row.paneClosed = closed.code === 0;
+            if (closed.code !== 0) {
+              row.paneCloseError = (closed.stderr || closed.stdout).trim();
+            } else if (closeTab && tabId) {
+              const tabRes = await sh(pi, "herdr", ["tab", "list"]);
+              const tabs: any[] = tabRes.code === 0 ? asJson(tabRes.stdout)?.result?.tabs ?? [] : [];
+              const tabEntry = tabs.find((t: any) => t?.tab_id === tabId);
+              const remainingPanes: any[] = Array.isArray(tabEntry?.panes) ? tabEntry.panes : [];
+              if (tabEntry && remainingPanes.length === 0) {
+                const tabClosed = await sh(pi, "herdr", ["tab", "close", tabId]);
+                row.tabClosed = tabClosed.code === 0;
+                row.tabId = tabId;
+                if (tabClosed.code !== 0) {
+                  row.tabCloseError = (tabClosed.stderr || tabClosed.stdout).trim();
+                }
+              }
+            }
           }
         }
 
         lines.push(
-          `${name}: ${row.outcome}${row.paneClosed === true ? ", pane closed" : row.paneClosed === false ? ", PANE CLOSE FAILED" : ""}`,
+          `${name}: ${row.outcome}` +
+            `${row.paneProtected ? ", pane kept (labelled layout pane)" : row.paneClosed === true ? ", pane closed" : row.paneClosed === false ? ", PANE CLOSE FAILED" : ""}` +
+            `${row.tabClosed === true ? `, tab ${row.tabId} closed` : row.tabClosed === false ? `, TAB ${row.tabId} CLOSE FAILED` : ""}`,
         );
         details.push(row);
       }
 
       return { content: [{ type: "text", text: lines.join("\n") }], details: { agents: details } };
+    },
+  });
+
+  pi.registerTool({
+    name: "orch_sweep",
+    label: "Sweep workspace hygiene",
+    description:
+      "Run the four-level workspace hygiene sweep: kill relays whose watched agent is gone, close empty task tabs in this workspace " +
+      "(skipping the orchestrator tab and any labelled layout panes), list untracked files in linked worktrees so reports are never lost, " +
+      "and prune gone git worktrees. Orchestrator-only.",
+    promptSnippet: "Kill orphaned relays, close empty task tabs, list untracked worktree files, and prune worktrees",
+    promptGuidelines: [
+      "Run orch_sweep after retiring workers or settling a wave to clear stale relays, empty tabs, and prunable worktrees without touching other workspaces or labelled layout panes.",
+      "Use dryRun=true to inspect without mutating.",
+    ],
+    parameters: Type.Object({
+      dryRun: Type.Optional(Type.Boolean({ description: "Report findings without killing relays, closing tabs, or pruning worktrees (default false)" })),
+    }),
+
+    async execute(_id, params, _signal, _onUpdate, ctx: ExtensionContext) {
+      const refusal = await orchestratorOnly(pi);
+      if (refusal) throw new Error(refusal);
+
+      const dryRun = Boolean(params.dryRun);
+      const workspaceId = process.env.HERDR_WORKSPACE_ID?.trim() || null;
+      const myPaneId = process.env.HERDR_PANE_ID?.trim() || null;
+
+      const agentsRes = await sh(pi, "herdr", ["agent", "list"]);
+      const liveAgents: HerdrAgent[] = agentsRes.code === 0 ? asJson(agentsRes.stdout)?.result?.agents ?? [] : [];
+
+      const tabsRes = await sh(pi, "herdr", ["tab", "list"]);
+      const tabs: any[] = tabsRes.code === 0 ? asJson(tabsRes.stdout)?.result?.tabs ?? [] : [];
+      const orchTab = myPaneId
+        ? tabs.find((t: any) => Array.isArray(t?.panes) && t.panes.some((p: any) => p?.pane_id === myPaneId))
+        : undefined;
+
+      const index = relayIndex(ctx.cwd);
+      const relays = await Promise.all(
+        Object.entries(index).map(async ([agent, entry]) => ({
+          agent,
+          script: entry.script,
+          alive: await relayAlive(pi, entry.script),
+        })),
+      );
+
+      const wtRes = await sh(pi, "git", ["-C", ctx.cwd, "worktree", "list", "--porcelain"]);
+      const parsedWts = wtRes.code === 0 ? parseWorktrees(wtRes.stdout) : [];
+      const worktrees = await Promise.all(
+        parsedWts.map(async (wt) => {
+          if (wt.isMain || wt.prunable || !existsSync(wt.path)) return { ...wt, untracked: [] as string[] };
+          const st = await sh(pi, "git", ["-C", wt.path, "status", "--porcelain", "--untracked-files=all"]);
+          const untracked = st.code === 0
+            ? st.stdout
+                .split("\n")
+                .filter((ln) => ln.startsWith("?? "))
+                .map((ln) => ln.slice(3).trim())
+                .filter(Boolean)
+            : [];
+          return { ...wt, untracked };
+        }),
+      );
+
+      const plan = planSweep({
+        workspaceId,
+        orchestratorTabId: orchTab?.tab_id ?? null,
+        liveAgents,
+        relays,
+        tabs,
+        worktrees,
+      });
+
+      const killedRelays: string[] = [];
+      const closedTabs: string[] = [];
+      let pruned = false;
+
+      if (!dryRun) {
+        for (const relay of plan.staleRelays) {
+          const res = await sh(pi, "pkill", ["-f", relay.script]);
+          if (res.code === 0) killedRelays.push(relay.script);
+        }
+        for (const tab of plan.emptyTabs) {
+          const res = await sh(pi, "herdr", ["tab", "close", tab.tab_id]);
+          if (res.code === 0) closedTabs.push(tab.tab_id);
+        }
+        if (plan.prunableWorktrees.length > 0) {
+          const res = await sh(pi, "git", ["-C", ctx.cwd, "worktree", "prune"]);
+          pruned = res.code === 0;
+        }
+      }
+
+      const lines = [
+        `orch_sweep (${dryRun ? "dry-run" : "applied"})`,
+        `  stale relays       : ${plan.staleRelays.length}${dryRun ? "" : ` (${killedRelays.length} killed)`}`,
+        `  empty tabs         : ${plan.emptyTabs.length}${dryRun ? "" : ` (${closedTabs.length} closed)`}`,
+        `  untracked reports  : ${plan.untrackedReports.length} worktree(s)`,
+        `  prunable worktrees : ${plan.prunableWorktrees.length}${dryRun ? "" : pruned ? " (pruned)" : ""}`,
+      ];
+      for (const item of plan.untrackedReports) {
+        lines.push(`    ${item.worktree}: ${item.files.join(", ")}`);
+      }
+
+      return {
+        content: [{ type: "text", text: lines.join("\n") }],
+        details: { dryRun, plan, killedRelays, closedTabs, pruned },
+      };
     },
   });
 }

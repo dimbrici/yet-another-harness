@@ -32,7 +32,6 @@
     "framework/helpers/resolve_skills.py",
     "framework/helpers/relay-lib.sh",
     "framework/helpers/relay-template.sh",
-    "framework/helpers/herdr-usage.md",
     "framework/skills/"
   ],
   "publishConfig": {

@@ -135,8 +135,8 @@ class ResolveSkillsCli(unittest.TestCase):
         self.assertEqual(res.returncode, 2)
         self.assertIn("no skills", res.stderr.lower())
 
-    def test_ignores_non_role_markdown_such_as_herdr_usage(self):
-        write(os.path.join(self.roles, "herdr-usage.md"), "# Herdr usage\nNo front matter.\n")
+    def test_ignores_non_role_markdown_files(self):
+        write(os.path.join(self.roles, "notes.md"), "# Notes\nNo front matter.\n")
         write(
             os.path.join(self.roles, "researcher.md"),
             "---\nrole: research\nskills:\n  - settle-question  # Research lane\n---\n",

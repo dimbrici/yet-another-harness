@@ -99,7 +99,7 @@ The user floor for the released package stays `node >= 22`.
 
 - Source `framework/roles/` contains role cards and replaceable routing assignments (`models.yaml`).
 - Source `framework/skills/` contains skills with supporting references, evaluations, and license material.
-- Source `framework/helpers/` contains five helper sources with installed-layout assumptions, plus the interim Herdr usage notes, not a source-layout launch command.
+- Source `framework/helpers/` contains five helper sources with installed-layout assumptions, not a source-layout launch command.
 - Source `pi-extensions/` contains versioned extensions; source `pi-extensions/lib/` contains their supporting library files. Installed copies are deployment output, not the source of truth.
 - Source `docs/` contains supporting documentation, including the overview diagram's source and rendering.
 - Source `README.md` is this entry point and the owner of the placement map below.
@@ -124,7 +124,6 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 | `framework/helpers/start-agent.sh` | `.planning/orch/roles/start-agent.sh` |
 | `framework/helpers/routing_lookup.py` | `.planning/orch/roles/routing_lookup.py` |
 | `framework/helpers/resolve_skills.py` | `.planning/orch/roles/resolve_skills.py` |
-| `framework/helpers/herdr-usage.md` | `.planning/orch/roles/herdr-usage.md` |
 | `framework/helpers/relay-lib.sh` | `.planning/orch/relay-lib.sh` |
 | `framework/helpers/relay-template.sh` | `.planning/orch/relay-template.sh` |
 | `pi-extensions/**` | `~/.pi/agent/extensions/**` |

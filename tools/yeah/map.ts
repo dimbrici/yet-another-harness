@@ -58,7 +58,7 @@ export const OWNED_ROOTS: OwnedRoot[] = [
         from: 'framework/roles',
         depth: 'recursive',
       },
-      { from: 'framework/helpers', files: ['start-agent.sh', 'routing_lookup.py', 'resolve_skills.py', 'herdr-usage.md'] },
+      { from: 'framework/helpers', files: ['start-agent.sh', 'routing_lookup.py', 'resolve_skills.py'] },
     ],
   },
   {

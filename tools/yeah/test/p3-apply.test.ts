@@ -36,7 +36,6 @@ const ORCH = path.join(FRAMEWORK_HOME, '.planning/orch');
 // The complete content table a full install must produce, as home-relative paths.
 const EXPECTED_INSTALL = [
   `${ORCH}/roles/executor.md`,
-  `${ORCH}/roles/herdr-usage.md`,
   `${ORCH}/roles/models.yaml`,
   `${ORCH}/roles/orchestrator.md`,
   `${ORCH}/roles/resolve_skills.py`,

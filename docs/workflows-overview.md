@@ -6,7 +6,7 @@ The layout is computed by the Reladraw engine from placement sentences ("below X
 
 Abbreviations: **ORCH** = `.planning/orch/roles/orchestrator.md`, **EXEC** = `.planning/orch/skills/deliver-task/SKILL.md`,
 **DEC** = `.planning/orch/skills/settle-question/SKILL.md`, **REF** = the Refactor variant of `.planning/orch/skills/deliver-task/SKILL.md`,
-**HERDR** = `.planning/orch/roles/herdr-usage.md`, **ROUTE** = `.planning/orch/roles/models.yaml`.
+**DISPATCH** = `pi-extensions/orch-dispatch.md`, **ROUTE** = `.planning/orch/roles/models.yaml`.
 
 ## Orchestrator and gates
 
