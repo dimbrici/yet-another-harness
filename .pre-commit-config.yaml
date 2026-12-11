@@ -52,7 +52,7 @@ repos:
   # self-repository syntax (uses: $/path) and also lints composite action.yml files.
   # Pinned to the v2.7.1 commit; pre-commit builds it from source, checked by go.sum.
   - repo: https://github.com/jdx/jactionlint
-    rev: 78d575f30adb2ba976bff105df28d1c152f2b14e # frozen: v2.7.1
+    rev: 78d575f30adb2ba976bff105df28d1c152f2b14e # frozen: v2.7.1  # pragma: allowlist secret
     hooks:
       - id: jactionlint
 
