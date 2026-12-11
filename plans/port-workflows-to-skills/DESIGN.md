@@ -1,7 +1,7 @@
 # Port the workflows to skills and wire them together
 
-Status: proposal. Nothing here is decided; per the `settle-question` skill (was `DECISION_WORKFLOW.md`)
-the adoption itself is decision work (one Question Pool item, or one per open question below).
+Status: complete (2026-12-11). Slices 1–8 merged (PRs 33, 37, 41 and 50); `check_scope.py` on `main`
+reports 0 violations and 0 cycles. Open question 5 stays open as a follow-up.
 
 ## Problem, measured
 
@@ -208,18 +208,20 @@ code-factory's Practice section collides with this framework's authority rules. 
 Acceptance for the whole port: `md_uml.py` over the real `framework/` reports 0 violations and no
 cycle, and `check_scope.py` passes in `make checks`.
 
-## Open questions (the human's call)
+## Open questions (closed 2026-12-11)
 
-1. `deliver-task` as one skill with sections (proposed: one dispatch target, roles pick sections),
-   or five `task-*` skills (`task-plan`, `task-start`, …)?
-2. `sketch-design`: point to uml-viewer (proposed: engine stays external, the skill holds
-   `md_uml.py` and conventions) or vendor it?
-3. `measure-code` runs project tests via crapper/mutator: allowed for Executor and Reviewer by
-   default, or per-brief authorization?
-4. Does pi accept skill paths at launch (`--skill`), or must `start-agent.sh` prepend them to the
-   first prompt? Checked against installed `pi --help` on 2026-12-10: `pi` supports repeatable
-   `--skill <path>` (file or directory) and `--no-skills` (`-ns`).
-5. Drop the external `code-quality` skill in favour of `code-factory`? Needs a line-by-line check.
+1. `deliver-task` as one skill with sections, or five `task-*` skills? **One skill with sections**
+   (Plan, Briefs, Start, Review, Fix, Finish), shipped in slice 5.
+2. `sketch-design`: point to uml-viewer or vendor it? **Point to it.** The skill holds `md_uml.py`
+   and its conventions; since slice 8 `md_uml.scan()` also runs without uml-viewer.
+3. `measure-code` runs project tests via crapper/mutator: allowed by default, or per brief?
+   **Per brief.** `code-factory/LOCAL.md`: run them only where the brief authorizes it, and only if
+   installed; report a missing tool instead of installing it.
+4. Does pi accept skill paths at launch? **Yes.** `pi` supports repeatable `--skill <path>`;
+   `start-agent.sh` passes them since slice 7.
+5. Drop the external `code-quality` skill in favour of `code-factory`? **Still open.** The
+   line-by-line check was not done; `roles/executor.md` and `deliver-task/templates/brief-rules.md`
+   still cite the external skill. Left as a follow-up, outside this port.
 
 ## Evidence files
 
