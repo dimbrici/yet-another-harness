@@ -147,13 +147,15 @@ reviewer to ask why. A local commit made with `--no-verify` is not inspected lat
 
 Squash merges are created on the server, where no local hook runs. That is how the existing
 trailer lines reached `main`: three squash commits (`fbba10f`, `e8728d4`, `ef2a781`) carry
-14 of them. So the `pr-title` job in `.github/workflows/checks.yml` runs the guard's `--text`
+14 of them. So the `pr-title` job in `.github/workflows/pr-text.yml` runs the guard's `--text`
 mode over `github.event.pull_request.title` and `github.event.pull_request.body` on every
 pull request. That is the layer that binds a squash merge, because GitHub uses the PR text
 as the squash commit message. Before that check, the job removes footer lines and session
 links from the PR body with `.github/scripts/clean-pr-body.sh`, because some tools append
 them and cannot be told not to. It then checks the current body, not the text in the event.
 The cleaning step needs a write token, so it fails on a pull request from a fork.
+The workflow also runs when the title or body is edited, so fixing a title re-runs the check.
+It is separate from `checks.yml` so that an edit does not cancel a test run in progress.
 
 What does not run where:
 
@@ -194,7 +196,7 @@ Three layers apply the same rule:
   the current branch, and at the pre-push stage on the remote branch being pushed to, so
   `git push origin HEAD:claude/x` fails too. A detached HEAD passes. Rename a branch with
   `git branch -m <type>/<slug>`.
-- **Pull-request check.** The `pr-title` job in `.github/workflows/checks.yml` runs the same
+- **Pull-request check.** The `pr-title` job in `.github/workflows/pr-text.yml` runs the same
   script on the head branch, which catches a push made without hooks.
 - **Repository ruleset.** `.github/rulesets/branch-names.json` restricts branch creation on
   GitHub to the allowed prefixes, with no bypass, so a push that creates any other branch
