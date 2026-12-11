@@ -63,6 +63,9 @@ To rebuild and re-attach the tarball for an existing release, open Actions, choo
 Run the workflow from `main`; the job refuses dispatches from other branches.
 Set the `tag` input to a release tag such as `v1.2.3`; a prerelease suffix such as `v1.2.3-rc.1` is accepted.
 
+A re-run or a dispatch builds the tagged commit, so it cannot help when that commit's own tests fail.
+Fix the tests on `main` and cut a patch release instead, with a `Release-As` footer (below) when the fix alone would not start one.
+
 ## Forcing or skipping a version
 
 To force a version, put a footer in a commit message:
