@@ -208,3 +208,49 @@ describe("content", () => {
     assert.ok(read("T10-prose.md").includes("zero 'chars hidden' markers"));
   });
 });
+
+describe("supersedes", () => {
+  const old = "# T11\n\n## Accepted\n\nP1 accepted on Monday\n";
+
+  test("a correction names the section it replaces, and the old section stays", () => {
+    seed("T11.md", old);
+    write({ operation: "append", file: "T11.md", heading: "Accepted (corrected)", supersedes: "Accepted", body: "P1 accepted on Tuesday" });
+    const now = read("T11.md");
+    assert.ok(now.startsWith(old), "existing content changed");
+    assert.ok(now.endsWith("## Accepted (corrected)\n\nSupersedes: Accepted\n\nP1 accepted on Tuesday\n"), now);
+  });
+
+  test("refuses to supersede a section the file does not have, and writes nothing", () => {
+    seed("T12.md", old);
+    const before = snapshot();
+    refused(() => write({ operation: "append", file: "T12.md", heading: "Fix", supersedes: "Rejected", body: "b" }));
+    assert.deepEqual(snapshot(), before);
+  });
+
+  test("matches a whole heading line only, not part of one or a line of text", () => {
+    seed("T13.md", old);
+    const before = snapshot();
+    refused(() => write({ operation: "append", file: "T13.md", heading: "Fix", supersedes: "Accept", body: "b" }));
+    refused(() => write({ operation: "append", file: "T13.md", heading: "Fix", supersedes: "P1 accepted on Monday", body: "b" }));
+    assert.deepEqual(snapshot(), before);
+  });
+
+  test("refuses supersedes on create, which has no earlier section", () => {
+    const before = snapshot();
+    refused(() => write({ operation: "create", file: "T14.md", supersedes: "Accepted", body: "b" }));
+    assert.deepEqual(snapshot(), before);
+  });
+
+  for (const [kind, supersedes] of Object.entries({
+    empty: "  ",
+    "multi-line": "Accepted\n## Other",
+    marker: "context_retrieve id=0123456789",
+  })) {
+    test(`refuses a ${kind} supersedes value, and writes nothing`, () => {
+      seed("T15.md", old);
+      const before = snapshot();
+      refused(() => write({ operation: "append", file: "T15.md", heading: "Fix", supersedes, body: "b" }));
+      assert.deepEqual(snapshot(), before);
+    });
+  }
+});
