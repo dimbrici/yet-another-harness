@@ -2,7 +2,7 @@
 
 The Orchestrator hands work to subagents (workers) and goes on with its own turn. It never waits for a worker. A worker runs as its own pi session in a herdr pane, and a small shell script called the relay watches it. When something worth knowing happens, the relay files an event, and the event wakes the Orchestrator.
 
-This page explains that loop from dispatch to completion. The full parameter reference for the tools is in [orch-dispatch.md](../pi-extensions/orch-dispatch.md). The rules for judging a worker's result are in the [Orchestrator role](../framework/agents/ORCHESTRATOR_AGENT.md).
+This page explains that loop from dispatch to completion. The full parameter reference for the tools is in [orch-dispatch.md](../pi-extensions/orch-dispatch.md). The rules for judging a worker's result are in the [house-rules skill](../framework/skills/house-rules/SKILL.md) (Evidence, Callbacks and markers).
 
 ## The parts
 

@@ -136,12 +136,14 @@ test('defaultRemote: a non-git package without a repository field returns null',
 });
 
 test('--version prints the package version and the short sha, for --version and -V', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as { version: string };
+  const expected = new RegExp(`^${pkg.version.replaceAll('.', '\\.')} \\([0-9a-f]{7,40}\\)\\n$`);
   const home = tempDir('version-home');
   try {
     for (const flag of ['--version', '-V']) {
       const result = runCli([flag], cliEnv(home));
       assert.equal(result.code, 0, result.stderr);
-      assert.match(result.stdout, /^0\.1\.0 \([0-9a-f]{7,40}\)\n$/);
+      assert.match(result.stdout, expected);
     }
   } finally {
     cleanup(home);

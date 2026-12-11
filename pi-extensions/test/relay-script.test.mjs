@@ -653,6 +653,16 @@ describe("briefMismatch (orch_dispatch pre-submit cross-check)", () => {
       assert.doesNotMatch(readFileSync(file, "utf8"), /\.includes\(\s*(?:[\w.]+\.)?marker\b/, name);
     }
   });
+
+  test("orch-dispatch.ts resolves role skills before herdr work and passes --skill flags", () => {
+    const text = readFileSync(join(import.meta.dirname, "..", "orch-dispatch.ts"), "utf8");
+    const resolveCall = text.indexOf("skillsFor(pi, cwd, params.role)");
+    const firstHerdrWork = text.indexOf("let pane = params.pane");
+    assert.ok(resolveCall !== -1, "skillsFor() call is missing");
+    assert.ok(resolveCall < firstHerdrWork, "skill resolution must precede the first herdr call");
+    assert.match(text, /resolve_skills\.py/);
+    assert.match(text, /startArgs\.push\("--skill",\s*skillPath\)/);
+  });
 });
 
 // --- turn end as the completion signal --------------------------------------------

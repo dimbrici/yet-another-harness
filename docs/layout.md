@@ -1,0 +1,49 @@
+# Source layout and installed paths
+
+This reference maps editable files in this repository to where `yeah` installs them and defines which directories belong to the consumer repository.
+
+## Two install modes
+
+`yeah` supports two distinct installation modes (implemented in [`tools/yeah/map.ts`](../tools/yeah/map.ts)):
+
+1. **Repo mode (`yeah init`, `yeah check`, `yeah diff`) — offline.** Installs the framework payload directly into one consumer repository under `<project>/.planning/orch/`, records owned files in `<project>/.planning/orch/init-record.json`, and seeds `<project>/.planning/orch/roles/models.yaml` once. Repo mode never touches `~/.pi/agent/extensions/` or `<project>/.pi/`.
+2. **Machine-home mode (`yeah install`, `yeah check`) — fetches from a git remote.** Installs the framework payload into `~/.pi/agent/orch/framework/.planning/orch/`. When given explicit Gate 1 authority (`--allow-extensions-root`), it also installs `pi-extensions/**` into `~/.pi/agent/extensions/**`.
+
+## Source-to-installed placement map
+
+Paths under `.planning/orch/` below are relative to `<project>/` in repo mode and relative to `~/.pi/agent/orch/framework/` in machine-home mode.
+
+| Source path | Installed path or status |
+| --- | --- |
+| `framework/roles/**` (except `models.yaml`) | `.planning/orch/roles/**` (framework-owned) |
+| `framework/roles/models.yaml` | `.planning/orch/roles/models.yaml` (seed-only; created once, never overwritten) |
+| `framework/skills/**` | `.planning/orch/skills/**` (framework-owned; kept outside `.agents/skills/` auto-discovery) |
+| `framework/helpers/start-agent.sh` | `.planning/orch/roles/start-agent.sh` (executable `0755`) |
+| `framework/helpers/routing_lookup.py` | `.planning/orch/roles/routing_lookup.py` (executable `0755`) |
+| `framework/helpers/resolve_skills.py` | `.planning/orch/roles/resolve_skills.py` (executable `0755`) |
+| `framework/helpers/relay-lib.sh` | `.planning/orch/relay-lib.sh` (executable `0755`) |
+| `framework/helpers/relay-template.sh` | `.planning/orch/relay-template.sh` (executable `0755`) |
+| `pi-extensions/**` | `~/.pi/agent/extensions/**` (machine-home mode only with `--allow-extensions-root`; entry files must travel beside `lib/`) |
+| `framework/helpers/check_scope.py` | Repository pre-commit check only; excluded from consumer payload |
+| `framework/helpers/tests/**` | Repository test suite only; excluded from consumer payload |
+| `.uml/policy.json` | Repository ring-boundary policy shared by `check_scope.py` and `sketch-design`; excluded from payload |
+| `tools/yeah/**` | Source for the `@dimbrici/yeah` CLI (`dist/yeah.js` is bundled at pack time) |
+| `tools/trial-runner/**` | Repository evaluation harness for isolated skill trials on Harbor; excluded from payload |
+| `docs/**` | Supporting documentation (including historical `docs/legacy/REVIEWER-BRIEF-template.md`); excluded from payload |
+| `README.md`, `LICENSE`, `CHANGELOG.md` | Repository root docs and license (`LICENSE` and `package.json` ship with the npm tarball) |
+| `.github/**`, `.pre-commit-config.yaml`, `Makefile`, `release-please-config.json`, `.release-please-manifest.json` | Repository CI, hooks, and release automation; excluded from payload |
+
+Installed `start-agent.sh` expects `models.yaml`, `routing_lookup.py`, and `resolve_skills.py` beside itself in `.planning/orch/roles/` and the skills directory at `.planning/orch/skills/`. The relay helpers expect the installed `.planning/orch/` layout; edit files in `framework/`, not inside installed copies.
+
+## Consumer-owned records (protected)
+
+`yeah` guards six consumer-owned directories and refuses any write that resolves inside them:
+
+- `.planning/ledger/` — Orchestrator sole writer (task and decision-item state).
+- `.planning/specs/` — Architect sole writer (living specifications).
+- `.planning/decisions/` — Architect sole writer (append-only decision log and process records).
+- `.planning/docs/` — Existing consumer documentation.
+- `.planning/workflow/` — Existing legacy workflow files.
+- `.planning/orch/handoffs/` — Consumer handoff notes.
+
+Any layout or ownership change must update [`tools/yeah/map.ts`](../tools/yeah/map.ts), [`package.json`](../package.json), and this file together.

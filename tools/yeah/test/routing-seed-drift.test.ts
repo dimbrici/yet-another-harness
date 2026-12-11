@@ -1,6 +1,6 @@
 // A7: routing is seed-only and structural drift is reported, not repaired (R7).
 //
-// Seed-only: `orchestrator-routing.yaml` is created once, never overwritten — not
+// Seed-only: `models.yaml` is created once, never overwritten — not
 // even under `--overwrite`. Drift: a YAML parse failure, a top-level document that
 // is not a `role -> mapping`, and a framework-declared role the file does not
 // declare each print drift lines and exit 4, on `init` and on repo `check`.
@@ -96,7 +96,7 @@ for (const [label, text, driftLine] of DRIFT_CASES) {
       const { project, frameworkRepo, commit } = initProject(root);
       writeRouting(project, text);
       // A framework-owned file changes upstream, so "still updated" is observable.
-      writeFrameworkFile(frameworkRepo, 'framework/agents/executor.md', '# executor v2\n');
+      writeFrameworkFile(frameworkRepo, 'framework/roles/executor.md', '# executor v2\n');
       commit('executor v2');
 
       const run = runCli(repoArgs('init', project, frameworkRepo), cliEnv(os.tmpdir()));
@@ -106,7 +106,7 @@ for (const [label, text, driftLine] of DRIFT_CASES) {
       assert.match(run.stdout, /^error \(drift\): /m);
       // R7 orders update-then-report: the framework files are updated first.
       assert.equal(
-        fs.readFileSync(path.join(project, '.planning/orch/agents/executor.md'), 'utf8'),
+        fs.readFileSync(path.join(project, '.planning/orch/roles/executor.md'), 'utf8'),
         '# executor v2\n',
       );
     } finally {
