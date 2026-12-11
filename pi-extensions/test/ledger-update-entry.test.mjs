@@ -5,7 +5,7 @@
 // in its own temp directory, and every directory is removed afterwards.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
@@ -104,6 +104,19 @@ describe("ledger_update entry", () => {
     );
     assert.equal(readFileSync(join(root, ".planning", "ledger", "evil.md"), "utf8"), "x\n");
     assert.deepEqual(readdirSync(other, { recursive: true }), [], "the other directory was written to");
+  });
+
+  test("passes supersedes through to the rules", async (t) => {
+    if (!needsTool(t)) return;
+    writeFileSync(join(root, ".planning", "ledger", "E3.md"), "## Old\n\nold\n");
+    await tool.execute(
+      "call-4",
+      { operation: "append", file: "E3.md", heading: "New", supersedes: "Old", body: "new" },
+      undefined,
+      undefined,
+      { cwd: root },
+    );
+    assert.ok(readFileSync(join(root, ".planning", "ledger", "E3.md"), "utf8").includes("## New\n\nSupersedes: Old\n\nnew\n"));
   });
 
   test("a refusal reaches the model as a thrown error, and nothing is written", async (t) => {
