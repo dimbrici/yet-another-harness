@@ -66,39 +66,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
+      pull-requests: read # paths-filter lists a pull request's files through the API
     outputs:
-      yeah: ${{ steps.yeah.outputs.changed }}
+      yeah: ${{ github.event_name != 'pull_request' || steps.filter.outputs.yeah == 'true' }}
     steps:
-      # fetch-depth 0 brings the merge base, so the diff below holds only the pull
-      # request's own changes.
-      - name: Check out
-        if: github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
+      # On a pull request the action asks the API for the changed files, so it needs
+      # no checkout.
       - name: Does it touch yeah?
-        id: yeah
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          changed=true
-          if [[ "$EVENT" == pull_request ]]; then
-            # git diff --quiet exits 1 when the paths differ; any other failure stops the job.
-            if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- \
-              tools/yeah package.json package-lock.json LICENSE .github/workflows/checks.yml; then
-              changed=false
-            else
-              rc=$?
-              [[ $rc -eq 1 ]] || exit "$rc"
-            fi
-          fi
-          echo "yeah changed: $changed"
-          echo "changed=$changed" >>"$GITHUB_OUTPUT"
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            yeah:
+              - 'tools/yeah/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'LICENSE'
+              - '.github/workflows/checks.yml'
 
   # The yeah CLI suite, including the pack test that builds, packs and installs the
   # package. It needs the esbuild devDependency, so it runs here and never in a hook.
