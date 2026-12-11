@@ -1,0 +1,29 @@
+# Packs the yeah tarball and installs it in a scratch prefix to prove it runs.
+# The release dry run and the release itself both call this, so the dry run
+# proves the exact steps the release will take.
+name: Pack and smoke test the tarball
+description: Build yeah.tgz with pack-tarball.sh, then install and run it with smoke-install.sh.
+
+inputs:
+  version:
+    description: The version the installed CLI must report, e.g. 0.2.1.
+    required: true
+
+outputs:
+  versioned:
+    description: File name of the versioned copy of the tarball, e.g. yeah-0.2.1.tgz.
+    value: ${{ steps.pack.outputs.versioned }}
+
+runs:
+  using: composite
+  steps:
+    - name: Pack the tarball
+      id: pack
+      shell: bash
+      run: .github/scripts/pack-tarball.sh
+
+    - name: Smoke test the tarball
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: .github/scripts/smoke-install.sh ./yeah.tgz "$VERSION"
