@@ -57,10 +57,56 @@ jobs:
         with:
           extra_args: --all-files --hook-stage pre-push --show-diff-on-failure
 
+  # Says whether a pull request touches what the yeah suite tests: the CLI's own
+  # folder, the package manifest and lockfile, the LICENSE the package ships, and this
+  # file, whose node matrix a yeah test reads. Pushes to main always run the suite,
+  # and the release workflow runs it again before every release.
+  changes:
+    name: what the change touches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      yeah: ${{ steps.yeah.outputs.changed }}
+    steps:
+      # fetch-depth 0 brings the merge base, so the diff below holds only the pull
+      # request's own changes.
+      - name: Check out
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Does it touch yeah?
+        id: yeah
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=true
+          if [[ "$EVENT" == pull_request ]]; then
+            # git diff --quiet exits 1 when the paths differ; any other failure stops the job.
+            if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- \
+              tools/yeah package.json package-lock.json LICENSE .github/workflows/checks.yml; then
+              changed=false
+            else
+              rc=$?
+              [[ $rc -eq 1 ]] || exit "$rc"
+            fi
+          fi
+          echo "yeah changed: $changed"
+          echo "changed=$changed" >>"$GITHUB_OUTPUT"
+
   # The yeah CLI suite, including the pack test that builds, packs and installs the
   # package. It needs the esbuild devDependency, so it runs here and never in a hook.
+  # A job skipped by its if reports as skipped, so a required check is not left waiting.
   yeah:
     name: yeah tests (${{ matrix.os }}, node ${{ matrix.node }})
+    needs: changes
+    if: needs.changes.outputs.yeah == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     permissions:
