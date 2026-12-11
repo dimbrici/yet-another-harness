@@ -28,7 +28,5 @@ Local files, not upstream:
   (`principle-*` skills, adapted 2026-11-30; source URL at the top of each file).
 - `references/anti-overengineering.md` — this repository's former `anti-overengineering` skill.
 
-Binding to roles is proposed in `plans/port-workflows-to-skills/DESIGN.md`.
-
 Companion tools the skill names but this repository does not vendor:
 `unclebob/crapper`, `unclebob/dryer`, `unclebob/mutator`, `unclebob/uml-viewer`.
