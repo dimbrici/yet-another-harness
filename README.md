@@ -42,7 +42,7 @@ Two offline installers ship in this checkout, and neither one deploys extensions
 - Install the latest release: `npm i -g https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz`.
 - Install a specific release: `npm i -g https://github.com/dimbrici/yet-another-harness/releases/download/v<x.y.z>/yeah.tgz`.
 - One-off use without installing: `npx -y https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz init`.
-- Upgrade: rerun the install command. Uninstall: `npm rm -g @dimbrici/yeah`.
+- Upgrade: `yeah upgrade` (or rerun the install command). Uninstall: `npm rm -g @dimbrici/yeah`.
 
 The package carries the bundled CLI (`dist/yeah.js`) and the repo-mode framework payload under `framework/`, plus `.yeah-framework.json` naming the commit it was built from.
 So an installed `yeah` resolves the same shas a checkout does, and needs no checkout, no git history, and no git binary for `init|check|diff`.
