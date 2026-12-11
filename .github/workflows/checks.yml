@@ -41,10 +41,41 @@ jobs:
       - name: Run the hooks
         uses: $/.github/actions/run-hooks
 
+  # Says whether a pull request touches what the yeah suite tests: the CLI's own
+  # folder, the package manifest and lockfile, the LICENSE the package ships, and this
+  # file, whose node matrix a yeah test reads. Pushes to main always run the suite,
+  # and the release workflow runs it again before every release.
+  changes:
+    name: what the change touches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read # paths-filter lists a pull request's files through the API
+    outputs:
+      yeah: ${{ github.event_name != 'pull_request' || steps.filter.outputs.yeah == 'true' }}
+    steps:
+      # On a pull request the action asks the API for the changed files, so it needs
+      # no checkout.
+      - name: Does it touch yeah?
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            yeah:
+              - 'tools/yeah/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'LICENSE'
+              - '.github/workflows/checks.yml'
+
   # The yeah CLI suite, including the pack test that builds, packs and installs the
   # package. It needs the esbuild devDependency, so it runs here and never in a hook.
+  # A job skipped by its if reports as skipped, so a required check is not left waiting.
   yeah:
     name: yeah tests (${{ matrix.os }}, node ${{ matrix.node }})
+    needs: changes
+    if: needs.changes.outputs.yeah == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     permissions:
