@@ -1,5 +1,5 @@
 # Current operational model assignments (user-set, replaceable data).
-# Invariants live in .planning/orch/agents/ORCHESTRATOR_AGENT.md (Routing); this file holds assignments only.
+# Routing invariants live in the control plane; this file holds assignments only.
 # Decision-side roles share one model initially (accepted homogeneity; recorded at apply).
 # Family separation is executor/reviewer-only.
 #

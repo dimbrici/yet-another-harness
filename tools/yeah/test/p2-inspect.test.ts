@@ -111,10 +111,10 @@ test('inspect: corrupt and missing files inside an owned root are named, and the
   const root = tempDir('inspect-corrupt');
   try {
     const env = prepare(root);
-    const agents = env.expected.roots.find((entry) => entry.id === 'agents');
+    const roles = env.expected.roots.find((entry) => entry.id === 'roles');
     const skills = env.expected.roots.find((entry) => entry.id === 'skills');
-    assert.ok(agents !== undefined && skills !== undefined);
-    const orchestrator = agents.files.find((file) => file.rel === 'orchestrator.md');
+    assert.ok(roles !== undefined && skills !== undefined);
+    const orchestrator = roles.files.find((file) => file.rel === 'orchestrator.md');
     const makePlan = skills.files.find((file) => file.rel === 'make-plan/SKILL.md');
     assert.ok(orchestrator !== undefined && makePlan !== undefined);
 
@@ -122,17 +122,17 @@ test('inspect: corrupt and missing files inside an owned root are named, and the
     fs.rmSync(makePlan.destAbs);
 
     const report = inspect(env);
-    const agentsCheck = report.roots.find((entry) => entry.id === 'agents');
+    const rolesCheck = report.roots.find((entry) => entry.id === 'roles');
     const skillsCheck = report.roots.find((entry) => entry.id === 'skills');
-    assert.equal(agentsCheck?.status, 'drift');
-    assert.deepEqual(agentsCheck?.corrupt, ['orchestrator.md']);
+    assert.equal(rolesCheck?.status, 'drift');
+    assert.deepEqual(rolesCheck?.corrupt, ['orchestrator.md']);
     assert.equal(skillsCheck?.status, 'drift');
     assert.deepEqual(skillsCheck?.missing, ['make-plan/SKILL.md']);
 
     const plan = planApply(report);
     assert.equal(plan.kind, 'replace');
     const replaceActions = plan.actions.filter((action) => action.kind === 'replace-root');
-    assert.deepEqual(replaceActions.map((action) => action.rootId).sort(), ['agents', 'skills']);
+    assert.deepEqual(replaceActions.map((action) => action.rootId).sort(), ['roles', 'skills']);
 
     const check = formatCheck(report);
     assert.equal(check.exitCode, EXIT_CODES.drift);
@@ -252,8 +252,8 @@ test('inspect: the seed is required present but is never compared for content', 
     const deletedPlan = planApply(deleted);
     assert.equal(deletedPlan.actions.filter((action) => action.kind === 'write-seed').length, 1);
     assert.notEqual(formatCheck(deleted).exitCode, 0, 'a missing seed is drift');
-    const agents = deleted.roots.find((entry) => entry.id === 'agents');
-    assert.deepEqual(agents?.missingSeed, ['orchestrator-routing.yaml']);
+    const roles = deleted.roots.find((entry) => entry.id === 'roles');
+    assert.deepEqual(roles?.missingSeed, ['models.yaml']);
   } finally {
     cleanup(root);
   }
@@ -342,16 +342,16 @@ test('inspect: a symlinked destination is reported, never followed', () => {
   const root = tempDir('inspect-symlink');
   try {
     const env = prepare(root);
-    const agents = env.expected.roots.find((entry) => entry.id === 'agents');
-    assert.ok(agents !== undefined);
+    const roles = env.expected.roots.find((entry) => entry.id === 'roles');
+    assert.ok(roles !== undefined);
     const target = path.join(root, 'elsewhere');
     fs.mkdirSync(target, { recursive: true });
-    fs.rmSync(agents.destAbs, { recursive: true, force: true });
-    fs.symlinkSync(target, agents.destAbs);
+    fs.rmSync(roles.destAbs, { recursive: true, force: true });
+    fs.symlinkSync(target, roles.destAbs);
 
     const report = inspect(env);
-    const agentsCheck = report.roots.find((entry) => entry.id === 'agents');
-    assert.equal(agentsCheck?.symlink, true);
+    const rolesCheck = report.roots.find((entry) => entry.id === 'roles');
+    assert.equal(rolesCheck?.symlink, true);
     assert.notEqual(formatCheck(report).exitCode, 0, 'a symlinked root is not a match');
     const plan = planApply(report);
     assert.equal(plan.kind, 'blocked');

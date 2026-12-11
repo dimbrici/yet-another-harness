@@ -7,6 +7,7 @@
     "skills",
     "workflows",
     "agents",
+    "roles",
     "helpers"
   ],
   "levels": [
@@ -19,7 +20,8 @@
       "workflows"
     ],
     [
-      "agents"
+      "agents",
+      "roles"
     ],
     [
       "helpers"
@@ -58,6 +60,7 @@
           "id": "roles",
           "label": "roles",
           "nses": [
+            "roles",
             "agents.orchestrator",
             "agents.planner",
             "agents.executor",

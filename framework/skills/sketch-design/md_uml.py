@@ -89,11 +89,39 @@ def members(rel, text):
     return ops
 
 
-def scan(root, walker):
-    sys.path.insert(0, SCANNERS_DIR)
-    import scanners  # uml-viewer's own module
+class _Result:
+    def __init__(self):
+        self.classes = []
+        self.sources = {}
+        self.edges = []
 
-    res = scanners.Result()
+    def edge(self, src, dst):
+        self.edges.append((src, dst))
+
+
+class _Walker:
+    def __init__(self, root):
+        self.root = os.path.abspath(root)
+
+    def files(self, exts):
+        for dirpath, dirnames, filenames in os.walk(self.root):
+            dirnames.sort()
+            for fn in sorted(filenames):
+                if fn.endswith(exts):
+                    absf = os.path.join(dirpath, fn)
+                    yield absf, os.path.relpath(absf, self.root)
+
+
+def scan(root, walker=None):
+    if SCANNERS_DIR:
+        sys.path.insert(0, SCANNERS_DIR)
+        import scanners  # uml-viewer's own module
+
+        res = scanners.Result()
+    else:
+        res = _Result()
+    if walker is None:
+        walker = _Walker(root)
     modules = {}  # module id -> {file, texts:[(rel,text)], stereotype}
     tokens = {}   # reference token -> module id
     roles = {}    # role id -> role card module id

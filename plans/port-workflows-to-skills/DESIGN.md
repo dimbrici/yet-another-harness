@@ -10,14 +10,14 @@ skill names, role-card `skills:` lists) and hands the graph to uml-viewer. With 
 use only its own ring or an inner one* and today's directories ranked
 `skills < workflows < agents < helpers`:
 
-| measure | at start | after slice 2 | after slice 3 | after slice 4 | after slice 5 | target |
-| --- | --- | --- | --- | --- | --- | --- |
-| modules / reference edges | 34 / 121 | 30 / 120 | 28 / 102 | 28 / 103 | 21 / 54 (templates count inside `deliver-task`) | 26 / 59 |
-| skills (incl. workflow docs) | 17 | 13 | 11 | 11 | 10 | **10** |
-| dependency-rule violations | **25** (workflow → role doc 11, template → role doc 10, `principle-never-block` → orchestrator/brief rules 2, `HERDR_USAGE.md` → helpers 2) | 24 | 24 | 18 (workflow or template → role doc 17, `orchestrator` → `herdr-usage` 1) | 1 (`orchestrator` → `herdr-usage`, slice 7b) | 0 |
-| two-way references (cycles) | **21**, of which 10 are role doc ↔ workflow or template | 21 | 19 (none between skills) | 19 (`house-rules` ↔ workflows 4, until slice 5) | 2 (`orchestrator` ↔ routing file, `start-agent` ↔ `routing_lookup`; slices 6–7) | 0 |
-| skills nothing uses | **5**: `code-factory` and all four `principle-*` | 1 (`principle-never-block-on-the-human`, slice 4) | 1 (same) | 0 | 0 | 0 |
-| skill paths in briefs | hand-written absolute paths, "never auto-loaded" | same | same | same | same | ids, resolved by code |
+| measure | at start | after slice 2 | after slice 3 | after slice 4 | after slice 5 | after slice 6 | after slice 7 | after slice 7b | after slice 8 | target |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| modules / reference edges | 34 / 121 | 30 / 120 | 28 / 102 | 28 / 103 | 21 / 54 (templates count inside `deliver-task`) | 24 / 62 | 25 / 63 | 24 / 60 | **25 / 59** | 26 / 59 |
+| skills (incl. workflow docs) | 17 | 13 | 11 | 11 | 10 | 10 | 10 | 10 | **10** | **10** |
+| dependency-rule violations | **25** (workflow → role doc 11, template → role doc 10, `principle-never-block` → orchestrator/brief rules 2, `HERDR_USAGE.md` → helpers 2) | 24 | 24 | 18 (workflow or template → role doc 17, `orchestrator` → `herdr-usage` 1) | 1 (`orchestrator` → `herdr-usage`, slice 7b) | 1 (`orchestrator` → `herdr-usage`, slice 7b) | 1 (`orchestrator` → `herdr-usage`, slice 7b) | 0 | **0** | 0 |
+| two-way references (cycles) | **21**, of which 10 are role doc ↔ workflow or template | 21 | 19 (none between skills) | 19 (`house-rules` ↔ workflows 4, until slice 5) | 2 (`orchestrator` ↔ routing file, `start-agent` ↔ `routing_lookup`; slices 6–7) | 1 (`start-agent` ↔ `routing_lookup`; slice 7) | 0 | 0 | **0** | 0 |
+| skills nothing uses | **5**: `code-factory` and all four `principle-*` | 1 (`principle-never-block-on-the-human`, slice 4) | 1 (same) | 0 | 0 | 0 | 0 | 0 | **0** | 0 |
+| skill paths in briefs | hand-written absolute paths, "never auto-loaded" | same | same | same | same | same | ids, resolved by code | ids, resolved by code | **ids, resolved by code** | ids, resolved by code |
 
 Workflows and roles define each other (each says "defined once in the other"), templates reach up
 into role docs, and the principle skills (the T282 gap) bind to nothing.
@@ -173,16 +173,37 @@ code-factory's Practice section collides with this framework's authority rules. 
    The installer (`tools/yeah/map.ts`) drops its `workflows` root and the selection options only it used;
    repo mode retires the old installed files, home mode leaves a stale `.planning/orch/workflows/` that
    can be deleted by hand.
-6. **Role cards** — `framework/agents/` → `framework/roles/`, `skills:` front matter on the five
-   cards, three new thin cards, `models.yaml`.
-7. **Dispatch wiring** — `resolve_skills.py` + `start-agent.sh`; `brief-rules` ids rule.
-   7b. **Retire `herdr-usage.md` into the tools** — `orch_dispatch` enforces the `<task> - <description>`
-   tab and `<task>_<role>` session names; `orch_stop` closes the tab once its last pane is gone; a sweep
-   tool (or `orch_status`) kills relays whose agent is gone, lists untracked reports in finished
-   worktrees, prunes worktrees, and skips labelled layout panes; the relay facts move into
-   `orch-dispatch.md`. Then the note is deleted.
-8. **Lever** — `check_scope.py` in `.pre-commit-config.yaml`; `yeah` map, README source-to-installed
-   map, `docs/workflows-overview.*` updated.
+6. **Role cards** — done: `framework/agents/` moved to `framework/roles/` (`orchestrator.md`,
+   `planner.md`, `executor.md`, `reviewer.md`, `architect.md`), each with `role:` and `skills:` YAML
+   front matter; added the three thin decision-side cards (`interlocutor.md`, `deliberation.md`,
+   `researcher.md`); renamed `orchestrator-routing.yaml` to `framework/roles/models.yaml` and dropped
+   its back-reference to the orchestrator card, eliminating the `orchestrator ↔ routing` cycle. Updated
+   `start-agent.sh`, `orchdoc.ts`, `orch-dispatch.ts`, `tools/yeah/map.ts` (root `roles` at
+   `.planning/orch/roles/`), `package.json`, README and docs. Scan drops from 2 cycles to 1
+   (`start-agent` ↔ `routing_lookup`, slice 7); the single violation remains `orchestrator` →
+   `herdr-usage` (slice 7b).
+7. **Dispatch wiring** — done: added `framework/helpers/resolve_skills.py` (reads role-card
+   front matter, resolves skill ids to installed `SKILL.md` paths, fails closed on missing or
+   invalid bindings; tested in `framework/helpers/tests/test_resolve_skills.py`), wired both
+   `start-agent.sh` and `pi-extensions/orch-dispatch.ts` to pass repeatable `--skill <path>` flags
+   to `pi`, shipped `resolve_skills.py` in `tools/yeah/map.ts` and `package.json`, switched
+   `brief-rules.md`, brief templates, and role cards to explicit skill ids, and dropped the
+   back-reference to `start-agent.sh` in `routing_lookup.py`'s docstring. Scan reaches **0 cycles**
+   (25 modules, 63 edges, 1 remaining violation `orchestrator` → `herdr-usage` for slice 7b).
+   7b. **Retire `herdr-usage.md` into the tools** — done: added `pi-extensions/lib/orch-hygiene.mjs`
+   (tested in `pi-extensions/test/orch-hygiene.test.mjs`) and wired `orch_dispatch` (`<task>_<role>`
+   and `<task> - <description>` validation), `orch_stop` (protects labelled layout panes and closes
+   the tab once its last pane is gone), and `orch_sweep` (kills stale relays, closes empty tabs in
+   this workspace only, lists untracked files in linked worktrees, prunes gone worktrees). Moved the
+   remaining relay facts into `pi-extensions/orch-dispatch.md` and deleted
+   `framework/helpers/herdr-usage.md`. Scan reaches **0 violations and 0 cycles** (24 modules, 60 edges).
+8. **Lever** — done: added `.uml/policy.json` (four rings `portable < harness < roles < helpers`),
+   made `md_uml.scan()` callable standalone without `uml-viewer`, added
+   `framework/helpers/check_scope.py` (tested in `framework/helpers/tests/test_check_scope.py`) and
+   wired it as the `framework-scope` hook in `.pre-commit-config.yaml` (`make checks`), updated
+   `README.md`, `docs/contributing-checks.md`, and redrew `docs/workflows-overview.{reladraw,svg,md}`.
+   Acceptance met: `check_scope.py` passes in `make checks` with 25 modules, 59 edges, **0 violations**,
+   and **0 cycles**.
 
 Acceptance for the whole port: `md_uml.py` over the real `framework/` reports 0 violations and no
 cycle, and `check_scope.py` passes in `make checks`.
@@ -196,7 +217,8 @@ cycle, and `check_scope.py` passes in `make checks`.
 3. `measure-code` runs project tests via crapper/mutator: allowed for Executor and Reviewer by
    default, or per-brief authorization?
 4. Does pi accept skill paths at launch (`--skill`), or must `start-agent.sh` prepend them to the
-   first prompt? Needs a check against the installed pi.
+   first prompt? Checked against installed `pi --help` on 2026-12-10: `pi` supports repeatable
+   `--skill <path>` (file or directory) and `--no-skills` (`-ns`).
 5. Drop the external `code-quality` skill in favour of `code-factory`? Needs a line-by-line check.
 
 ## Evidence files

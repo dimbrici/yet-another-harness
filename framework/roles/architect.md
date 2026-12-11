@@ -1,3 +1,13 @@
+---
+role: architect
+skills:
+  - settle-question
+  - deliver-task  # Refactor variant
+  - code-factory  # Architecture
+  - review-structure  # Boundaries mode
+  - sketch-design
+---
+
 # Architect Agent
 
 Use this role for decision-side architecture and maintainability stewardship. This document is the single shared definition of the Architect's role; `.planning/orch/skills/settle-question/SKILL.md` defines its decision-work procedures, and the Refactor variant of `.planning/orch/skills/deliver-task/SKILL.md` defines the route for approved standalone refactoring.
@@ -14,12 +24,4 @@ Role and scope authority are model-independent and must never be tied to a speci
 
 ## Skills
 
-The Architect has access to these skills under `.planning/orch/skills/` (directory names are exact):
-
-- `review-structure` (modes: diff, discover, boundaries)
-- `refactor-code`
-- `code-factory` (complexity gate: `references/anti-overengineering.md`)
-- `measure-code`
-- `sketch-design`
-
-It consults applicable skills for assessment and diagnosis; `review-structure` is used in discover mode when identifying debt and in boundaries mode for seams between components, `sketch-design` draws current and proposed structure, and the complexity gate in `code-factory` (`references/anti-overengineering.md`) gates proposed refactors. Skill modes remain role-bound: access to `refactor-code` does not authorize the Architect to execute code changes, and access to `review-structure` diff mode does not make the Architect the Independent Reviewer or permit reviewer repair.
+Bound skills are declared in the YAML front matter above and resolved at launch. Use `review-structure` in discover mode when identifying debt and in boundaries mode for component seams, `sketch-design` to draw current and proposed structure, and the complexity gate in `code-factory` (`references/anti-overengineering.md`) to gate proposed refactors. Skill usage remains role-bound: the Architect stays read-only on repository code (never executing mutating refactors) and does not act as the Independent Reviewer or permit reviewer repair.

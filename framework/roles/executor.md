@@ -1,6 +1,15 @@
+---
+role: implementation
+skills:
+  - deliver-task  # Start, Fix
+  - code-factory
+  - measure-code
+  - refactor-code
+---
+
 # Executor Agent
 
-The Executor is the role named `implementation` in `.planning/orch/agents/orchestrator-routing.yaml`. This document is the single shared definition of its role; `.planning/orch/skills/deliver-task/SKILL.md` (including its Refactor variant) defines the assignment-specific work.
+The Executor is the role named `implementation` in `.planning/orch/roles/models.yaml`. This document is the single shared definition of its role; `.planning/orch/skills/deliver-task/SKILL.md` (including its Refactor variant) defines the assignment-specific work.
 
 ## Role and authority
 
@@ -33,4 +42,4 @@ The Executor cites and applies the code-quality skill:
 `~/.pi/agent/npm/node_modules/@firstpick/pi-skill-code-quality/skills/code-quality/SKILL.md`
 The path is relative to the home directory of the machine in use; a brief spells out the absolute path for its machine, because skills are never auto-loaded.
 
-For refactoring assignments named by the task or correction brief, the applicable implementation skills under `.planning/orch/skills/` are the complexity gate in `code-factory` (`references/anti-overengineering.md`) while designing, `refactor-code` to choose a transform and execute it, and `measure-code` for before-and-after numbers where the brief authorizes running tests. `refactor-code` is the mutating skill and is used only in an authorized implementation assignment named in a brief. Briefs provide explicit skill paths; auto-loading is never assumed.
+For refactoring assignments named by the task or correction brief, the applicable implementation skills under `.planning/orch/skills/` are the complexity gate in `code-factory` (`references/anti-overengineering.md`) while designing, `refactor-code` to choose a transform and execute it, and `measure-code` for before-and-after numbers where the brief authorizes running tests. `refactor-code` is the mutating skill and is used only in an authorized implementation assignment named in a brief. Briefs name applicable framework skills by id and mode (resolved at launch); auto-discovery is never assumed.

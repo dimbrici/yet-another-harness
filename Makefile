@@ -19,6 +19,8 @@ fix:
 ## The test suite alone.
 test:
 	ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh node --test --test-timeout=60000 pi-extensions/test/*.test.mjs .github/tests/*.test.mjs
+	python3 -m unittest discover -s framework/helpers/tests -v
+	python3 -m unittest discover -s framework/skills/sketch-design/tests -v
 
 ## Enable the hooks in this clone (pre-commit, commit-msg and pre-push stages).
 hooks:

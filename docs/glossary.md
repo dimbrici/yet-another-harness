@@ -220,7 +220,7 @@ The interpreter and separately required YAML reader; installed `routing_lookup.p
 
 ### YAML
 
-Structured text in installed `orchestrator-routing.yaml`, read as an assignment mapping.
+Structured text in installed `models.yaml`, read as an assignment mapping.
 
 ### Node.js
 

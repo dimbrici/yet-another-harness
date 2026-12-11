@@ -20,8 +20,10 @@ ROLE="${1:-}"
 NAME="${2:-}"
 PANE="${3:-}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROUTING="$HERE/orchestrator-routing.yaml"
+ROUTING="$HERE/models.yaml"
 LOOKUP="$HERE/routing_lookup.py"
+SKILL_RESOLVER="$HERE/resolve_skills.py"
+SKILLS_DIR="$HERE/../skills"
 
 die() { printf 'start-agent: %s\n' "$*" >&2; exit 2; }
 
@@ -29,10 +31,14 @@ die() { printf 'start-agent: %s\n' "$*" >&2; exit 2; }
   || die "usage: start-agent.sh <role> <agent-name> <pane-id>"
 [ -f "$ROUTING" ] || die "routing file not found: $ROUTING"
 [ -f "$LOOKUP" ] || die "routing lookup not found: $LOOKUP"
+[ -f "$SKILL_RESOLVER" ] || die "skill resolver not found: $SKILL_RESOLVER"
+[ -d "$SKILLS_DIR" ] || die "skills directory not found: $SKILLS_DIR"
 
-# The routing rule lives in routing_lookup.py, shared with the pi-side tool.
+# The routing and skill-binding rules live in Python helpers shared with the pi-side tool.
 read -r PROVIDER MODEL THINKING <<<"$(python3 "$LOOKUP" "$ROUTING" "$ROLE")" \
   || die "could not resolve role '$ROLE'"
+SKILL_LIST="$(python3 "$SKILL_RESOLVER" "$HERE" "$SKILLS_DIR" "$ROLE")" \
+  || die "could not resolve skills for role '$ROLE'"
 
 command -v herdr >/dev/null || die "herdr not on PATH"
 # The target must be an existing PANE. It will not have an agent yet -- 'agent get'
@@ -49,13 +55,22 @@ MODEL_ARGS=("--model" "$PROVIDER/$MODEL")
 # uniform across providers. When the routing file names one, pass it explicitly.
 [ -n "${THINKING:-}" ] && MODEL_ARGS+=("--thinking" "$THINKING")
 
-herdr agent start "$NAME" --kind pi --pane "$PANE" -- "${MODEL_ARGS[@]}" >/dev/null \
+SKILL_ARGS=()
+SKILL_COUNT=0
+while IFS= read -r skill_path; do
+  if [ -n "$skill_path" ]; then
+    SKILL_ARGS+=("--skill" "$skill_path")
+    SKILL_COUNT=$((SKILL_COUNT + 1))
+  fi
+done <<<"$SKILL_LIST"
+
+herdr agent start "$NAME" --kind pi --pane "$PANE" -- "${MODEL_ARGS[@]}" "${SKILL_ARGS[@]}" >/dev/null \
   || die "herdr agent start failed for '$NAME'"
 
 # Confirm the model actually took, by reading it back out of the live pi session.
 SESSION="$(herdr agent get "$NAME" 2>/dev/null | python3 -c \
   "import json,sys;print(json.load(sys.stdin)['result']['agent']['agent_session']['value'])" 2>/dev/null || true)"
-printf 'start-agent: %s role=%s model=%s/%s thinking=%s pane=%s\n' \
-  "$NAME" "$ROLE" "$PROVIDER" "$MODEL" "${THINKING:-inherited}" "$PANE"
+printf 'start-agent: %s role=%s model=%s/%s thinking=%s skills=%d pane=%s\n' \
+  "$NAME" "$ROLE" "$PROVIDER" "$MODEL" "${THINKING:-inherited}" "$SKILL_COUNT" "$PANE"
 printf 'start-agent: read back the model from the session after the first prompt -- pi records it then.\n'
 [ -n "$SESSION" ] && printf 'start-agent: session=%s\n' "$SESSION"

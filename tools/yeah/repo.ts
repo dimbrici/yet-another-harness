@@ -26,6 +26,7 @@ import {
   findProtectedViolation,
   loadOwnedTable,
   projectProtectedRoots,
+  ROUTING_SEED,
   type RepoFile,
 } from './map.ts';
 import {
@@ -58,9 +59,9 @@ import {
 export const NODE_FLOOR = 22;
 
 const ORCH_REL = '.planning/orch';
-const ROUTING_REL = '.planning/orch/agents/orchestrator-routing.yaml';
+const ROUTING_REL = ROUTING_SEED.destRel;
 const PROJECT_SKILLS_REL = '.agents/skills';
-const FRAMEWORK_ROUTING_SOURCE = 'framework/agents/orchestrator-routing.yaml';
+const FRAMEWORK_ROUTING_SOURCE = ROUTING_SEED.source;
 
 export type Sink = (line: string) => void;
 

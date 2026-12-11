@@ -26,8 +26,8 @@ Short, package-specific. The reviewer's standing rules — output criteria, find
 ## R5 — Pointers
 
 - `deliver-task`, Review (Reviewer standing rules): standing review rules, RC1–RC12, report sections.
-- Review skill: `.planning/orch/skills/review-structure/SKILL.md`, diff mode.
-- Refactoring reviews additionally name the specific skill paths and modes (`brief-rules.md`).
+- Review skill: `review-structure`, diff mode.
+- Refactoring reviews additionally name the specific skill ids and modes (`brief-rules.md`).
 
 ## FORBIDDEN in this brief (gate rejects; see `brief-rules.md`)
 

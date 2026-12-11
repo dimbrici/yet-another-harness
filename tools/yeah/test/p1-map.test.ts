@@ -46,7 +46,7 @@ test('table: declared shape, unique ids, and the four-plus-two-plus-one split', 
   assert.equal(new Set(ids).size, ids.length, `duplicate id in ${ids.join(', ')}`);
 
   const rootIds = table.roots.map((root) => root.id);
-  assert.deepEqual(rootIds.sort(), ['agents', 'extensions', 'skills']);
+  assert.deepEqual(rootIds.sort(), ['extensions', 'roles', 'skills']);
   for (const root of table.roots) {
     assert.ok(root.selections.length > 0, `${root.id} declares at least one selection`);
     const ownedRel = root.id === 'extensions' ? '.pi/agent/' : '.planning/orch/';
@@ -97,8 +97,8 @@ test('destinations: every root, file and seed resolves under the home framework 
   assert.equal(installRecordPath(home), path.join(frameworkHome, INSTALL_RECORD_REL));
   assert.equal(mapSourceToDest({ destRel: 'x/y', base: 'home' }, home), path.join(path.resolve(home), 'x/y'));
 
-  const agentsDest = dests.roots.find((root) => root.root.id === 'agents');
-  assert.equal(agentsDest?.destAbs, path.join(frameworkHome, '.planning/orch/agents'));
+  const rolesDest = dests.roots.find((root) => root.root.id === 'roles');
+  assert.equal(rolesDest?.destAbs, path.join(frameworkHome, '.planning/orch/roles'));
   assert.equal(projectExtensionRoot(PROJECT), path.join(path.resolve(PROJECT), '.pi/extensions'));
 });
 
@@ -117,7 +117,7 @@ test('guard: the six protected record paths are guarded in both the home and the
 
   // Prefix look-alikes and owned destinations do not.
   assert.equal(findProtectedViolation(path.join(frameworkHome, '.planning/ledgerX/file.md'), roots), null);
-  assert.equal(findProtectedViolation(path.join(frameworkHome, '.planning/orch/agents/orchestrator.md'), roots), null);
+  assert.equal(findProtectedViolation(path.join(frameworkHome, '.planning/orch/roles/orchestrator.md'), roots), null);
   assert.equal(findProtectedViolation(path.join(frameworkHome, '.planning/orch/install-record.json'), roots), null);
   assert.equal(findProtectedViolation(path.join(PROJECT, 'src/ledger.ts'), roots), null);
 
@@ -151,13 +151,13 @@ test('tableSelfCheck: a clean home and project report no problems, both bases ar
   assert.equal(violation, problemRoot, 'the project base is part of the guard set');
 });
 
-test('seeds: the seed sits inside the agents root at its top level and inside no other root', () => {
+test('seeds: the seed sits inside the roles root at its top level and inside no other root', () => {
   const table = loadOwnedTable();
-  const agents = table.roots.find((root) => root.id === 'agents');
-  assert.ok(agents !== undefined);
-  assert.deepEqual(seedRelsForRoot(agents, HOME), ['orchestrator-routing.yaml']);
+  const roles = table.roots.find((root) => root.id === 'roles');
+  assert.ok(roles !== undefined);
+  assert.deepEqual(seedRelsForRoot(roles, HOME), ['models.yaml']);
   for (const root of table.roots) {
-    if (root.id === 'agents') continue;
+    if (root.id === 'roles') continue;
     assert.deepEqual(seedRelsForRoot(root, HOME), [], `${root.id} holds no seed`);
   }
 });

@@ -1,3 +1,12 @@
+---
+role: reviewer
+skills:
+  - deliver-task  # Review
+  - code-factory  # Then Make it Right
+  - measure-code
+  - review-structure  # Diff mode
+---
+
 # Independent Reviewer Agent
 
 This document is the single shared definition of the Independent Reviewer's identity, authority, and skills. The standing review rules, output criteria, and report shape are in `.planning/orch/skills/deliver-task/SKILL.md`, Review (Reviewer standing rules). `deliver-task` (including its Refactor variant) defines the package-specific review work; the review brief (`.planning/orch/skills/deliver-task/templates/review-brief.md`) carries only package variables. Change only with Orchestrator + human approval — this is policy.

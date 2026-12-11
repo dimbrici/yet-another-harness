@@ -97,9 +97,9 @@ CI runs it on Node 22 and 24, never in a hook.
 Running the `.ts` sources directly (`node tools/yeah/cli.ts <verb>`, the test suite) needs Node >= 23.6, which runs them with native type stripping; Node 22.18+ also strips types by default, which is what the Node 22 CI leg relies on.
 The user floor for the released package stays `node >= 22`.
 
-- Source `framework/agents/` contains role instructions and replaceable routing assignments.
+- Source `framework/roles/` contains role cards and replaceable routing assignments (`models.yaml`).
 - Source `framework/skills/` contains skills with supporting references, evaluations, and license material.
-- Source `framework/helpers/` contains four helper sources with installed-layout assumptions, plus the interim Herdr usage notes, not a source-layout launch command.
+- Source `framework/helpers/` contains five runtime helper sources with installed-layout assumptions, plus `check_scope.py` (the repository pre-commit scope gate).
 - Source `pi-extensions/` contains versioned extensions; source `pi-extensions/lib/` contains their supporting library files. Installed copies are deployment output, not the source of truth.
 - Source `docs/` contains supporting documentation, including the overview diagram's source and rendering.
 - Source `README.md` is this entry point and the owner of the placement map below.
@@ -118,14 +118,16 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 
 | Editable source or consumer location | Intended installed path or status |
 | --- | --- |
-| `framework/agents/**` | `.planning/orch/agents/**` |
+| `framework/roles/**` | `.planning/orch/roles/**` |
 | `docs/legacy/REVIEWER-BRIEF-template.md` | Historical `.planning/workflow/REVIEWER-BRIEF-template.md`; legacy only |
 | `framework/skills/**` | `.planning/orch/skills/**` |
-| `framework/helpers/start-agent.sh` | `.planning/orch/agents/start-agent.sh` |
-| `framework/helpers/routing_lookup.py` | `.planning/orch/agents/routing_lookup.py` |
-| `framework/helpers/herdr-usage.md` | `.planning/orch/agents/herdr-usage.md` |
+| `framework/helpers/start-agent.sh` | `.planning/orch/roles/start-agent.sh` |
+| `framework/helpers/routing_lookup.py` | `.planning/orch/roles/routing_lookup.py` |
+| `framework/helpers/resolve_skills.py` | `.planning/orch/roles/resolve_skills.py` |
 | `framework/helpers/relay-lib.sh` | `.planning/orch/relay-lib.sh` |
 | `framework/helpers/relay-template.sh` | `.planning/orch/relay-template.sh` |
+| `framework/helpers/check_scope.py` | Repository pre-commit check only; excluded from consumer runtime payload |
+| `.uml/policy.json` | Repository ring-boundary policy shared by `check_scope.py` and `sketch-design`; excluded from runtime payload |
 | `pi-extensions/**` | `~/.pi/agent/extensions/**` |
 | `docs/**` | Excluded from runtime payload; existing installed `.planning/docs/**` stays unchanged |
 | `README.md` | Excluded from runtime payload |
@@ -142,7 +144,7 @@ This table describes intended placement, not an installer or a copy, cleanup, re
 
 The legacy reviewer template does not replace the [current review template](framework/skills/deliver-task/templates/review-brief.md).
 Excluding these supporting docs does not remove existing installed documentation or other legacy paths.
-Installed `start-agent.sh` expects `orchestrator-routing.yaml` and `routing_lookup.py` beside itself in installed `.planning/orch/agents/`.
+Installed `start-agent.sh` expects `models.yaml`, `routing_lookup.py`, and `resolve_skills.py` beside itself in installed `.planning/orch/roles/` and the skills directory at `.planning/orch/skills/`.
 The relay helpers expect the installed framework's planning layout.
 Their source locations are for editing and preservation, not direct execution.
 

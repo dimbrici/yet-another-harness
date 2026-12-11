@@ -4,9 +4,9 @@ Diagram: `workflows-overview.svg`. Source (the only thing edited by hand): `work
 Regenerate: `node ~/.pi/agent/skills/reladraw/dist/cli.js workflows-overview.reladraw -o workflows-overview.svg`
 The layout is computed by the Reladraw engine from placement sentences ("below X", "right of Y"). No coordinates are written by hand.
 
-Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC** = `.planning/orch/skills/deliver-task/SKILL.md`,
+Abbreviations: **ORCH** = `.planning/orch/roles/orchestrator.md`, **EXEC** = `.planning/orch/skills/deliver-task/SKILL.md`,
 **DEC** = `.planning/orch/skills/settle-question/SKILL.md`, **REF** = the Refactor variant of `.planning/orch/skills/deliver-task/SKILL.md`,
-**HERDR** = `.planning/orch/agents/herdr-usage.md`, **ROUTE** = `.planning/orch/agents/orchestrator-routing.yaml`.
+**DISPATCH** = `pi-extensions/orch-dispatch.md`, **ROUTE** = `.planning/orch/roles/models.yaml`.
 
 ## Orchestrator and gates
 
@@ -16,7 +16,7 @@ Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC*
 | DOES NOT: repository edits, tests, Git mutations, live-cluster actions | ORCH:3; ORCH:11 ("the Orchestrator performs no Git mutations itself") |
 | Accepts, blocks or escalates; never turns a worker into its own reviewer | ORCH:15 (last sentence) |
 | Sole writer of `.planning/ledger` | EXEC:88; DEC:41 |
-| Owns the tsk board (relays never write it) | HERDR:5 |
+| Owns the tsk board (relays never write it) | DISPATCH (`orch-dispatch.md`, relay rules) |
 | Gate: repository edit needs explicit human authorization | ORCH:9 |
 | Gate: Git, secrets, deployment, live cluster each need separate approval | ORCH:9 ("Git, secrets, deployment, and live actions always need separate explicit approval"); ORCH:11 |
 | Gate: network none by default, per-brief authorization for research | ORCH:9 ("Research network access defaults to none and requires separate explicit authorization per brief"); ORCH:11 |
@@ -52,7 +52,7 @@ Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC*
 | Brief-path selector: Planner triggers outrank short duration or small effort | ORCH, Classification and planning owns the three triggers: multiple acceptance packages, cross-component work, high consequences or coordination (including HIGH risk). EXEC, Briefs owns the residual option and trigger precedence. Unresolved design goes to the decision workflow, not planning. |
 | Planner branch: advisory, partitions settled spec, authors task and review briefs when required | ORCH, Classification and planning; EXEC, Planner (conditional) and Briefs; ORCH, Role independence. |
 | Residual branch: Orchestrator MAY author direct task and review briefs; no mandatory Planner | EXEC, Briefs, Authorship. This branch is optional only after the triggers are excluded; it is not a shortcut for short work with a trigger. |
-| Both branches: one BRIEF_RULES checklist; Planner-authored gate or pre-dispatch direct self-check | EXEC, Briefs, Gate; `.planning/orch/skills/deliver-task/templates/brief-rules.md`. The self-check is not acceptance; independent review remains unchanged. A failed draft self-check returns to Orchestrator drafting; unclear or unbounded work returns to the Planner trigger rule (EXEC, Briefs, Defective direct briefs). |
+| Both branches: one `brief-rules` checklist; Planner-authored gate or pre-dispatch direct self-check | EXEC, Briefs, Gate; `.planning/orch/skills/deliver-task/templates/brief-rules.md`. The self-check is not acceptance; independent review remains unchanged. A failed draft self-check returns to Orchestrator drafting; unclear or unbounded work returns to the Planner trigger rule (EXEC, Briefs, Defective direct briefs). |
 | Defect branch: direct brief deficient after self-check; no in-place patch; Planner rework and Orchestrator gate | EXEC, Briefs, Defective direct briefs. Executor rejection, a Reviewer finding traced to the brief, or Orchestrator discovery can each start it. The Orchestrator records the wrong call through its existing ledger responsibility. This is not a correction cycle. The return edge ends at Planner authorship and then the same gate. |
 | Correction briefs remain Orchestrator-filled and links-only | EXEC, Briefs, Correction exception and lifecycle step 9; `fix-brief.md`. No new instructions, findings content, or scope. R1–R5 apply only to execution-lane task/review briefs, not Planner or decision-side briefs (EXEC, Briefs). |
 | Implementation agent: fresh, one bounded assignment, edits in scope, never reviews itself | EXEC:34 |
@@ -69,11 +69,11 @@ Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC*
 
 | Node | Source |
 |---|---|
-| 1 Diagnose and scope (refactor-analysis discovery) | REF:31-34 |
-| 2 Gate: anti-overengineering may REJECT | REF:35-37 |
+| 1 Diagnose and scope (`review-structure` discover mode) | REF:31-34 |
+| 2 Gate: `code-factory` (`references/anti-overengineering.md`) may REJECT | REF:35-37 |
 | 3 Human authorizes scope; HIGH consequence by default | REF:38-40 |
 | 4 Capture baseline (commit, git status, battery, golden output) | REF:41-42 |
-| 5 Behavior-preserving slices; safe-refactor per slice | REF:43-45 |
+| 5 Behavior-preserving slices; `refactor-code` per slice | REF:43-45 |
 | 6-7 Fresh reviewer per slice; full battery green at slice end | REF:46-54 |
 | 8 PASS completes slice; merge-back is an authorized Git action, never an Orchestrator action | REF:55-56; ORCH:11 |
 
@@ -89,7 +89,7 @@ Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC*
 | Decision-side pairs separate by fresh context, not family | ORCH:15 |
 | No silent fallback; stop, record, ask the human | ORCH:34 |
 | Bad or missing routing file: stop before dispatch | ORCH:35 |
-| Relay is a plain watch-only script, no model, no tokens, watches ONE agent, wakes the orchestrator when the agent settled AND the report exists | HERDR:5 |
+| Relay is a plain watch-only script, no model, no tokens, watches ONE agent, wakes the orchestrator when the agent settled AND the report exists | DISPATCH (`orch-dispatch.md`) |
 | RELAY_EVENT with settled / blocked / error; deduplicated by task ID | ORCH:48; ORCH:50; ORCH:57 |
 | Orchestrator verifies exact marker, complete report, baseline + scope, authorization, actual agent state | ORCH:48 |
 | `idle` or `done` is proof; `blocked`, `unknown`, disappearance, or an unverified local claim is not | ORCH:48 |
@@ -99,8 +99,8 @@ Abbreviations: **ORCH** = `.planning/orch/agents/ORCHESTRATOR_AGENT.md`, **EXEC*
 ## Deliberate omissions and caveats
 
 - **No arrows between states.** ORCH:65 and EXEC:88 only list the states ("lightweight states such as"). They do not define a transition table, so the diagram does not invent one. It shows the chips in source order and says so in its caption.
-- **Board ownership is not drawn as a human gate.** The documents make the Orchestrator the owner of the tsk board (HERDR:5). No document says the human gates it, so it appears in the Orchestrator box.
-- **Left out because the documents are too detailed or conditional to draw faithfully:** risk tiers (ORCH:21-25), provider readiness check (ORCH:33), the sandbox pre-proof gate (ORCH:40), spec-doubt sessions (EXEC:13), worktree execution (EXEC:38-40), minor-lane conflict and return budget (DEC:31-33), the minor batch cap (DEC:37: "default cap: the 4 most relevant, adjustable"), Herdr tab hygiene (HERDR:7), `REVIEW_INSUFFICIENT` and `BRIEF_REJECTED` (EXEC:59), `HANDOFF_FAILED` (ORCH:44), and the decision-item state list (DEC:57-59). Their detail would crowd the picture and they are not needed to understand the main flow.
+- **Board ownership is not drawn as a human gate.** The documents make the Orchestrator the owner of the tsk board (DISPATCH). No document says the human gates it, so it appears in the Orchestrator box.
+- **Left out because the documents are too detailed or conditional to draw faithfully:** risk tiers (ORCH:21-25), provider readiness check (ORCH:33), the sandbox pre-proof gate (ORCH:40), spec-doubt sessions (EXEC:13), worktree execution (EXEC:38-40), minor-lane conflict and return budget (DEC:31-33), the minor batch cap (DEC:37: "default cap: the 4 most relevant, adjustable"), Herdr tab hygiene (DISPATCH, `orch_stop` and `orch_sweep`), `REVIEW_INSUFFICIENT` and `BRIEF_REJECTED` (EXEC:59), `HANDOFF_FAILED` (ORCH:44), and the decision-item state list (DEC:57-59). Their detail would crowd the picture and they are not needed to understand the main flow.
 - **MEMORY.md** and `.planning/workflow/` were read. They hold operational facts and board tooling, and nothing in them was used as a diagram source.
 - The authorship rows use section anchors because source edits move line numbers. Other line receipts remain historical; this package does not repair unrelated overview claims.
 - This overview describes source policy, not activation. Consumer/global propagation is separate; source alignment does not complete spec A7 or close T214.

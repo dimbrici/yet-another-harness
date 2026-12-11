@@ -48,17 +48,17 @@ export const FRAMEWORK_HOME_REL = '.pi/agent/orch/framework';
 
 export const OWNED_ROOTS: OwnedRoot[] = [
   {
-    id: 'agents',
+    id: 'roles',
     base: 'frameworkHome',
-    destRel: '.planning/orch/agents',
+    destRel: '.planning/orch/roles',
     selections: [
       {
         // The routing file is space-owned: seed-only, never replaced with the
         // root. It is skipped here because it is declared once, in SEEDED_FILES.
-        from: 'framework/agents',
+        from: 'framework/roles',
         depth: 'recursive',
       },
-      { from: 'framework/helpers', files: ['start-agent.sh', 'routing_lookup.py', 'herdr-usage.md'] },
+      { from: 'framework/helpers', files: ['start-agent.sh', 'routing_lookup.py', 'resolve_skills.py'] },
     ],
   },
   {
@@ -93,13 +93,13 @@ export const OWNED_FILES: OwnedFile[] = [
   },
 ];
 
-export const SEEDED_FILES: SeedFile[] = [
-  {
-    id: 'routing',
-    source: 'framework/agents/orchestrator-routing.yaml',
-    destRel: '.planning/orch/agents/orchestrator-routing.yaml',
-  },
-];
+export const ROUTING_SEED: SeedFile = {
+  id: 'routing',
+  source: 'framework/roles/models.yaml',
+  destRel: '.planning/orch/roles/models.yaml',
+};
+
+export const SEEDED_FILES: SeedFile[] = [ROUTING_SEED];
 
 export const EXCLUDED_SOURCES: ExcludedSource[] = [
   { source: 'docs', reason: 'supporting documentation, excluded from the runtime payload' },
