@@ -34,7 +34,7 @@ Names are verb + object and say when to load the skill, except the hub.
 
 | skill | built from | what it is for |
 | --- | --- | --- |
-| `code-factory` | `ub-mode` (unclebob, vendored; body unchanged) + `principle-redesign-from-first-principles`, `principle-subtract-before-you-add`, `principle-test-behavior-not-implementation`, `anti-overengineering` as `references/` | How every code change is made: Make it Work → Make it Right → Practice. `LOCAL.md` holds this repository's overrides. Everything else uses it. |
+| `code-factory` | `craft-mode` (vendored upstream skill, MIT; body unchanged apart from its title) + `principle-redesign-from-first-principles`, `principle-subtract-before-you-add`, `principle-test-behavior-not-implementation`, `anti-overengineering` as `references/` | How every code change is made: Make it Work → Make it Right → Practice. `LOCAL.md` holds this repository's overrides. Everything else uses it. |
 | `measure-code` | new | Run crapper, dryer, mutator; thresholds; snapshots in `.metrics/`. |
 | `review-structure` | `architecture-audit` + `modularity-review` + `reviewing-code-modularity-skill` + `refactor-analysis` | One structural review with three modes: **diff** (a change), **discover** (find refactor candidates), **boundaries** (layering, coupling). |
 | `refactor-code` | `safe-refactor` + `refactoring-patterns` | Behaviour-preserving change: pre-flight, loop, pattern catalogue. |
@@ -128,8 +128,8 @@ code-factory's Practice section collides with this framework's authority rules. 
 
 ## Migration slices (each leaves the tree green, each reviewable)
 
-1. **Vendor code-factory** — done in this branch: `framework/skills/code-factory/` (upstream
-   `ub-mode`) + `PROVENANCE.md`.
+1. **Vendor code-factory** — done in this branch: `framework/skills/code-factory/` (vendored
+   upstream skill) + `PROVENANCE.md`.
 2. **Fold principles** — done in this branch: the three `principle-*` bodies and
    `anti-overengineering` are `code-factory/references/`; `LOCAL.md` added; a marked local section
    at the end of `SKILL.md` points to both (upstream body unchanged); `metadata.scope` on every

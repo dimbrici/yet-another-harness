@@ -10,7 +10,7 @@ metadata:
 
 <!-- markdownlint-disable MD025 -->
 
-# ub-mode
+# craft-mode
 
 Every time you are asked to make a change follow:
 

@@ -8,7 +8,7 @@ metadata:
 
 # Sketch Design
 
-A diagram is a design tool: draw the structure, change it on paper, and see the violations move before any code moves. The engine is uml-viewer (after unclebob/uml-viewer); this skill holds the conventions and one extra scanner, and does not vendor the engine.
+A diagram is a design tool: draw the structure, change it on paper, and see the violations move before any code moves. The engine is uml-viewer; this skill holds the conventions and one extra scanner, and does not vendor the engine.
 
 ## Boundaries
 

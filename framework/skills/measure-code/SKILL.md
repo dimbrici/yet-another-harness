@@ -1,6 +1,6 @@
 ---
 name: measure-code
-description: Measure code with Uncle Bob's crapper (CRAP score per function), dryer (structural duplication), and mutator (mutation testing), keep their snapshots in .metrics/, and compare a change against a baseline. Use before and after a refactor, when a review needs numbers rather than opinions, or when code-factory's Crapper, Dryer, or Mutator steps are in play. These tools run the project's tests; run them only where that is authorized.
+description: Measure code with crapper (CRAP score per function), dryer (structural duplication), and mutator (mutation testing), keep their snapshots in .metrics/, and compare a change against a baseline. Use before and after a refactor, when a review needs numbers rather than opinions, or when code-factory's Crapper, Dryer, or Mutator steps are in play. These tools run the project's tests; run them only where that is authorized.
 metadata:
   scope: portable
   read-only: false
