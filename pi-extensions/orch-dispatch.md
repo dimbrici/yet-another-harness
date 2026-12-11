@@ -393,7 +393,7 @@ gone: a read that timed out or failed never does.
 Covers all four cleanup levels while staying strictly inside the current workspace and
 leaving labelled human layout panes untouched:
 
-1. **Stale relays:** kills live relay watchers whose watched agent is no longer in Herdr's registry (prevents false completion events).
+1. **Stale relays:** kills live relay watchers whose watched agent is no longer in Herdr's registry (prevents false completion events). If `herdr agent list` does not answer, this level is skipped and the result says so: no answer is not proof that every agent is gone.
 2. **Empty tabs:** closes empty tabs in the current workspace, excluding the Orchestrator's own tab and any tab containing a labelled layout pane.
 3. **Untracked worktree files:** lists untracked files (such as stranded evidence reports) in linked worktrees so the Orchestrator can collect them explicitly before disposal; never deletes them.
 4. **Prunable worktrees:** runs `git worktree prune` when linked worktree directories are already gone.

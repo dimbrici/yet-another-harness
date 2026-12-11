@@ -92,6 +92,8 @@ export function parseWorktrees(porcelain) {
 /**
  * Compute the four-level workspace hygiene plan from live snapshots.
  * Never targets another project's workspace, the orchestrator's own tab, or labelled layout panes.
+ * `liveAgents: null` means herdr did not answer: no relay counts as stale then, because
+ * "no answer" is not "every agent is gone". The plan says so in `registryUnknown`.
  */
 export function planSweep({
   workspaceId = null,
@@ -101,10 +103,12 @@ export function planSweep({
   tabs = [],
   worktrees = [],
 }) {
+  const registryUnknown = !Array.isArray(liveAgents);
+  if (registryUnknown) liveAgents = [];
   const liveNames = new Set(liveAgents.map((a) => a?.name).filter(Boolean));
   const livePaneIds = new Set(liveAgents.map((a) => a?.pane_id).filter(Boolean));
 
-  const staleRelays = relays.filter((r) => Boolean(r?.alive) && !liveNames.has(r.agent));
+  const staleRelays = registryUnknown ? [] : relays.filter((r) => Boolean(r?.alive) && !liveNames.has(r.agent));
 
   const emptyTabs = tabs.filter((tab) => {
     if (!tab || !tab.tab_id) return false;
@@ -126,5 +130,5 @@ export function planSweep({
     }
   }
 
-  return { staleRelays, emptyTabs, untrackedReports, prunableWorktrees };
+  return { staleRelays, emptyTabs, untrackedReports, prunableWorktrees, registryUnknown };
 }

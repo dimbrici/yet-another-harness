@@ -919,7 +919,10 @@ export default function (pi: ExtensionAPI) {
       const workspaceId = process.env.HERDR_WORKSPACE_ID?.trim() || null;
       const myPaneId = process.env.HERDR_PANE_ID?.trim() || null;
 
-      const liveAgents: HerdrAgent[] = (await herdrResult(pi, ["agent", "list"]))?.agents ?? [];
+      // null when herdr did not answer: planSweep then kills no relay, since a failed
+      // list says nothing about which agents are gone.
+      const agentList = (await herdrResult(pi, ["agent", "list"]))?.agents;
+      const liveAgents: HerdrAgent[] | null = Array.isArray(agentList) ? agentList : null;
       const tabs: any[] = (await herdrResult(pi, ["tab", "list"]))?.tabs ?? [];
       const orchTab = myPaneId
         ? tabs.find((t: any) => Array.isArray(t?.panes) && t.panes.some((p: any) => p?.pane_id === myPaneId))
@@ -981,7 +984,9 @@ export default function (pi: ExtensionAPI) {
 
       const lines = [
         `orch_sweep (${dryRun ? "dry-run" : "applied"})`,
-        `  stale relays       : ${plan.staleRelays.length}${dryRun ? "" : ` (${killedRelays.length} killed)`}`,
+        plan.registryUnknown
+          ? "  stale relays       : skipped (herdr agent list did not answer)"
+          : `  stale relays       : ${plan.staleRelays.length}${dryRun ? "" : ` (${killedRelays.length} killed)`}`,
         `  empty tabs         : ${plan.emptyTabs.length}${dryRun ? "" : ` (${closedTabs.length} closed)`}`,
         `  untracked reports  : ${plan.untrackedReports.length} worktree(s)`,
         `  prunable worktrees : ${plan.prunableWorktrees.length}${dryRun ? "" : pruned ? " (pruned)" : ""}`,

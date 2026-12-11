@@ -117,6 +117,28 @@ describe("planSweep (four-level hygiene)", () => {
     assert.deepEqual(plan.prunableWorktrees, ["/repo/wt-2"]);
   });
 
+  test("an unknown registry kills no relay: herdr not answering is not every agent gone", () => {
+    const plan = planSweep({
+      liveAgents: null,
+      relays: [
+        { agent: "t10_executor", script: "/tmp/orch/r/T10-watch.sh", alive: true },
+        { agent: "t09_reviewer", script: "/tmp/orch/r/T09-watch.sh", alive: true },
+      ],
+    });
+    assert.deepEqual(plan.staleRelays, []);
+    assert.equal(plan.registryUnknown, true);
+  });
+
+  test("a known registry is not reported as unknown", () => {
+    assert.equal(planSweep({ liveAgents: [] }).registryUnknown, false);
+  });
+
+  test("orch-dispatch.ts passes null, not an empty list, when herdr agent list fails", () => {
+    const text = readFileSync(join(import.meta.dirname, "..", "orch-dispatch.ts"), "utf8");
+    assert.doesNotMatch(text, /\["agent", "list"\]\)\)\?\.agents \?\? \[\]/, "a failed agent list must not become an empty list");
+    assert.match(text, /plan\.registryUnknown/);
+  });
+
   test("orch-dispatch.ts enforces naming, protected-pane check, empty-tab close, and registers orch_sweep", () => {
     const text = readFileSync(join(import.meta.dirname, "..", "orch-dispatch.ts"), "utf8");
     assert.match(text, /validateAgentName/);
