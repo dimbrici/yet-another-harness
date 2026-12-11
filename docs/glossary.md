@@ -162,7 +162,7 @@ Providers supply models; fallback substitutes assignments. Dispatch stops rather
 
 ### Dispatch
 
-Starting assigned work; orch_dispatch checks availability and reports the session model and turn state.
+Starting assigned work; `orch_dispatch` validates worker/tab naming, checks provider readiness, resolves bound skills via `resolve_skills.py`, passes explicit `--model` and `--skill` flags, and reports the session model and turn state.
 
 ### Relay
 
@@ -198,9 +198,13 @@ Observers of detached commands and open tool calls respectively; time alerts rep
 
 Long-local-command tool returning a run folder; the owner inspects status and chooses whether to extend or stop.
 
-### orch_status and orch_stop
+### orch_status, orch_stop, and orch_sweep
 
-Control-plane tools for reading live worker evidence and retiring workers respectively; retirement checks disappearance before closing a pane.
+Control-plane tools for reading live worker evidence (`orch_status`), retiring workers and closing their unlabelled panes and empty tabs (`orch_stop`), and running the four-level workspace hygiene sweep (`orch_sweep`).
+
+### orchdoc
+
+Pi extension (`pi-extensions/orchdoc.ts`) that injects `orchestrator.md`, `house-rules/SKILL.md`, and `approval-required.md` into the Orchestrator's system prompt on every turn.
 
 ### Pi and extension
 
@@ -216,7 +220,7 @@ The command interpreter for helpers. Installed `start-agent.sh` launches roles; 
 
 ### Python 3 and PyYAML
 
-The interpreter and separately required YAML reader; installed `routing_lookup.py` reads assignments for both launch paths.
+The interpreter and separately required YAML reader. Installed `routing_lookup.py` reads `models.yaml` (requires PyYAML); `resolve_skills.py` resolves role-card `skills:` front matter to `SKILL.md` paths (standard library only); `check_scope.py` enforces the four-ring dependency rule and acyclicity in pre-commit.
 
 ### YAML
 
@@ -250,17 +254,17 @@ Repositories hold versioned files. Source is editable material; installed copies
 
 Payload is installed framework material, excluding supporting docs. Runtime state holds relay, inbox, command, and report files outside source; ORCH_HOME relocates it.
 
-### README and Markdown
+### README, layout map, and Markdown
 
-README owns the entry point and placement map; Markdown is the rules' text-document format.
+`README.md` is the repository entry point and quickstart; `docs/layout.md` owns the source-to-installed placement map; Markdown is the rules' text-document format.
 
 ### Glob and home prefix
 
 Paths locate files; directories group files; roots are base directories. Globs match paths; home prefix ~ denotes the user's home directory.
 
-### Loader and synchronization
+### yeah, loader, and synchronization
 
-Loaders import extensions; synchronization places copies; source edits update neither. An installer automates placement; none is supplied for this layout.
+`yeah` (`@dimbrici/yeah`) is the CLI installer that places and verifies owned framework files in repo mode (`init`, `check`, `diff`), installs into machine home (`install`, with `--allow-extensions-root` for `pi-extensions/`), and upgrades itself (`upgrade`). Pi loads extensions from `~/.pi/agent/extensions/`; editing source files does not update installed copies until re-installed or re-deployed.
 
 ### Golden output and validation battery
 

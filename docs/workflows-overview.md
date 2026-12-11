@@ -8,6 +8,8 @@ Abbreviations: **ORCH** = `.planning/orch/roles/orchestrator.md`, **EXEC** = `.p
 **DEC** = `.planning/orch/skills/settle-question/SKILL.md`, **REF** = the Refactor variant of `.planning/orch/skills/deliver-task/SKILL.md`,
 **DISPATCH** = `pi-extensions/orch-dispatch.md`, **ROUTE** = `.planning/orch/roles/models.yaml`.
 
+> Note: Line numbers in the tables below (such as `ORCH:48` or `EXEC:88`) are historical pre-port audit receipts from before the workflows and shared rules moved into `house-rules`, `settle-question`, and `deliver-task`. Current canonical rules live under the matching section headings of those skills and `framework/roles/orchestrator.md`.
+
 ## Orchestrator and gates
 
 | Diagram element | Source |

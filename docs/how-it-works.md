@@ -1,6 +1,6 @@
 # How it works
 
-Start with the [README](../README.md) for purpose, requirements, and placement; use the [glossary](glossary.md) for definitions.
+Start with the [README](../README.md) for the quickstart and four-ring overview, [layout](layout.md) for source-to-installed paths, and the [glossary](glossary.md) for definitions.
 The [overview diagram](workflows-overview.svg) is a high-level guide, not the detailed operating policy.
 The linked framework sources below own the rules, including qualifications that an overview cannot show.
 
@@ -26,9 +26,9 @@ The [Researcher](../framework/roles/researcher.md) supplies one read-only eviden
 Decision-side pairs require fresh contexts, not different model families.
 Their procedures are in the [`settle-question` skill](../framework/skills/settle-question/SKILL.md).
 
-## Choose one of three workflows
+## Two workflow skills (three routes)
 
-Unresolved product or architecture questions use the Decision Workflow.
+Unresolved product or architecture questions use the [`settle-question` skill](../framework/skills/settle-question/SKILL.md).
 Settled requirements use the [`deliver-task` skill](../framework/skills/deliver-task/SKILL.md).
 A large, one-time structural change without a feature trigger uses the [Refactor variant of `deliver-task`](../framework/skills/deliver-task/SKILL.md).
 Refactoring needed by a feature stays within that feature's execution package.
@@ -138,14 +138,17 @@ For configuration with live-cluster effects, policy additionally requires bounde
 ## The control loop and completion signals
 
 The repeated control loop is: classify, check authority, assign, collect evidence, verify outcome, then accept, block, or escalate.
+The framework enforces four inward-only rings (`portable < harness < roles < helpers`) checked by [`check_scope.py`](../framework/helpers/check_scope.py) against [`.uml/policy.json`](../.uml/policy.json).
+[`orchdoc.ts`](../pi-extensions/orchdoc.ts) re-reads `orchestrator.md`, `house-rules/SKILL.md`, and its approval list into the Orchestrator's system prompt on every turn.
 The routing [assignment file](../framework/roles/models.yaml) selects replaceable model-service data, not role authority or risk policy.
-The [shared lookup](../framework/helpers/routing_lookup.py) supplies assignments to both launch paths.
-The [dispatch extension](../pi-extensions/orch-dispatch.ts) checks service availability, passes an explicit model selection, and reads the actual session model.
+The [shared model lookup](../framework/helpers/routing_lookup.py) and [skill resolver](../framework/helpers/resolve_skills.py) supply model assignments and role-bound `--skill` paths to both launch paths (`start-agent.sh` and `orch_dispatch`).
+The [dispatch extension](../pi-extensions/orch-dispatch.ts) checks service availability, validates `<task>_<role>` and `<task> - <description>` names, passes explicit `--model` and `--skill` flags, and reads the actual session model back.
 Invalid or unavailable assignments stop dispatch rather than silently selecting a fallback.
 Policy separately requires the Executor and reviewer family-separation check.
 
 `orch_dispatch` starts work and arms a watch-only relay; `orch_status` reads live state, session model, and report checks.
-`orch_stop` requests retirement and checks disappearance before closing a pane.
+`orch_stop` requests retirement, checks disappearance before closing an unlabelled pane, and closes the tab once its last pane is gone.
+`orch_sweep` runs the four-level workspace hygiene sweep: kills orphaned relays, closes empty task tabs in the current workspace (never labelled layout panes), lists untracked files in linked worktrees, and prunes gone worktrees.
 The generated relay treats the worker's turn end as its report: it reads the final message from the worker's pi session file and signals settlement when that message carries the expected marker.
 A final message without the marker files a `turn_ended` event with the saved message, and the relay keeps watching.
 A report file that has the marker, is newer than the arm stamp, and belongs to a worker that is not working also settles the lane.
@@ -185,4 +188,4 @@ The advisory [explore-feature skill](../framework/skills/explore-feature/SKILL.m
 The Orchestrator document routes it: one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement, and the human types in that agent's pane.
 It grants no implementation or canonical-write authority; human direction confirmation does not supply execution permission.
 Generic exploration input and the per-item Researcher lane do not activate that separate conversation route.
-For source ownership and installed-versus-consumer paths, return to the [README](../README.md); definitions remain in the [glossary](glossary.md).
+For source ownership and installed-versus-consumer paths, see [layout](layout.md); definitions remain in the [glossary](glossary.md).
