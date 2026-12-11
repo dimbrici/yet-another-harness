@@ -40,7 +40,7 @@ session** to confirm what really happened. There is no default role and no fallb
 provider: an unassigned role is an error.
 
 It also collapses the rest of the hand-run dance: create the tab, refuse to clobber a
-live agent, submit the brief, arm a watch-only relay gated on a freshness stamp, and
+live agent, submit the brief, arm a watch-only relay that settles on the worker's marked final message, and
 confirm the agent actually started a turn.
 
 ---
@@ -159,8 +159,8 @@ flowchart TD
 
 ### Key ordering decisions
 
-- **Arm before submit.** The `.armed` stamp must predate the report, or the relay's
-  freshness gate would never let it settle.
+- **Arm before submit.** The arm time is what makes turns that end after it belong to
+  this dispatch, so the relay must be armed before the brief goes in.
 - **Sleep 3 s before the first prompt.** A freshly started pi agent reports `idle`
   while it is still attaching, and a prompt in that window is **silently dropped**
   (observed on every dispatch of the 2026-10-01 wave).
@@ -187,7 +187,7 @@ dispatched t179_architect  role=architect
   ready before   : yes
   state after    : working
   relay          : /tmp/orch/alpha/relay/T179-COMPILE-watch.sh
-  report gate    : /tmp/orch/alpha/reports/T179.md must contain "SPECS_COMPILED" and be newer than ...
+  settle gate    : the worker's final message must start with "SPECS_COMPILED"
 ```
 
 Two warnings can be appended:
@@ -247,7 +247,7 @@ A turn has ended when the **newest message entry** is an assistant message whose
 `stopReason` is not `toolUse` (`stop`, `error`, `aborted`), written after the relay was
 armed. A pending tool call, a tool result, or an unanswered prompt is a turn in
 progress; non-message entries (`custom`, `compaction`, `model_change`, …) never decide.
-The turn end is confirmed on a second look `RELAY_SETTLE_SECONDS` later, then the final
+The relay acts on the first look: it checks only while herdr says idle or done. The final
 message is saved to `<relay dir>/<relayTask>-turns/<relayTask>-turn-<entry id>.md`
 and labelled:
 
@@ -256,13 +256,12 @@ and labelled:
   excerpt, and the relay **keeps watching**: the worker asked something, stopped early,
   or wrote a different marker. Each later turn end earns its own event, never twice.
 
-The report-file gate stays as a fallback: a fresh report carrying the marker also
-settles, so briefs that still name a report file keep working.
+A report file is never read by the relay: only a turn end settles the lane.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Watching: armed, stamp written
-  Watching --> Settled: turn end with marker, or fresh report with marker
+  Watching --> Settled: turn end with marker
   Watching --> TurnEnded: turn end without marker
   Watching --> Gone: state gone, 3 confirmed reads
   Watching --> Blocked: state blocked
@@ -297,16 +296,15 @@ prompt. Exactly one of the two paths runs, so an event is never delivered twice.
 
 | Status | Meaning |
 | --- | --- |
-| `settled` | Final message (or a fresh report file) carries the marker. Earns a **board update**. |
+| `settled` | Final message starts with the marker. Earns a **board update**. |
 | `turn_ended` | Turn ended without the marker. Carries the saved final message, `STOP=`, `EXPECTED_MARKER='…' NOT_FOUND` and an excerpt. Keeps watching. |
 | `gone` | Agent left the herdr registry (3 confirmed reads). Asks only to be **looked at**. |
 | `provider_error` | Agent is `blocked`; the in-agent provider-error hook makes it visible. |
-| `idle_no_delivery` | Continuously idle/done past the grace period with no gate tripped and no turn end reported (e.g. the session file was unreadable). Names what is missing (`report-missing` vs `marker-missing`). One event per gap. |
+| `idle_no_delivery` | Continuously idle/done past the grace period with no turn end reported (e.g. the session file was unreadable). Carries `MISSING=turn-end`. One event per gap. |
 
 Tunables: `RELAY_WAIT_MS` (default 20000), `RELAY_WAIT_CAP_SECONDS` (default wait + 10),
 `RELAY_HERDR_CAP_SECONDS` (default 15),
-`RELAY_POLL_SECONDS` (back-off, default 20), `RELAY_SETTLE_SECONDS` (default 2),
-`IDLE_GRACE_SECONDS` (default 180).
+`RELAY_POLL_SECONDS` (back-off, default 20), `IDLE_GRACE_SECONDS` (default 180).
 
 `ORCHESTRATOR_ACTION` is derived from the status and **never** from what the sender
 wrote: only `settled` earns `update-tsk-board`; everything else is `inspect-agent`.
@@ -322,7 +320,7 @@ settled, and a settled worker is often already gone from the registry.
 
 ## Tool 2 — `orch_status`
 
-> Read workers' live state, model, and report/relay status.
+> Read workers' live state, model, relay status, and the last turn each one ended.
 
 | Parameter | Required | Description |
 | --- | --- | --- |
@@ -332,7 +330,13 @@ Nothing is cached: state and model come from Herdr and from each agent's own pi
 session file. Per agent it reports `exists` (`true`, `false`, or `"unknown"` with a
 `lookupError` when herdr did not answer), `state`, `pane`, `cwd`, `model`, and — if
 a relay was armed for it — the relay `script`/`task`/`alive`, plus
-`report { path, present, markerSeen, newerThanStamp, mtime }`.
+`lastTurn { file, status, savedAt, excerpt }`: the newest final message the relay saved
+for that task (`file` under the relay's turns folder), `status` (`settled` when its first
+non-empty line starts with the marker, else `turn_ended`, the same rule the relay uses),
+`savedAt` (the file's ISO mtime), and `excerpt` (first 200 characters, whitespace
+collapsed). `lastTurn` is `null` when no turn has been saved yet.
+
+The text line reads `name: state=… model=… last turn=<status> at <savedAt>|none relay=…`.
 
 Use it instead of several `herdr agent get` calls. Treat `idle`/`done` as completion;
 a relay event is only a **trigger to go and look**.
@@ -409,7 +413,6 @@ sequenceDiagram
 | `RELAY_WAIT_CAP_SECONDS` | wait + 10 | Hard cap: a herdr wait older than this is killed. |
 | `RELAY_HERDR_CAP_SECONDS` | `15` | Hard cap on every other herdr call the relay makes. |
 | `RELAY_POLL_SECONDS` | `20` | Back-off after a failed wait; tick while the agent is gone. |
-| `RELAY_SETTLE_SECONDS` | `2` | Pause before confirming a turn end. |
 | `IDLE_GRACE_SECONDS` | `180` | Idle-without-delivery grace period. |
 | `ORCH_TARGET` | *discovered* | Pin the control-plane agent to wake. |
 | `.planning/orch/orch-home` | — | One-line pin file naming this repo's state root. |

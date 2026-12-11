@@ -13,8 +13,8 @@
  * no default role and no fallback provider: an unassigned role is an error.
  *
  * It also collapses the rest of the hand-run dance: create the tab, refuse to
- * clobber a live agent, submit the brief, arm a watch-only relay that gates on the
- * report being newer than an arm-time stamp, and confirm the agent actually started
+ * clobber a live agent, submit the brief, arm a watch-only relay that settles on the
+ * worker's final message carrying the marker, and confirm the agent actually started
  * a turn.
  *
  * Tools are registered for every session but refuse to run outside the
@@ -36,6 +36,9 @@ import { spawn } from "node:child_process";
 import { relayScript } from "./lib/relay-script.mjs";
 import { briefMismatch } from "./lib/relay-script.mjs";
 import { readAgentGet } from "./lib/herdr-agent.mjs";
+// The marker rule lives in session-turn.mjs (classifyTurn). orch_status reads the last saved
+// turn through it, so the settle gate and the status line can never disagree.
+import { lastSavedTurn } from "./lib/session-turn.mjs";
 // Lane state (relay scripts, with their stamps and logs) is resolved per REPO rather
 // than from one project's hardcoded /tmp path. See ./lib/orch-home.mjs for the
 // convention and for how to pin a repo to a legacy directory.
@@ -314,8 +317,10 @@ async function assertProviderReady(pi: ExtensionAPI, provider: string, model: st
 }
 
 /** Index the generated relay scripts by the agent they watch, for the repo at `cwd`. */
-function relayIndex(cwd: string): Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string }> {
-  const index: Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string }> = {};
+function relayIndex(
+  cwd: string,
+): Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string; finalDir?: string }> {
+  const index: Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string; finalDir?: string }> = {};
   const dir = relayDir(cwd);
   if (!existsSync(dir)) return index;
   for (const name of readdirSync(dir)) {
@@ -339,6 +344,7 @@ function relayIndex(cwd: string): Record<string, { script: string; task?: string
       report: field("REPORT"),
       marker: field("MARKER"),
       tskId: field("TSK_ID"),
+      finalDir: field("FINAL_DIR"),
     };
   }
   return index;
@@ -554,8 +560,8 @@ export default function (pi: ExtensionAPI) {
 
       await shOk(pi, "herdr", startArgs);
 
-      // Arm the relay before submitting: the stamp must predate the report, or the
-      // freshness gate would never let the relay settle.
+      // Arm the relay before submitting: the arm time is what makes turns that end
+      // after it belong to this dispatch.
       const relayRoot = relayDir(cwd);
       mkdirSync(relayRoot, { recursive: true });
       const stamp = join(relayRoot, `${params.relayTask}.armed`);
@@ -640,7 +646,7 @@ export default function (pi: ExtensionAPI) {
         `  ready before   : ${ready ? "yes" : "no (timed out waiting for idle)"}`,
         `  state after    : ${state}`,
         `  relay          : ${scriptPath}`,
-        `  report gate    : ${reportPath} must contain ${JSON.stringify(params.marker)} and be newer than ${stamp}`,
+        `  settle gate    : the worker's final message must start with ${JSON.stringify(params.marker)}`,
       ];
       if (modelOk === "MISMATCH") {
         lines.push(
@@ -683,9 +689,9 @@ export default function (pi: ExtensionAPI) {
     name: "orch_status",
     label: "Worker status",
     description:
-      "Read the live state, the model each worker is actually running, and its relay/report/marker status in one call. " +
+      "Read the live state, the model each worker is actually running, its relay status, and the last turn it ended (settled or turn_ended, with the saved final message) in one call. " +
       "Nothing here is cached: state and model are read from Herdr and from each agent's own pi session file.",
-    promptSnippet: "Read workers' live state, model, and report/relay status",
+    promptSnippet: "Read workers' live state, model, relay status, and last turn end",
     promptGuidelines: [
       "Use orch_status instead of several 'herdr agent get' calls when checking on dispatched workers.",
       "Trust orch_status state idle/done as completion; a relay event is only a trigger to go and look.",
@@ -723,30 +729,13 @@ export default function (pi: ExtensionAPI) {
           relay: relay ? { script: relay.script, task: relay.task, alive: await relayAlive(pi, relay.script) } : null,
         };
 
-        if (relay?.report) {
-          const stamp = relay.task ? join(relayDir(ctx.cwd), `${relay.task}.armed`) : undefined;
-          const present = existsSync(relay.report);
-          const markerSeen = present && relay.marker
-            ? readFileSync(relay.report, "utf8").includes(relay.marker)
-            : false;
-          const fresh = present && stamp && existsSync(stamp)
-            ? statSync(relay.report).mtimeMs > statSync(stamp).mtimeMs
-            : false;
-          row.report = {
-            path: relay.report,
-            present,
-            markerSeen,
-            newerThanStamp: fresh,
-            mtime: present ? new Date(statSync(relay.report).mtime).toISOString() : null,
-          };
-        }
+        row.lastTurn =
+          relay?.finalDir && relay.task ? lastSavedTurn(relay.finalDir, relay.task, relay.marker ?? "") : null;
 
         details.push(row);
         lines.push(
-          `${name}: state=${row.state} model=${row.model ?? "?"} report=${
-            row.report ? `${row.report.present ? "yes" : "no"}/marker=${row.report.markerSeen ? "yes" : "no"}/fresh=${
-              row.report.newerThanStamp ? "yes" : "no"
-            }` : "no relay"
+          `${name}: state=${row.state} model=${row.model ?? "?"} last turn=${
+            row.lastTurn ? `${row.lastTurn.status} at ${row.lastTurn.savedAt}` : "none"
           } relay=${row.relay ? (row.relay.alive ? "watching" : "not running") : "-"}`,
         );
       }
