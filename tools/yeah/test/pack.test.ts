@@ -198,7 +198,9 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
 
     const version = sh(bin, ['--version'], { env });
     ok(version, 'yeah --version');
-    assert.equal(version.stdout.trim(), `0.1.0 (${shortSha})`, 'yeah --version names the package and commit');
+    const pkgVersion = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as { version: string })
+      .version;
+    assert.equal(version.stdout.trim(), `${pkgVersion} (${shortSha})`, 'yeah --version names the package and commit');
 
     const projectA = makeRepoProject(path.join(root, 'project-a'));
     const dry = sh(bin, ['init', '--project', projectA, '--dry-run'], { env });
