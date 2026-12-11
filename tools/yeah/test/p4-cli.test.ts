@@ -78,7 +78,7 @@ test('cli: no verb is a usage error that still reports sha=unresolved and the us
 
 test('cli: an unknown verb, an unknown option, and a flag without a value are usage errors', () => {
   const cases: Array<[string[], RegExp]> = [
-    [['frobnicate'], /^yeah: unknown verb "frobnicate"; expected install, check, init or diff$/],
+    [['frobnicate'], /^yeah: unknown verb "frobnicate"; expected install, check, init, diff or upgrade$/],
     [['install', '--nonsense'], /^yeah: unknown option "--nonsense"$/],
     [['install', '--remote'], /^yeah: --remote needs a value$/],
     [['install', '--remote', '--ref', 'main'], /^yeah: --remote needs a value$/],
@@ -190,17 +190,17 @@ test('cli: check on a fresh home reports every root absent, exits drift, and wri
     assert.equal(run.code, EXIT_CODES.drift, run.stdout);
     const report = reportLines(run.stdout);
     assert.match(report[report.length - 1] ?? '', /^check: fail sha=[0-9a-f]{12} identity=current-ref exit=4$/);
-    // §3's owned roots: agents, workflows, skills, and the gated extensions root.
-    // The helper scripts are files inside the agents root, not a root of their own.
-    for (const id of ['agents', 'workflows', 'skills', 'extensions']) {
+    // §3's owned roots: roles, skills, and the gated extensions root.
+    // The helper scripts are files inside the roles root, not a root of their own.
+    for (const id of ['roles', 'skills', 'extensions']) {
       assert.ok(
         report.some((line) => line.startsWith(`root ${id}: absent `)),
         `check names ${id} as absent`,
       );
     }
-    const agentsMissing = report.find((line) => line.trimStart().startsWith('missing: ')) ?? '';
-    for (const helper of ['start-agent.sh', 'routing_lookup.py']) {
-      assert.ok(agentsMissing.includes(helper), `check names the helper ${helper} as missing`);
+    const rolesMissing = report.find((line) => line.trimStart().startsWith('missing: ')) ?? '';
+    for (const helper of ['start-agent.sh', 'routing_lookup.py', 'resolve_skills.py']) {
+      assert.ok(rolesMissing.includes(helper), `check names the helper ${helper} as missing`);
     }
     for (const file of ['relay-lib', 'relay-template']) {
       assert.ok(
@@ -233,7 +233,7 @@ test('cli: check after an install passes and names the identity it compared agai
       report.some((line) => /^check: pass sha=[0-9a-f]{12} identity=current-ref exit=0$/.test(line)),
       report.join('\n'),
     );
-    assert.ok(report.some((line) => line.startsWith('root agents: match ')));
+    assert.ok(report.some((line) => line.startsWith('root roles: match ')));
     assert.ok(report.some((line) => line.startsWith('seed routing: present ')));
   } finally {
     cleanup(root);
@@ -248,12 +248,12 @@ test('cli: check reports a drifted file and still exits drift, with no write', (
     const project = makeProject(root);
     const env = cliEnv(home);
     assert.equal(runCli([...installArgs(fx, home, project), '--allow-extensions-root'], env).code, 0);
-    const target = path.join(home, ORCH, 'agents/executor.md');
+    const target = path.join(home, ORCH, 'roles/executor.md');
     fs.writeFileSync(target, '# hand edit\n');
     const homeBefore = hashTree(home);
     const run = runCli([...checkArgs(fx, home, project), '--allow-extensions-root'], env);
     assert.equal(run.code, EXIT_CODES.drift, run.stdout);
-    assert.ok(reportLines(run.stdout).some((line) => line.startsWith('root agents: drift ')));
+    assert.ok(reportLines(run.stdout).some((line) => line.startsWith('root roles: drift ')));
     // The check names the path and the reason it drifted; `replaced:` is install's
     // vocabulary (the plan), while check reports the comparison status.
     assert.ok(reportLines(run.stdout).some((line) => line.startsWith('  corrupt: executor.md')));
@@ -312,9 +312,9 @@ test('cli: the deferred gated root is reported and left absent without --allow-e
       ),
       run.stdout,
     );
-    assert.ok(report.some((line) => line.startsWith('root agents: created ')));
+    assert.ok(report.some((line) => line.startsWith('root roles: created ')));
     assert.equal(fs.existsSync(path.join(home, EXTENSIONS)), false, 'the gated root is never written');
-    assert.ok(fs.existsSync(path.join(home, ORCH, 'agents/orchestrator.md')));
+    assert.ok(fs.existsSync(path.join(home, ORCH, 'roles/orchestrator.md')));
 
     // The same run with the wrong authority still reports the drift on check.
     const check = runCli(checkArgs(fx, home, project), env);

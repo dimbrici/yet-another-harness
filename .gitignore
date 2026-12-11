@@ -2,3 +2,4 @@ dist/
 .yeah-framework.json
 node_modules/
 *.tgz
+__pycache__/

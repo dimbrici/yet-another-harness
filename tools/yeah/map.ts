@@ -12,14 +12,8 @@ export type OwnedBase = 'frameworkHome' | 'home';
 
 // A selection is one source location and the rule that picks files out of it.
 // `relInRoot` of a picked file is its path relative to `from`, so a file listed
-// by name lands at the root's top level. `into` keeps the source subdirectory
-// name in the destination, which the table needs when a source directory installs
-// under its own name (`framework/workflows/templates/**` -> `workflows/templates/**`).
-export type Selection = { into?: string } & (
-  | { from: string; depth: 'recursive' }
-  | { from: string; depth: 'top'; extensions: string[] }
-  | { from: string; files: string[] }
-);
+// by name lands at the root's top level.
+export type Selection = { from: string; depth: 'recursive' } | { from: string; files: string[] };
 
 export type OwnedRoot = {
   id: string;
@@ -54,26 +48,17 @@ export const FRAMEWORK_HOME_REL = '.pi/agent/orch/framework';
 
 export const OWNED_ROOTS: OwnedRoot[] = [
   {
-    id: 'agents',
+    id: 'roles',
     base: 'frameworkHome',
-    destRel: '.planning/orch/agents',
+    destRel: '.planning/orch/roles',
     selections: [
       {
         // The routing file is space-owned: seed-only, never replaced with the
         // root. It is skipped here because it is declared once, in SEEDED_FILES.
-        from: 'framework/agents',
+        from: 'framework/roles',
         depth: 'recursive',
       },
-      { from: 'framework/helpers', files: ['start-agent.sh', 'routing_lookup.py'] },
-    ],
-  },
-  {
-    id: 'workflows',
-    base: 'frameworkHome',
-    destRel: '.planning/orch/workflows',
-    selections: [
-      { from: 'framework/workflows', depth: 'top', extensions: ['.md'] },
-      { from: 'framework/workflows/templates', depth: 'recursive', into: 'templates' },
+      { from: 'framework/helpers', files: ['start-agent.sh', 'routing_lookup.py', 'resolve_skills.py'] },
     ],
   },
   {
@@ -108,19 +93,15 @@ export const OWNED_FILES: OwnedFile[] = [
   },
 ];
 
-export const SEEDED_FILES: SeedFile[] = [
-  {
-    id: 'routing',
-    source: 'framework/agents/orchestrator-routing.yaml',
-    destRel: '.planning/orch/agents/orchestrator-routing.yaml',
-  },
-];
+export const ROUTING_SEED: SeedFile = {
+  id: 'routing',
+  source: 'framework/roles/models.yaml',
+  destRel: '.planning/orch/roles/models.yaml',
+};
+
+export const SEEDED_FILES: SeedFile[] = [ROUTING_SEED];
 
 export const EXCLUDED_SOURCES: ExcludedSource[] = [
-  {
-    source: 'framework/workflows/legacy',
-    reason: 'legacy historical template; installed to .planning/workflow/ by hand, never replaced',
-  },
   { source: 'docs', reason: 'supporting documentation, excluded from the runtime payload' },
   { source: 'README.md', reason: 'repository entry point, excluded from the runtime payload' },
 ];
@@ -222,14 +203,13 @@ function pickFromSelection(
   seedSources: Set<string>,
 ): Picked[] {
   const fromAbs = path.join(repoRoot, selection.from);
-  const at = (rel: string): string => (selection.into === undefined ? rel : `${selection.into}/${rel}`);
   if ('files' in selection) {
     return selection.files.map((name) => {
       const sourcePath = `${selection.from}/${name}`;
       if (!fs.existsSync(path.join(repoRoot, sourcePath))) {
         throw new YeahError('fetch', `payload incomplete: ${sourcePath} is missing from the fetched ref`);
       }
-      return { sourcePath, relInRoot: at(name) };
+      return { sourcePath, relInRoot: name };
     });
   }
   if (!fs.existsSync(fromAbs)) {
@@ -242,11 +222,7 @@ function pickFromSelection(
     if (isExcluded(sourcePath, excluded)) continue;
     // A seed is declared once, in SEEDED_FILES, and is never part of a replaced root.
     if (seedSources.has(sourcePath)) continue;
-    if (selection.depth === 'top') {
-      if (entry.rel.includes('/')) continue;
-      if (!selection.extensions.some((ext) => entry.rel.endsWith(ext))) continue;
-    }
-    picked.push({ sourcePath, relInRoot: at(entry.rel) });
+    picked.push({ sourcePath, relInRoot: entry.rel });
   }
   picked.sort((a, b) => a.relInRoot.localeCompare(b.relInRoot));
   return picked;

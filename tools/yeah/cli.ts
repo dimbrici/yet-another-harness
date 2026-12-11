@@ -22,9 +22,26 @@ import {
   type CheckIdentity,
 } from './inspect.ts';
 import { formatCheck, planApply, listLimit } from './plan.ts';
-import { repoExitCode, runCheck, runDiff, runInit, type RepoContext } from './repo.ts';
+import {
+  INSTALLED_FRAMEWORK_MARKER,
+  readInstalledShortSha,
+  repoExitCode,
+  runCheck,
+  runDiff,
+  runInit,
+  type RepoContext,
+} from './repo.ts';
 import { materialize, resolveRef, shortShaOf } from './source.ts';
-import { EXIT_CODES, YeahError, exitCodeFor, isEntryPoint, removeTree, run } from './util.ts';
+import { parseTargetVersion, runUpgrade, type ReleaseVersion } from './upgrade.ts';
+import {
+  EXIT_CODES,
+  YeahError,
+  exitCodeFor,
+  isEntryPoint,
+  removeTree,
+  run,
+  type ErrorKind,
+} from './util.ts';
 
 export const PACKAGE_NAME = '@dimbrici/yeah';
 
@@ -62,10 +79,9 @@ export function defaultFramework(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 // `install` and machine-home `check` reach a git remote; `init`, repo `check` and
-// `diff` work on one consumer repository from a local framework checkout.
-type Verbs = 'install' | 'check' | 'init' | 'diff';
-
-const REPO_VERBS: Verbs[] = ['init', 'diff'];
+// `diff` work on one consumer repository from a local framework checkout;
+// `upgrade` updates a globally installed `@dimbrici/yeah` CLI in place.
+type Verbs = 'install' | 'check' | 'init' | 'diff' | 'upgrade';
 
 type Options = {
   verb: Verbs;
@@ -80,6 +96,8 @@ type Options = {
   keepOldCopies: boolean;
   dryRun: boolean;
   overwrite: boolean;
+  to: ReleaseVersion | null;
+  force: boolean;
   fault: string | null;
   help: boolean;
   version: boolean;
@@ -96,6 +114,7 @@ export function usage(): string[] {
     '               [--dry-run] [--overwrite]',
     '  yeah check   [--project <dir>] [--framework <checkout>]   repo mode',
     '  yeah diff    [--project <dir>] [--framework <checkout>] [--ref <ref>]   repo mode',
+    '  yeah upgrade [--to <version>] [--dry-run] [--force]',
     '  yeah --help',
     '  yeah --version',
     '',
@@ -116,9 +135,11 @@ export function usage(): string[] {
     '  --framework <dir>       local framework checkout repo verbs read (default: the',
     '                          checkout this CLI runs from). Repo verbs never use a',
     '                          network remote.',
-    '  --dry-run               repo verbs: print the complete plan and write nothing',
+    '  --dry-run               init, diff, upgrade: print the plan and write nothing',
     '  --overwrite             repo verbs: allow overwriting colliding files. The',
     '                          routing file stays seed-only even with this flag.',
+    '  --to <version>          upgrade: install a specific release version (e.g. 0.2.0 or v0.2.0)',
+    '  --force                 upgrade: reinstall even if already on the target version',
     '  --allow-extensions-root write the gated extensions root (Gate 1, QP-009 / T248).',
     '                          Without this the root is inspected and deferred;',
     '                          install never touches it and check still reports its drift.',
@@ -148,51 +169,76 @@ function takeValue(args: string[], index: number, flag: string): string {
   return value;
 }
 
-export function parseArgs(argv: string[]): Options {
-  if (argv.length === 0) throw new YeahError('usage', 'no verb given');
-  const first = argv[0];
-  if (first === '--help' || first === '-h' || first === 'help' || first === '--version' || first === '-V') {
-    return {
-      verb: 'check',
-      remote: '',
-      remoteOrigin: null,
-      ref: 'main',
-      home: os.homedir(),
-      project: process.cwd(),
-      // Help and version never read the framework, so they must not resolve it:
-      // a missing package.json here must not make them throw.
-      frameworkRepo: '',
-      identity: 'current-ref',
-      allowExtensionsRoot: false,
-      keepOldCopies: false,
-      dryRun: false,
-      overwrite: false,
-      fault: null,
-      help: true,
-      version: first === '--version' || first === '-V',
-    };
-  }
-  if (first !== 'install' && first !== 'check' && first !== 'init' && first !== 'diff') {
-    throw new YeahError('usage', `unknown verb ${JSON.stringify(first)}; expected install, check, init or diff`);
-  }
-
-  const options: Options = {
-    verb: first,
+function defaultOptions(verb: Verbs, overrides: Partial<Options> = {}): Options {
+  return {
+    verb,
     remote: '',
     remoteOrigin: null,
     ref: 'main',
     home: os.homedir(),
     project: process.cwd(),
-    frameworkRepo: defaultFramework(),
+    frameworkRepo: '',
     identity: null as unknown as CheckIdentity,
     allowExtensionsRoot: false,
     keepOldCopies: false,
     dryRun: false,
     overwrite: false,
+    to: null,
+    force: false,
     fault: null,
     help: false,
     version: false,
+    ...overrides,
   };
+}
+
+function parseUpgradeArgs(args: string[]): Options {
+  const options = defaultOptions('upgrade');
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    switch (arg) {
+      case '--to':
+        options.to = parseTargetVersion(takeValue(args, i, arg));
+        i += 1;
+        break;
+      case '--dry-run':
+        options.dryRun = true;
+        break;
+      case '--force':
+        options.force = true;
+        break;
+      case '--help':
+      case '-h':
+        options.help = true;
+        break;
+      default:
+        throw new YeahError('usage', `unknown option ${JSON.stringify(arg)} for upgrade`);
+    }
+  }
+  return options;
+}
+
+export function parseArgs(argv: string[]): Options {
+  if (argv.length === 0) throw new YeahError('usage', 'no verb given');
+  const first = argv[0];
+  if (first === '--help' || first === '-h' || first === 'help' || first === '--version' || first === '-V') {
+    // Help and version never read the framework, so they must not resolve it:
+    // a missing package.json here must not make them throw.
+    return defaultOptions('check', {
+      identity: 'current-ref',
+      help: true,
+      version: first === '--version' || first === '-V',
+    });
+  }
+  if (first === 'upgrade') return parseUpgradeArgs(argv.slice(1));
+  if (first !== 'install' && first !== 'check' && first !== 'init' && first !== 'diff') {
+    throw new YeahError(
+      'usage',
+      `unknown verb ${JSON.stringify(first)}; expected install, check, init, diff or upgrade`,
+    );
+  }
+
+  const options = defaultOptions(first, { frameworkRepo: defaultFramework() });
 
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -327,11 +373,10 @@ export function versionString(): string {
     const version = readPackageJson(root).version ?? '0.0.0';
     let sha = 'unknown';
     try {
-      const stamp = path.join(root, '.yeah-framework.json');
-      if (fs.existsSync(stamp)) {
-        const parsed = JSON.parse(fs.readFileSync(stamp, 'utf8')) as { shortSha?: unknown };
-        if (typeof parsed.shortSha === 'string') sha = parsed.shortSha;
-      } else if (isGitCheckout(root)) {
+      const installedSha = readInstalledShortSha(root);
+      if (installedSha !== null) {
+        sha = installedSha;
+      } else if (!fs.existsSync(path.join(root, INSTALLED_FRAMEWORK_MARKER)) && isGitCheckout(root)) {
         const result = run('git', ['-C', root, 'rev-parse', 'HEAD']);
         if (result.code === 0 && result.stdout.trim() !== '') sha = shortShaOf(result.stdout.trim());
       }
@@ -365,6 +410,13 @@ function repoContext(options: Options): RepoContext {
   };
 }
 
+function reportError(error: unknown): ErrorKind {
+  const kind: ErrorKind = error instanceof YeahError ? error.kind : 'internal';
+  const message = error instanceof Error ? error.message : String(error);
+  print([`error (${kind}): ${message}`]);
+  return kind;
+}
+
 // Repo mode runs before any machine-home prerequisite: it needs git and node, but
 // never a launcher directory or a remote (§R4, R9).
 function runRepoVerb(options: Options): number {
@@ -374,10 +426,24 @@ function runRepoVerb(options: Options): number {
     if (options.verb === 'diff') return runDiff(context).exitCode;
     return runCheck(context).exitCode;
   } catch (error) {
-    const kind = error instanceof YeahError ? error.kind : 'internal';
-    const message = error instanceof Error ? error.message : String(error);
-    print([`error (${kind}): ${message}`]);
+    reportError(error);
     return repoExitCode(error);
+  }
+}
+
+async function runUpgradeVerb(options: Options): Promise<number> {
+  try {
+    const result = await runUpgrade({
+      packageRoot: packageRoot(),
+      packageName: PACKAGE_NAME,
+      target: options.to === null ? { kind: 'latest' } : { kind: 'tag', release: options.to },
+      dryRun: options.dryRun,
+      force: options.force,
+      sink: (line) => process.stdout.write(`${line}\n`),
+    });
+    return result.exitCode;
+  } catch (error) {
+    return exitCodeFor(reportError(error));
   }
 }
 
@@ -385,7 +451,7 @@ function stagingDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'yeah-stage-'));
 }
 
-export function main(argv: string[]): number {
+export async function main(argv: string[]): Promise<number> {
   let options: Options;
   try {
     options = parseArgs(argv);
@@ -407,6 +473,8 @@ export function main(argv: string[]): number {
     print(usage());
     return 0;
   }
+
+  if (options.verb === 'upgrade') return runUpgradeVerb(options);
 
   // Repo mode: `init`/`diff` always; `check` when no --identity was given, which
   // is what makes repo `check` and machine-home `check` two distinguishable runs.
@@ -540,15 +608,12 @@ export function main(argv: string[]): number {
     print(reportLines);
     return 0;
   } catch (error) {
-    const kind = error instanceof YeahError ? error.kind : 'internal';
-    const message = error instanceof Error ? error.message : String(error);
-    print([`error (${kind}): ${message}`]);
-    return exitCodeFor(kind);
+    return exitCodeFor(reportError(error));
   } finally {
     removeTree(stage);
   }
 }
 
 if (isEntryPoint(import.meta.main, import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 }

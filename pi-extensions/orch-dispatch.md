@@ -1,18 +1,21 @@
 # `orch-dispatch.ts` — Orchestrator dispatch tools
 
-One extension, three tools (`orch_dispatch`, `orch_status`, `orch_stop`), for starting
-a worker on the model its **role** is assigned, watching it, and retiring it.
+One extension, four tools (`orch_dispatch`, `orch_status`, `orch_stop`, `orch_sweep`), for starting
+a worker on the model and skills its **role** is assigned, watching it, retiring it, and keeping
+the workspace clean.
 
 Files that make up this extension:
 
 ```mermaid
 graph TD
-  E["orch-dispatch.ts<br/><i>the three tools + the guards</i>"]
+  E["orch-dispatch.ts<br/><i>the four tools + the guards</i>"]
   E --> RS["lib/relay-script.mjs<br/>renders the relay script<br/>+ briefMismatch()"]
+  E --> HY["lib/orch-hygiene.mjs<br/>naming, protected panes<br/>+ four-level sweep planner"]
+  RS -.->|"the relay runs it each check"| ST["lib/session-turn.mjs<br/>turn end + final message<br/>from the worker's pi session"]
   E --> OH["lib/orch-home.mjs<br/><i>where lane state lives</i>"]
   E --> RI["lib/run-identity.mjs<br/>herdrBin / whoami / listAgents"]
   RS -.->|"the relay sources it at run time"| RL[".planning/orch/relay-lib.sh<br/><i>in the orchestrated repo</i>"]
-  E -.->|"reads via python3"| RO[".planning/orch/agents/orchestrator-routing.yaml<br/>.planning/orch/agents/routing_lookup.py"]
+  E -.->|"reads via python3"| RO[".planning/orch/roles/models.yaml<br/>.planning/orch/roles/routing_lookup.py<br/>.planning/orch/roles/resolve_skills.py"]
   RL -.->|"files / delivers"| IB["lib/orch-events.mjs<br/>relay inbox"]
   IB -.-> RIW["relay-inbox.ts<br/><i>delivers events to the Orchestrator</i>"]
   E --> RND["lib/run-store.mjs<br/>lib/run-relay.mjs<br/><i>run_command run folders</i>"]
@@ -39,14 +42,14 @@ session** to confirm what really happened. There is no default role and no fallb
 provider: an unassigned role is an error.
 
 It also collapses the rest of the hand-run dance: create the tab, refuse to clobber a
-live agent, submit the brief, arm a watch-only relay gated on a freshness stamp, and
+live agent, submit the brief, arm a watch-only relay that settles on the worker's marked final message, and
 confirm the agent actually started a turn.
 
 ---
 
 ## Guard: Orchestrator-only
 
-All three tools are **registered in every session but refuse to run outside the
+All four tools are **registered in every session but refuse to run outside the
 Orchestrator**, because the Orchestrator is the sole control plane and a worker must
 not dispatch workers.
 
@@ -129,7 +132,7 @@ Give **either** `pane` **or** `tabLabel`.
 flowchart TD
   A["execute()"] --> G{"orchestratorOnly()<br/>name matches the orchestrator pattern?"}
   G -- no --> GR["REFUSE<br/><i>worker must not dispatch workers</i>"]
-  G -- yes --> R["routeFor(cwd, role)<br/>python3 routing_lookup.py<br/>reads orchestrator-routing.yaml"]
+  G -- yes --> R["routeFor + skillsFor(cwd, role)<br/>python3 routing_lookup.py + resolve_skills.py<br/>reads models.yaml + role card"]
   R --> RQ{"routing + lookup<br/>files exist?"}
   RQ -- no --> GR2["THROW<br/>routing file not found"]
   RQ -- yes --> P{"assertProviderReady<br/>pi auth check --provider"}
@@ -142,7 +145,7 @@ flowchart TD
   W -- no --> PA["pane given?<br/>else herdr tab create<br/>--cwd --label"]
   PA --> X{"agent name<br/>already exists?"}
   X -- yes --> GR6["REFUSE<br/><i>will not replace it</i>"]
-  X -- no --> S["herdr agent start<br/>--kind pi --pane<br/>-- --model provider/model<br/>--thinking level"]
+  X -- no --> S["herdr agent start<br/>--kind pi --pane<br/>-- --model provider/model<br/>--thinking level --skill ..."]
   S --> ARM["<b>arm relay BEFORE submitting</b><br/>stamp .armed, write watch.sh, chmod 755"]
   ARM --> RD["waitReady()<br/>herdr agent wait --until idle"]
   RD --> SL["sleep 3 s<br/><i>a fresh agent answers idle while attaching</i>"]
@@ -158,8 +161,8 @@ flowchart TD
 
 ### Key ordering decisions
 
-- **Arm before submit.** The `.armed` stamp must predate the report, or the relay's
-  freshness gate would never let it settle.
+- **Arm before submit.** The arm time is what makes turns that end after it belong to
+  this dispatch, so the relay must be armed before the brief goes in.
 - **Sleep 3 s before the first prompt.** A freshly started pi agent reports `idle`
   while it is still attaching, and a prompt in that window is **silently dropped**
   (observed on every dispatch of the 2026-10-01 wave).
@@ -186,7 +189,7 @@ dispatched t179_architect  role=architect
   ready before   : yes
   state after    : working
   relay          : /tmp/orch/alpha/relay/T179-COMPILE-watch.sh
-  report gate    : /tmp/orch/alpha/reports/T179.md must contain "SPECS_COMPILED" and be newer than ...
+  settle gate    : the worker's final message must start with "SPECS_COMPILED"
 ```
 
 Two warnings can be appended:
@@ -215,13 +218,16 @@ the point of reading the model back at all. Never a prefix, never a substring.
 | Refusal | Cause |
 | --- | --- |
 | `the orch_* tools are Orchestrator-only` | session name does not match the pattern |
-| `routing file not found` / `routing lookup not found` | `.planning/orch/agents/` incomplete |
+| `agent name '...' must follow <task>_<role>` | `agent` does not follow `<task>_<role>` |
+| `tabLabel ... must follow '<task> - <description>'` | `tabLabel` does not follow `<task> - <description>` |
+| `routing file not found` / `routing lookup not found` / `skill resolver not found` | `.planning/orch/roles/` incomplete |
 | `provider '<p>' is not ready` | `pi auth check` did not say `ready`. **No substitution is made.** |
 | `brief not found` | bad `briefPath` |
 | `brief is N bytes (limit 100000)` | prompt the agent with the path instead |
 | `the brief ... does not literally contain reportPath ... and marker` | P1 single-sourcing check |
 | `relayTask ... still has a live watcher` | pick a unique `relayTask` |
 | `an agent named 'x' already exists` | stop it first, or pick another name |
+| `could not confirm that no agent named 'x' exists` | herdr did not answer `agent get` (timeout or error); check herdr, then dispatch again |
 | `give either pane ... or tabLabel` | neither supplied |
 | `the loaded orch_dispatch predates the brief cross-check` | session predates the change: run `/reload` |
 
@@ -230,21 +236,75 @@ the point of reading the model back at all. Never a prefix, never a substring.
 ## The relay it arms
 
 The relay is a **plain watch-only bash script** — not a model, no tokens. It watches
-ONE agent and reports a fact. It never edits the board, never judges an outcome, and
-never re-submits the brief.
+ONE agent and reports a fact. It never edits the `tsk` board (each event carries `TSK_ID`
+and `ORCHESTRATOR_ACTION=update-tsk-board`, and the Orchestrator applies the status change
+after reading the report and judging the outcome), never judges an outcome, and never
+re-submits the brief — re-arming a relay must never re-send the brief into the agent composer.
+
+Relays are written fresh to `$ORCH_RELAY_DIR/<TASK>-watch.sh` (by default
+`/tmp/orch/<repo>/relay/`), never derived from another relay, and never edited while
+running because bash reads scripts incrementally. Shared relay helpers live in
+`.planning/orch/relay-lib.sh` (`relay_log`, `relay_state`, `relay_is_gone`,
+`relay_blocked_label`, `relay_target`, `relay_fire`, `relay_fire_status`, `relay_settle`,
+`relay_emit_event`), and `.planning/orch/relay-template.sh` is the starting point for a
+new relay. The library derives the repo root from its own location and names no project.
+This extension is loaded globally, not per repo, so the path convention in
+`lib/orch-home.mjs` and its shell mirror in `relay-lib.sh` must stay in step.
+
+### The turn end is the completion signal
+
+A worker's **final message is its report**, the way a subagent's final
+message is its result. The relay reads it out of the worker's own pi session file
+(`agent_session.value` from herdr) with `lib/session-turn.mjs`, so completion no longer
+depends on the worker remembering to write a file at an agreed path. pi always writes
+the session file, so a turn end cannot be skipped or land in the wrong folder.
+
+A turn has ended when the **newest message entry** is an assistant message whose
+`stopReason` is not `toolUse` (`stop`, `error`, `aborted`), written after the relay was
+armed. A pending tool call, a tool result, or an unanswered prompt is a turn in
+progress; non-message entries (`custom`, `compaction`, `model_change`, …) never decide.
+The relay acts on the first look: it checks only while herdr says idle or done. The final
+message is saved to `<relay dir>/<relayTask>-turns/<relayTask>-turn-<entry id>.md`
+and labelled:
+
+- marker present → `settled` (the saved message is `ARTIFACT_OR_REPORT`), exit;
+- marker absent → `turn_ended` with `EXPECTED_MARKER='<marker>' NOT_FOUND` and an
+  excerpt, and the relay **keeps watching**: the worker asked something, stopped early,
+  or wrote a different marker. Each later turn end earns its own event, never twice.
+
+A report file is never read by the relay: only a turn end settles the lane.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Watching: armed, stamp written
-  Watching --> Settled: report exists, marker seen, newer than stamp, state not working
+  Watching --> Settled: turn end with marker
+  Watching --> TurnEnded: turn end without marker
   Watching --> Gone: state gone, 3 confirmed reads
   Watching --> Blocked: state blocked
-  Watching --> IdleNoDelivery: idle/done past IDLE_GRACE_SECONDS
+  Watching --> IdleNoDelivery: idle/done past IDLE_GRACE_SECONDS, nothing reported
+  TurnEnded --> Watching: event emitted
   Blocked --> Watching: state becomes working
   IdleNoDelivery --> Watching: state becomes working
   Settled --> [*]: event emitted, exit 0
   Gone --> [*]: event emitted, exit 0
 ```
+
+### Waiting is bounded
+
+Between checks the relay blocks in `herdr agent wait --until <states that would change
+something>` instead of sleeping, so it reacts as soon as herdr sees a change. Every
+wait carries `--timeout RELAY_WAIT_MS`: with nothing happening it still ticks every
+20 s like the old poll, which is where gone detection and the idle watchdog run. A wait
+that outlives `RELAY_WAIT_CAP_SECONDS` is killed, and a wait that fails for any reason
+but its timeout backs off `RELAY_POLL_SECONDS`, so a hung or failing herdr can neither
+stall the relay nor make it spin. The longest gap between two checks is about 30 s.
+Every other herdr call the relay makes, including the `agent get` reads inside
+`relay-lib.sh`, is killed after `RELAY_HERDR_CAP_SECONDS` (default 15) and counts as a
+failed read.
+
+A turn end settles only when the first non-empty line of the final message starts with
+the marker. The worker's excerpt and the expected marker are single-quoted on the event
+line, so text from the worker cannot pose as another field.
 
 Each event is **written to the relay inbox first** (durable, survives the Orchestrator
 not listening yet); only if that write fails does it fall back to the older text
@@ -252,12 +312,15 @@ prompt. Exactly one of the two paths runs, so an event is never delivered twice.
 
 | Status | Meaning |
 | --- | --- |
-| `settled` | Report present, marker seen, newer than the arm stamp. Earns a **board update**. |
+| `settled` | Final message starts with the marker. Earns a **board update**. |
+| `turn_ended` | Turn ended without the marker. Carries the saved final message, `STOP=`, `EXPECTED_MARKER='…' NOT_FOUND` and an excerpt. Keeps watching. |
 | `gone` | Agent left the herdr registry (3 confirmed reads). Asks only to be **looked at**. |
 | `provider_error` | Agent is `blocked`; the in-agent provider-error hook makes it visible. |
-| `idle_no_delivery` | Continuously idle/done past the grace period without the gate tripping. Names what is missing (`report-missing` vs `marker-missing`). One event per gap. |
+| `idle_no_delivery` | Continuously idle/done past the grace period with no turn end reported (e.g. the session file was unreadable). Carries `MISSING=turn-end`. One event per gap. |
 
-Tunables: `RELAY_POLL_SECONDS` (default 20), `IDLE_GRACE_SECONDS` (default 180).
+Tunables: `RELAY_WAIT_MS` (default 20000), `RELAY_WAIT_CAP_SECONDS` (default wait + 10),
+`RELAY_HERDR_CAP_SECONDS` (default 15),
+`RELAY_POLL_SECONDS` (back-off, default 20), `IDLE_GRACE_SECONDS` (default 180).
 
 `ORCHESTRATOR_ACTION` is derived from the status and **never** from what the sender
 wrote: only `settled` earns `update-tsk-board`; everything else is `inspect-agent`.
@@ -273,16 +336,23 @@ settled, and a settled worker is often already gone from the registry.
 
 ## Tool 2 — `orch_status`
 
-> Read workers' live state, model, and report/relay status.
+> Read workers' live state, model, relay status, and the last turn each one ended.
 
 | Parameter | Required | Description |
 | --- | --- | --- |
 | `agents` | ✅ | Agent names to inspect. |
 
 Nothing is cached: state and model come from Herdr and from each agent's own pi
-session file. Per agent it reports `exists`, `state`, `pane`, `cwd`, `model`, and — if
+session file. Per agent it reports `exists` (`true`, `false`, or `"unknown"` with a
+`lookupError` when herdr did not answer), `state`, `pane`, `cwd`, `model`, and — if
 a relay was armed for it — the relay `script`/`task`/`alive`, plus
-`report { path, present, markerSeen, newerThanStamp, mtime }`.
+`lastTurn { file, status, savedAt, excerpt }`: the newest final message the relay saved
+for that task (`file` under the relay's turns folder), `status` (`settled` when its first
+non-empty line starts with the marker, else `turn_ended`, the same rule the relay uses),
+`savedAt` (the file's ISO mtime), and `excerpt` (first 200 characters, whitespace
+collapsed). `lastTurn` is `null` when no turn has been saved yet.
+
+The text line reads `name: state=… model=… last turn=<status> at <savedAt>|none relay=…`.
 
 Use it instead of several `herdr agent get` calls. Treat `idle`/`done` as completion;
 a relay event is only a **trigger to go and look**.
@@ -292,18 +362,41 @@ a relay event is only a **trigger to go and look**.
 ## Tool 3 — `orch_stop`
 
 > Retire workers: send `/quit` through the pane, wait until the agent is actually
-> GONE, then close the pane.
+> GONE, close the pane (skipping labelled layout panes such as `tsk` or `Sidebar`),
+> and close the tab once its last pane is gone.
 
 | Parameter | Required | Default | Description |
 | --- | --- | --- | --- |
 | `agents` | ✅ | — | Agent names to retire. |
-| `closePane` | — | `true` | Close the pane after the agent is gone. |
+| `closePane` | — | `true` | Close the pane after the agent is gone (never closes labelled layout panes). |
+| `closeTab` | — | `true` | Close the tab when closing the pane leaves it empty. |
 | `timeoutMs` | — | `60000` | Milliseconds to wait for each agent to disappear. |
 
 It **verifies disappearance instead of assuming the quit worked**: `/quit` via
 `herdr pane run`, then poll `herdr agent get` every `1500 ms` until gone or timed out.
-Only then is the pane closed. Outcomes: `already gone`, `gone`, `STILL PRESENT after
-timeout`, plus `paneClosed` / `paneCloseError`.
+Only then is the pane closed (if unlabelled) and its tab closed if zero panes remain.
+Outcomes: `already gone`, `gone`, `STILL PRESENT after timeout`, `UNKNOWN, not stopped`
+(herdr did not answer the first `agent get`), plus `paneClosed` /
+`paneProtected` / `paneCloseError` and `tabClosed` / `tabId` / `tabCloseError`. Only herdr's own `agent_not_found` counts as
+gone: a read that timed out or failed never does.
+
+---
+
+## Tool 4 — `orch_sweep`
+
+> Run the four-level workspace hygiene sweep across this workspace and repository.
+
+| Parameter | Required | Default | Description |
+| --- | --- | --- | --- |
+| `dryRun` | — | `false` | Report all four levels without killing relays, closing tabs, or pruning worktrees. |
+
+Covers all four cleanup levels while staying strictly inside the current workspace and
+leaving labelled human layout panes untouched:
+
+1. **Stale relays:** kills live relay watchers whose watched agent is no longer in Herdr's registry (prevents false completion events). If `herdr agent list` does not answer, this level is skipped and the result says so: no answer is not proof that every agent is gone.
+2. **Empty tabs:** closes empty tabs in the current workspace, excluding the Orchestrator's own tab and any tab containing a labelled layout pane.
+3. **Untracked worktree files:** lists untracked files (such as stranded evidence reports) in linked worktrees so the Orchestrator can collect them explicitly before disposal; never deletes them.
+4. **Prunable worktrees:** runs `git worktree prune` when linked worktree directories are already gone.
 
 ---
 
@@ -332,11 +425,12 @@ sequenceDiagram
   D->>H: agent prompt <brief>
   D->>H: read session file → model + state
   D-->>O: dispatched … model ok / MISMATCH, turnStarted
-  loop every RELAY_POLL_SECONDS
-    R->>H: agent get <worker>
+  loop bounded herdr agent wait (≤ RELAY_WAIT_MS)
+    R->>H: agent wait <worker> --until …
   end
-  W->>W: write report
-  R->>I: file RELAY_EVENT (settled)
+  W->>W: end turn with final message (= report)
+  R->>R: session-turn.mjs: turn end? save final message
+  R->>I: file RELAY_EVENT (settled / turn_ended)
   I-->>O: deliver event
   O->>D: orch_status  (verify, don't trust)
   O->>D: orch_stop    (retire)
@@ -352,7 +446,10 @@ sequenceDiagram
 | `ORCH_RELAY_DIR` | `$ORCH_HOME/relay` | Relay scripts + stamps + logs. |
 | `ORCH_EVENTS_DIR` | `$ORCH_HOME/relay-inbox` | Relay inbox root. |
 | `RUN_COMMAND_RUNS_DIR` | `$ORCH_HOME/runs/run-command` | run_command run folders. |
-| `RELAY_POLL_SECONDS` | `20` | Relay poll interval. |
+| `RELAY_WAIT_MS` | `20000` | herdr wait timeout: the relay's idle tick. |
+| `RELAY_WAIT_CAP_SECONDS` | wait + 10 | Hard cap: a herdr wait older than this is killed. |
+| `RELAY_HERDR_CAP_SECONDS` | `15` | Hard cap on every other herdr call the relay makes. |
+| `RELAY_POLL_SECONDS` | `20` | Back-off after a failed wait; tick while the agent is gone. |
 | `IDLE_GRACE_SECONDS` | `180` | Idle-without-delivery grace period. |
 | `ORCH_TARGET` | *discovered* | Pin the control-plane agent to wake. |
 | `.planning/orch/orch-home` | — | One-line pin file naming this repo's state root. |
@@ -365,6 +462,7 @@ Compile-time constants in `orch-dispatch.ts`:
 | `DEFAULT_CONFIRM_MS` | `25_000` | Turn + model confirmation window. |
 | `DEFAULT_STOP_MS` | `60_000` | Stop timeout. |
 | `POLL_MS` | `1_500` | Stop polling interval. |
+| `DEFAULT_EXEC_MS` | `60_000` | Timeout on every command the extension runs (herdr included). |
 | `SESSION_SCAN_BYTES` | `262_144` | Head of the session file scanned for the model id. |
 | `ORCHESTRATOR_NAME_RE` | `^orchestrator(-[a-z0-9]+)*$` | Who may use these tools. |
 

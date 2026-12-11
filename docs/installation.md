@@ -1,6 +1,6 @@
 # Installing yeah
 
-`yeah` is the CLI that installs the framework's owned files into a repository (`init`, `check`, `diff`).
+`yeah` is the CLI that installs the framework's owned files into a repository (`init`, `check`, `diff`) and updates itself (`upgrade`).
 Its package name is `@dimbrici/yeah`, and it ships as a tarball attached to each GitHub Release.
 It is not on the npm registry.
 For how a release is made, see [releasing.md](releasing.md).
@@ -35,7 +35,22 @@ The output is `<version> (<shortSha>)`: the package version and the commit the f
 
 ## Upgrade and uninstall
 
-Upgrade by rerunning the install command.
+Upgrade a globally installed `yeah` to the latest release:
+
+```bash
+yeah upgrade
+```
+
+Other upgrade options:
+
+- Preview without installing: `yeah upgrade --dry-run`
+- Install a specific release: `yeah upgrade --to v<x.y.z>` (or `--to <x.y.z>`)
+- Reinstall the current version: `yeah upgrade --force`
+
+`yeah upgrade` checks the latest GitHub Release redirect, delegates the in-place install to `npm i -g` in the prefix where `yeah` is installed, and verifies the resulting version.
+Upgrading the CLI updates the global package and its bundled framework payload; to update a repository's `.planning/orch/` files, run `yeah diff` and `yeah init` inside that repository.
+If you are upgrading from a release before `yeah upgrade` existed (or from a broken install), rerun the `npm i -g` install command above.
+
 Uninstall with:
 
 ```bash
@@ -110,14 +125,14 @@ Nothing is renamed yet, and no file in the repository changes because of it.
 | `package-lock.json` (carries the package name twice; regenerate with `npm install` after renaming the package) | keep | change | change |
 | `PACKAGE_NAME` in `tools/yeah/cli.ts` | keep | change | change |
 | `bin` name `yeah` in `package.json` | keep | keep | change |
-| Stable asset `yeah.tgz`: `STABLE_NAME` in `.github/scripts/pack-tarball.sh`, used literally in `.github/workflows/release.yml` and `.github/workflows/checks.yml`; changes only if you decide to rename the CLI asset, and then edit those three files and every install URL | optional | optional | optional |
+| Stable asset `yeah.tgz`: `STABLE_NAME` in `.github/scripts/pack-tarball.sh`, `STABLE_ASSET_NAME` in `tools/yeah/upgrade.ts`, used literally in `.github/workflows/release.yml` and `.github/workflows/checks.yml`; changes only if you decide to rename the CLI asset, and then edit those four files and every install URL | optional | optional | optional |
 | Versioned asset `dimbrici-yeah-<v>.tgz`, named from the package name by npm | keep | change | change |
 | `package-name` in `release-please-config.json` | keep | change | change |
 | Install URLs in `README.md` and `docs/*` | change | change | change |
 | `@dimbrici/yeah` mentions in `README.md` (install section and placement table) and `docs/*` | keep | change | change |
 | User-visible strings in `tools/yeah/repo.ts` (installed-copy note and install guidance) | change | change | change |
-| URL assertions in `tools/yeah/test/node-floor.test.ts` and `tools/yeah/test/pack.test.ts` | change | change | change |
-| Name assertions in `tools/yeah/test/package-manifest.test.ts` and `tools/yeah/test/package-root.test.ts` | keep | change | change |
+| URL assertions in `tools/yeah/test/node-floor.test.ts`, `tools/yeah/test/pack.test.ts`, and `tools/yeah/test/upgrade.test.ts` | change | change | change |
+| Name assertions in `tools/yeah/test/package-manifest.test.ts`, `tools/yeah/test/package-root.test.ts`, and `tools/yeah/test/upgrade.test.ts` | keep | change | change |
 | Marker file `.yeah-framework.json` | optional | optional | optional |
 | Env var `YEAH_FRAMEWORK` (read in `tools/yeah/cli.ts` `defaultFramework`; also asserted in `tools/yeah/test/package-root.test.ts`) | optional | optional | change |
 | Consumer path `.planning/orch/` | keep | keep | keep |

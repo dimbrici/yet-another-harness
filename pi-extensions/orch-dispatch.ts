@@ -7,14 +7,14 @@
  * model. Every one silently came up on pi's default model instead of the routing
  * assignment, and one of them was a reviewer running the same model family as the
  * executor it was judging. Remembering is not a control. This tool reads
- * `.planning/orch/agents/orchestrator-routing.yaml` through the shared
+ * `.planning/orch/roles/models.yaml` through the shared
  * `routing_lookup.py`, verifies the provider with `pi auth check`, pins `--model`
  * explicitly, and reads the chosen model back out of the live pi session. There is
  * no default role and no fallback provider: an unassigned role is an error.
  *
  * It also collapses the rest of the hand-run dance: create the tab, refuse to
- * clobber a live agent, submit the brief, arm a watch-only relay that gates on the
- * report being newer than an arm-time stamp, and confirm the agent actually started
+ * clobber a live agent, submit the brief, arm a watch-only relay that settles on the
+ * worker's final message carrying the marker, and confirm the agent actually started
  * a turn.
  *
  * Tools are registered for every session but refuse to run outside the
@@ -35,10 +35,21 @@ import { spawn } from "node:child_process";
 // separate statement because the import-shape test pins the relayScript import line.
 import { relayScript } from "./lib/relay-script.mjs";
 import { briefMismatch } from "./lib/relay-script.mjs";
+import { readAgentGet } from "./lib/herdr-agent.mjs";
+// The marker rule lives in session-turn.mjs (classifyTurn). orch_status reads the last saved
+// turn through it, so the settle gate and the status line can never disagree.
+import { lastSavedTurn } from "./lib/session-turn.mjs";
 // Lane state (relay scripts, with their stamps and logs) is resolved per REPO rather
 // than from one project's hardcoded /tmp path. See ./lib/orch-home.mjs for the
 // convention and for how to pin a repo to a legacy directory.
 import { relayDir } from "./lib/orch-home.mjs";
+import {
+  isProtectedPane,
+  parseWorktrees,
+  planSweep,
+  validateAgentName,
+  validateTabLabel,
+} from "./lib/orch-hygiene.mjs";
 import {
   chmodSync,
   closeSync,
@@ -51,7 +62,8 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ROLES = [
   "planning",
@@ -63,9 +75,17 @@ const ROLES = [
   "research",
 ] as const;
 
-const ROUTING_RELATIVE = ".planning/orch/agents/orchestrator-routing.yaml";
-const LOOKUP_RELATIVE = ".planning/orch/agents/routing_lookup.py";
+const ROUTING_RELATIVE = ".planning/orch/roles/models.yaml";
+const LOOKUP_RELATIVE = ".planning/orch/roles/routing_lookup.py";
+const ROLES_RELATIVE = ".planning/orch/roles";
+const SKILLS_RELATIVE = ".planning/orch/skills";
+const SKILL_RESOLVER_RELATIVE = ".planning/orch/roles/resolve_skills.py";
 const RELAY_LIB_RELATIVE = ".planning/orch/relay-lib.sh";
+/**
+ * The turn-end reader the relay runs as a command. It travels in ./lib/ with this file
+ * (see the co-location requirement in orch-dispatch.md).
+ */
+const SESSION_TURN = fileURLToPath(new URL("./lib/session-turn.mjs", import.meta.url));
 
 /**
  * Only the control plane may dispatch. This is anchored rather than a substring
@@ -80,6 +100,12 @@ const MAX_BRIEF_BYTES = 100_000;
 const DEFAULT_CONFIRM_MS = 25_000;
 const DEFAULT_STOP_MS = 60_000;
 const POLL_MS = 1_500;
+/**
+ * Every command this extension runs is bounded. A herdr that stops answering would
+ * otherwise hang the tool call -- and the Orchestrator with it -- indefinitely. Callers
+ * with a longer legitimate wait pass their own timeout.
+ */
+const DEFAULT_EXEC_MS = 60_000;
 /** pi records the chosen model in the session file; it appears near the top. */
 const SESSION_SCAN_BYTES = 262_144;
 
@@ -109,7 +135,8 @@ function absolute(cwd: string, path: string): string {
 }
 
 async function sh(pi: ExtensionAPI, cmd: string, args: string[], timeout?: number): Promise<RunResult> {
-  const raw: any = await pi.exec(cmd, args, timeout ? { timeout } : undefined);
+  // A command pi kills at the timeout comes back non-zero (128 + signal), never as success.
+  const raw: any = await pi.exec(cmd, args, { timeout: timeout ?? DEFAULT_EXEC_MS });
   return {
     stdout: String(raw?.stdout ?? ""),
     stderr: String(raw?.stderr ?? ""),
@@ -148,8 +175,7 @@ async function resolveIdentity(pi: ExtensionAPI): Promise<{ name?: string; sourc
 
   const pane = process.env.HERDR_PANE_ID;
   if (pane) {
-    const result = await sh(pi, "herdr", ["agent", "list"]);
-    const agents = result.code === 0 ? asJson(result.stdout)?.result?.agents : undefined;
+    const agents = (await herdrResult(pi, ["agent", "list"]))?.agents;
     if (Array.isArray(agents)) {
       const mine = agents.find((entry: any) => entry?.pane_id === pane);
       const herdrName = typeof mine?.name === "string" ? mine.name.trim() : "";
@@ -190,10 +216,23 @@ async function orchestratorOnly(pi: ExtensionAPI): Promise<string | null> {
   return null;
 }
 
-async function agentInfo(pi: ExtensionAPI, target: string): Promise<HerdrAgent | undefined> {
-  const result = await sh(pi, "herdr", ["agent", "get", target]);
-  if (result.code !== 0) return undefined;
-  return asJson(result.stdout)?.result?.agent;
+/** Run a read-only herdr command and unwrap its `.result` JSON payload, or undefined. */
+async function herdrResult(pi: ExtensionAPI, args: string[]): Promise<any> {
+  const result = await sh(pi, "herdr", args);
+  return result.code === 0 ? asJson(result.stdout)?.result : undefined;
+}
+
+type AgentLookup =
+  | { state: "found"; agent: HerdrAgent }
+  | { state: "absent" }
+  | { state: "unknown"; detail: string };
+
+/**
+ * Ask herdr about one agent. Only herdr's own agent_not_found is "absent": a call that
+ * timed out or failed is "unknown", never proof that the agent is gone.
+ */
+async function agentLookup(pi: ExtensionAPI, target: string): Promise<AgentLookup> {
+  return readAgentGet(await sh(pi, "herdr", ["agent", "get", target]));
 }
 
 /** Read the model pi actually chose, out of the live agent's session file. */
@@ -240,6 +279,30 @@ async function routeFor(
     throw new Error(`routing lookup for '${role}' printed ${JSON.stringify(result.stdout)}`);
   }
   return { provider, model, thinking: thinking || undefined };
+}
+
+/**
+ * Resolve the SKILL.md paths bound in the role's card, or throw. No silent omission.
+ */
+async function skillsFor(pi: ExtensionAPI, cwd: string, role: string): Promise<string[]> {
+  const rolesDir = join(cwd, ROLES_RELATIVE);
+  const skillsDir = join(cwd, SKILLS_RELATIVE);
+  const resolver = join(cwd, SKILL_RESOLVER_RELATIVE);
+  if (!existsSync(resolver)) throw new Error(`skill resolver not found: ${resolver}`);
+  if (!existsSync(skillsDir)) throw new Error(`skills directory not found: ${skillsDir}`);
+
+  const result = await sh(pi, "python3", [resolver, rolesDir, skillsDir, role]);
+  if (result.code !== 0) {
+    throw new Error((result.stderr || result.stdout).trim() || `could not resolve skills for role '${role}'`);
+  }
+  const paths = result.stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (paths.length === 0) {
+    throw new Error(`skill resolver returned no skills for role '${role}'`);
+  }
+  return paths;
 }
 
 /**
@@ -293,8 +356,10 @@ async function assertProviderReady(pi: ExtensionAPI, provider: string, model: st
 }
 
 /** Index the generated relay scripts by the agent they watch, for the repo at `cwd`. */
-function relayIndex(cwd: string): Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string }> {
-  const index: Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string }> = {};
+function relayIndex(
+  cwd: string,
+): Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string; finalDir?: string }> {
+  const index: Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string; finalDir?: string }> = {};
   const dir = relayDir(cwd);
   if (!existsSync(dir)) return index;
   for (const name of readdirSync(dir)) {
@@ -318,6 +383,7 @@ function relayIndex(cwd: string): Record<string, { script: string; task?: string
       report: field("REPORT"),
       marker: field("MARKER"),
       tskId: field("TSK_ID"),
+      finalDir: field("FINAL_DIR"),
     };
   }
   return index;
@@ -345,7 +411,7 @@ async function waitReady(pi: ExtensionAPI, name: string, timeoutMs = 30_000): Pr
     "done",
     "--timeout",
     String(timeoutMs),
-  ]);
+  ], timeoutMs + 5_000); // just past herdr's own --timeout, in case herdr itself hangs
   return result.code === 0;
 }
 
@@ -362,8 +428,9 @@ async function pollTurn(
   let state = "unknown";
   let model: string | undefined;
   while (Date.now() < deadline) {
-    const info = await agentInfo(pi, name);
-    if (info) {
+    const found = await agentLookup(pi, name);
+    if (found.state === "found") {
+      const info = found.agent;
       state = info.agent_status ?? "unknown";
       model = model ?? modelFromSession(info.agent_session?.value);
       if (model && (state === "working" || state === "blocked" || state === "done")) break;
@@ -378,7 +445,7 @@ export default function (pi: ExtensionAPI) {
     name: "orch_dispatch",
     label: "Dispatch worker",
     description:
-      "Start a worker agent on the model its ROLE is assigned in .planning/orch/agents/orchestrator-routing.yaml, " +
+      "Start a worker agent on the model its ROLE is assigned in .planning/orch/roles/models.yaml, " +
       "pin that model explicitly, submit a brief file, arm a watch-only relay, and confirm the agent started a turn. " +
       "Orchestrator-only; refuses an unassigned role or an unready provider with no fallback.",
     promptSnippet: "Start a worker on its role's assigned model and arm a completion relay",
@@ -414,7 +481,14 @@ export default function (pi: ExtensionAPI) {
       if (refusal) throw new Error(refusal);
 
       const cwd = ctx.cwd;
+      const agentCheck = validateAgentName(params.agent);
+      if (!agentCheck.ok) throw new Error(`refused: ${agentCheck.reason}`);
+      if (params.tabLabel !== undefined) {
+        const tabCheck = validateTabLabel(params.tabLabel);
+        if (!tabCheck.ok) throw new Error(`refused: ${tabCheck.reason}`);
+      }
       const route = await routeFor(pi, cwd, params.role);
+      const skills = await skillsFor(pi, cwd, params.role);
       await assertProviderReady(pi, route.provider, route.model);
 
       const briefPath = absolute(cwd, params.briefPath);
@@ -500,11 +574,17 @@ export default function (pi: ExtensionAPI) {
         if (!pane) throw new Error("could not read the new tab's root pane id from herdr");
       }
 
-      const existing = await agentInfo(pi, params.agent);
-      if (existing) {
+      const existing = await agentLookup(pi, params.agent);
+      if (existing.state === "found") {
         throw new Error(
-          `an agent named '${params.agent}' already exists (state ${existing.agent_status ?? "?"}); ` +
+          `an agent named '${params.agent}' already exists (state ${existing.agent.agent_status ?? "?"}); ` +
             "refusing to replace it. Stop it first, or pick another name.",
+        );
+      }
+      if (existing.state === "unknown") {
+        throw new Error(
+          `could not confirm that no agent named '${params.agent}' exists (${existing.detail}); ` +
+            "refusing to start one that might replace it. Check herdr and dispatch again.",
         );
       }
 
@@ -523,14 +603,17 @@ export default function (pi: ExtensionAPI) {
       // Pin the level when the routing file names one; otherwise the agent inherits
       // pi's per-provider default, which differs between providers.
       if (route.thinking) startArgs.push("--thinking", route.thinking);
+      for (const skillPath of skills) startArgs.push("--skill", skillPath);
 
       await shOk(pi, "herdr", startArgs);
 
-      // Arm the relay before submitting: the stamp must predate the report, or the
-      // freshness gate would never let the relay settle.
+      // Arm the relay before submitting: the arm time is what makes turns that end
+      // after it belong to this dispatch.
       const relayRoot = relayDir(cwd);
       mkdirSync(relayRoot, { recursive: true });
       const stamp = join(relayRoot, `${params.relayTask}.armed`);
+      // Turns that end after this instant belong to this dispatch.
+      const armedAt = Date.now();
       const log = join(relayRoot, `${params.relayTask}-relay.log`);
       const scriptPath = join(relayRoot, `${params.relayTask}-watch.sh`);
       writeFileSync(stamp, "", "utf8");
@@ -545,6 +628,10 @@ export default function (pi: ExtensionAPI) {
           relayLib: join(cwd, RELAY_LIB_RELATIVE),
           stamp,
           log,
+          node: process.execPath,
+          sessionTurn: SESSION_TURN,
+          armedAt,
+          finalDir: join(relayRoot, `${params.relayTask}-turns`),
         }),
         "utf8",
       );
@@ -600,13 +687,14 @@ export default function (pi: ExtensionAPI) {
         `dispatched ${params.agent}  role=${params.role}`,
         `  assigned model : ${route.provider}/${route.model}  thinking=${route.thinking ?? "inherited"}`,
         `  session model  : ${model ?? "(not recorded yet)"}  -> ${modelOk}`,
+        `  skills         : ${skills.map((p) => basename(dirname(p))).join(", ")}`,
         `  pane           : ${pane}${tab ? `   tab=${tab}` : ""}`,
         `  brief          : ${briefPath} (${briefBytes} bytes)`,
         `  prompt         : ${promptNote ? `rejected: ${promptNote}` : "submitted"}${retried ? " (after one retry)" : ""}`,
         `  ready before   : ${ready ? "yes" : "no (timed out waiting for idle)"}`,
         `  state after    : ${state}`,
         `  relay          : ${scriptPath}`,
-        `  report gate    : ${reportPath} must contain ${JSON.stringify(params.marker)} and be newer than ${stamp}`,
+        `  settle gate    : the worker's final message must start with ${JSON.stringify(params.marker)}`,
       ];
       if (modelOk === "MISMATCH") {
         lines.push(
@@ -625,6 +713,7 @@ export default function (pi: ExtensionAPI) {
           provider: route.provider,
           assignedModel: route.model,
           assignedThinking: route.thinking ?? null,
+          skills,
           sessionModel: model ?? null,
           modelConfirmed: modelOk === "ok",
           pane,
@@ -649,9 +738,9 @@ export default function (pi: ExtensionAPI) {
     name: "orch_status",
     label: "Worker status",
     description:
-      "Read the live state, the model each worker is actually running, and its relay/report/marker status in one call. " +
+      "Read the live state, the model each worker is actually running, its relay status, and the last turn it ended (settled or turn_ended, with the saved final message) in one call. " +
       "Nothing here is cached: state and model are read from Herdr and from each agent's own pi session file.",
-    promptSnippet: "Read workers' live state, model, and report/relay status",
+    promptSnippet: "Read workers' live state, model, relay status, and last turn end",
     promptGuidelines: [
       "Use orch_status instead of several 'herdr agent get' calls when checking on dispatched workers.",
       "Trust orch_status state idle/done as completion; a relay event is only a trigger to go and look.",
@@ -673,43 +762,29 @@ export default function (pi: ExtensionAPI) {
       const lines: string[] = [];
 
       for (const name of params.agents) {
-        const info = await agentInfo(pi, name);
+        const found = await agentLookup(pi, name);
+        const info = found.state === "found" ? found.agent : undefined;
         const relay = relays[name];
         const model = modelFromSession(info?.agent_session?.value);
         const row: any = {
           agent: name,
-          exists: Boolean(info),
-          state: info?.agent_status ?? "gone",
+          // "unknown" when herdr did not answer: that is not the same as gone.
+          exists: found.state === "found" ? true : found.state === "absent" ? false : "unknown",
+          state: info?.agent_status ?? (found.state === "absent" ? "gone" : "unknown"),
+          ...(found.state === "unknown" ? { lookupError: found.detail } : {}),
           pane: info?.pane_id ?? null,
           cwd: info?.cwd ?? null,
           model: model ?? null,
           relay: relay ? { script: relay.script, task: relay.task, alive: await relayAlive(pi, relay.script) } : null,
         };
 
-        if (relay?.report) {
-          const stamp = relay.task ? join(relayDir(ctx.cwd), `${relay.task}.armed`) : undefined;
-          const present = existsSync(relay.report);
-          const markerSeen = present && relay.marker
-            ? readFileSync(relay.report, "utf8").includes(relay.marker)
-            : false;
-          const fresh = present && stamp && existsSync(stamp)
-            ? statSync(relay.report).mtimeMs > statSync(stamp).mtimeMs
-            : false;
-          row.report = {
-            path: relay.report,
-            present,
-            markerSeen,
-            newerThanStamp: fresh,
-            mtime: present ? new Date(statSync(relay.report).mtime).toISOString() : null,
-          };
-        }
+        row.lastTurn =
+          relay?.finalDir && relay.task ? lastSavedTurn(relay.finalDir, relay.task, relay.marker ?? "") : null;
 
         details.push(row);
         lines.push(
-          `${name}: state=${row.state} model=${row.model ?? "?"} report=${
-            row.report ? `${row.report.present ? "yes" : "no"}/marker=${row.report.markerSeen ? "yes" : "no"}/fresh=${
-              row.report.newerThanStamp ? "yes" : "no"
-            }` : "no relay"
+          `${name}: state=${row.state} model=${row.model ?? "?"} last turn=${
+            row.lastTurn ? `${row.lastTurn.status} at ${row.lastTurn.savedAt}` : "none"
           } relay=${row.relay ? (row.relay.alive ? "watching" : "not running") : "-"}`,
         );
       }
@@ -722,16 +797,18 @@ export default function (pi: ExtensionAPI) {
     name: "orch_stop",
     label: "Stop worker",
     description:
-      "Retire workers: send /quit through the pane, wait until the agent is actually GONE, then close the pane. " +
+      "Retire workers: send /quit through the pane, wait until the agent is actually GONE, then close the pane " +
+      "(skipping labelled layout panes) and close the tab once its last pane is gone. " +
       "Verifies disappearance instead of assuming the quit worked.",
-    promptSnippet: "Quit workers, verify they are gone, and close their panes",
+    promptSnippet: "Quit workers, verify they are gone, and close their panes and empty tabs",
     promptGuidelines: [
-      "Use orch_stop to retire a finished worker: it sends /quit, waits for the agent to disappear, and only then closes the pane.",
-      "Set orch_stop closePane=false when the pane should be kept.",
+      "Use orch_stop to retire a finished worker: it sends /quit, waits for the agent to disappear, closes the pane (never labelled layout panes), and closes the tab once its last pane is gone.",
+      "Set orch_stop closePane=false or closeTab=false when the pane or tab should be kept.",
     ],
     parameters: Type.Object({
       agents: Type.Array(Type.String(), { description: "Agent names to retire" }),
       closePane: Type.Optional(Type.Boolean({ description: "Close the pane after the agent is gone (default true)" })),
+      closeTab: Type.Optional(Type.Boolean({ description: "Close the tab when closing the pane leaves it empty (default true)" })),
       timeoutMs: Type.Optional(Type.Number({ description: `Milliseconds to wait for each agent to disappear (default ${DEFAULT_STOP_MS})` })),
     }),
 
@@ -740,28 +817,40 @@ export default function (pi: ExtensionAPI) {
       if (refusal) throw new Error(refusal);
 
       const closePane = params.closePane !== false;
+      const closeTab = params.closeTab !== false;
       const timeout = params.timeoutMs ?? DEFAULT_STOP_MS;
       const lines: string[] = [];
       const details: any[] = [];
 
       for (const name of params.agents) {
-        const before = await agentInfo(pi, name);
+        const lookup = await agentLookup(pi, name);
+        const before = lookup.state === "found" ? lookup.agent : undefined;
         const pane = before?.pane_id;
         const row: any = { agent: name, found: Boolean(before), pane: pane ?? null };
 
-        if (!before) {
+        if (lookup.state === "absent") {
           row.outcome = "already gone";
           lines.push(`${name}: already gone`);
           details.push(row);
           continue;
         }
+        if (lookup.state === "unknown") {
+          row.outcome = `UNKNOWN, not stopped: ${lookup.detail}`;
+          lines.push(`${name}: ${row.outcome}`);
+          details.push(row);
+          continue;
+        }
+
+        const rawPane = pane ? await herdrResult(pi, ["pane", "get", pane]) : undefined;
+        const paneInfo = rawPane?.pane ?? rawPane;
+        const tabId: string | undefined = paneInfo?.tab_id;
 
         if (pane) await sh(pi, "herdr", ["pane", "run", pane, "/quit"]);
 
         const deadline = Date.now() + timeout;
         let gone = false;
         while (Date.now() < deadline) {
-          if (!(await agentInfo(pi, name))) {
+          if ((await agentLookup(pi, name)).state === "absent") {
             gone = true;
             break;
           }
@@ -770,20 +859,146 @@ export default function (pi: ExtensionAPI) {
         row.outcome = gone ? "gone" : "STILL PRESENT after timeout";
 
         if (gone && closePane && pane) {
-          const closed = await sh(pi, "herdr", ["pane", "close", pane]);
-          row.paneClosed = closed.code === 0;
-          if (closed.code !== 0) {
-            row.paneCloseError = (closed.stderr || closed.stdout).trim();
+          if (isProtectedPane(paneInfo)) {
+            row.paneClosed = false;
+            row.paneProtected = true;
+          } else {
+            const closed = await sh(pi, "herdr", ["pane", "close", pane]);
+            row.paneClosed = closed.code === 0;
+            if (closed.code !== 0) {
+              row.paneCloseError = (closed.stderr || closed.stdout).trim();
+            } else if (closeTab && tabId) {
+              const tabs: any[] = (await herdrResult(pi, ["tab", "list"]))?.tabs ?? [];
+              const tabEntry = tabs.find((t: any) => t?.tab_id === tabId);
+              const remainingPanes: any[] = Array.isArray(tabEntry?.panes) ? tabEntry.panes : [];
+              if (tabEntry && remainingPanes.length === 0) {
+                const tabClosed = await sh(pi, "herdr", ["tab", "close", tabId]);
+                row.tabClosed = tabClosed.code === 0;
+                row.tabId = tabId;
+                if (tabClosed.code !== 0) {
+                  row.tabCloseError = (tabClosed.stderr || tabClosed.stdout).trim();
+                }
+              }
+            }
           }
         }
 
         lines.push(
-          `${name}: ${row.outcome}${row.paneClosed === true ? ", pane closed" : row.paneClosed === false ? ", PANE CLOSE FAILED" : ""}`,
+          `${name}: ${row.outcome}` +
+            `${row.paneProtected ? ", pane kept (labelled layout pane)" : row.paneClosed === true ? ", pane closed" : row.paneClosed === false ? ", PANE CLOSE FAILED" : ""}` +
+            `${row.tabClosed === true ? `, tab ${row.tabId} closed` : row.tabClosed === false ? `, TAB ${row.tabId} CLOSE FAILED` : ""}`,
         );
         details.push(row);
       }
 
       return { content: [{ type: "text", text: lines.join("\n") }], details: { agents: details } };
+    },
+  });
+
+  pi.registerTool({
+    name: "orch_sweep",
+    label: "Sweep workspace hygiene",
+    description:
+      "Run the four-level workspace hygiene sweep: kill relays whose watched agent is gone, close empty task tabs in this workspace " +
+      "(skipping the orchestrator tab and any labelled layout panes), list untracked files in linked worktrees so reports are never lost, " +
+      "and prune gone git worktrees. Orchestrator-only.",
+    promptSnippet: "Kill orphaned relays, close empty task tabs, list untracked worktree files, and prune worktrees",
+    promptGuidelines: [
+      "Run orch_sweep after retiring workers or settling a wave to clear stale relays, empty tabs, and prunable worktrees without touching other workspaces or labelled layout panes.",
+      "Use dryRun=true to inspect without mutating.",
+    ],
+    parameters: Type.Object({
+      dryRun: Type.Optional(Type.Boolean({ description: "Report findings without killing relays, closing tabs, or pruning worktrees (default false)" })),
+    }),
+
+    async execute(_id, params, _signal, _onUpdate, ctx: ExtensionContext) {
+      const refusal = await orchestratorOnly(pi);
+      if (refusal) throw new Error(refusal);
+
+      const dryRun = Boolean(params.dryRun);
+      const workspaceId = process.env.HERDR_WORKSPACE_ID?.trim() || null;
+      const myPaneId = process.env.HERDR_PANE_ID?.trim() || null;
+
+      // null when herdr did not answer: planSweep then kills no relay, since a failed
+      // list says nothing about which agents are gone.
+      const agentList = (await herdrResult(pi, ["agent", "list"]))?.agents;
+      const liveAgents: HerdrAgent[] | null = Array.isArray(agentList) ? agentList : null;
+      const tabs: any[] = (await herdrResult(pi, ["tab", "list"]))?.tabs ?? [];
+      const orchTab = myPaneId
+        ? tabs.find((t: any) => Array.isArray(t?.panes) && t.panes.some((p: any) => p?.pane_id === myPaneId))
+        : undefined;
+
+      const index = relayIndex(ctx.cwd);
+      const relays = await Promise.all(
+        Object.entries(index).map(async ([agent, entry]) => ({
+          agent,
+          script: entry.script,
+          alive: await relayAlive(pi, entry.script),
+        })),
+      );
+
+      const wtRes = await sh(pi, "git", ["-C", ctx.cwd, "worktree", "list", "--porcelain"]);
+      const parsedWts = wtRes.code === 0 ? parseWorktrees(wtRes.stdout) : [];
+      const worktrees = await Promise.all(
+        parsedWts.map(async (wt) => {
+          if (wt.isMain || wt.prunable || !existsSync(wt.path)) return { ...wt, untracked: [] as string[] };
+          const st = await sh(pi, "git", ["-C", wt.path, "status", "--porcelain", "--untracked-files=all"]);
+          const untracked = st.code === 0
+            ? st.stdout
+                .split("\n")
+                .filter((ln) => ln.startsWith("?? "))
+                .map((ln) => ln.slice(3).trim())
+                .filter(Boolean)
+            : [];
+          return { ...wt, untracked };
+        }),
+      );
+
+      const plan = planSweep({
+        workspaceId,
+        orchestratorTabId: orchTab?.tab_id ?? null,
+        liveAgents,
+        relays,
+        tabs,
+        worktrees,
+      });
+
+      const killedRelays: string[] = [];
+      const closedTabs: string[] = [];
+      let pruned = false;
+
+      if (!dryRun) {
+        for (const relay of plan.staleRelays) {
+          const res = await sh(pi, "pkill", ["-f", relay.script]);
+          if (res.code === 0) killedRelays.push(relay.script);
+        }
+        for (const tab of plan.emptyTabs) {
+          const res = await sh(pi, "herdr", ["tab", "close", tab.tab_id]);
+          if (res.code === 0) closedTabs.push(tab.tab_id);
+        }
+        if (plan.prunableWorktrees.length > 0) {
+          const res = await sh(pi, "git", ["-C", ctx.cwd, "worktree", "prune"]);
+          pruned = res.code === 0;
+        }
+      }
+
+      const lines = [
+        `orch_sweep (${dryRun ? "dry-run" : "applied"})`,
+        plan.registryUnknown
+          ? "  stale relays       : skipped (herdr agent list did not answer)"
+          : `  stale relays       : ${plan.staleRelays.length}${dryRun ? "" : ` (${killedRelays.length} killed)`}`,
+        `  empty tabs         : ${plan.emptyTabs.length}${dryRun ? "" : ` (${closedTabs.length} closed)`}`,
+        `  untracked reports  : ${plan.untrackedReports.length} worktree(s)`,
+        `  prunable worktrees : ${plan.prunableWorktrees.length}${dryRun ? "" : pruned ? " (pruned)" : ""}`,
+      ];
+      for (const item of plan.untrackedReports) {
+        lines.push(`    ${item.worktree}: ${item.files.join(", ")}`);
+      }
+
+      return {
+        content: [{ type: "text", text: lines.join("\n") }],
+        details: { dryRun, plan, killedRelays, closedTabs, pruned },
+      };
     },
   });
 }

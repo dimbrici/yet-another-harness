@@ -37,9 +37,9 @@ function initWithUpstream(root: string): {
 // One commit on `main` that adds a path, modifies a path, and drops a path, so a
 // single diff shows all three categories.
 function moveMainAhead(framework: ReturnType<typeof makeFrameworkRepo>): void {
-  writeFrameworkFile(framework.repo, 'framework/workflows/brand-new.md', '# brand new\n');
-  writeFrameworkFile(framework.repo, 'framework/workflows/make-plan.md', '# make plan v2\n');
-  fs.rmSync(path.join(framework.repo, 'framework/agents/executor.md'));
+  writeFrameworkFile(framework.repo, 'framework/skills/make-plan/brand-new.md', '# brand new\n');
+  writeFrameworkFile(framework.repo, 'framework/skills/make-plan/SKILL.md', '# make plan v2\n');
+  fs.rmSync(path.join(framework.repo, 'framework/roles/executor.md'));
   framework.commit('upstream adds, modifies, retires');
 }
 
@@ -52,9 +52,9 @@ test('diff: reports added, modified, and retired paths against upstream main', (
 
     const run = runCli(repoArgs('diff', project, framework.repo), cliEnv(os.tmpdir()));
     assert.equal(run.code, 0, run.stdout);
-    assert.match(run.stdout, /^added: \.planning\/orch\/workflows\/brand-new\.md$/m);
-    assert.match(run.stdout, /^modified: \.planning\/orch\/workflows\/make-plan\.md$/m);
-    assert.match(run.stdout, /^retired: \.planning\/orch\/agents\/executor\.md$/m);
+    assert.match(run.stdout, /^added: \.planning\/orch\/skills\/make-plan\/brand-new\.md$/m);
+    assert.match(run.stdout, /^modified: \.planning\/orch\/skills\/make-plan\/SKILL\.md$/m);
+    assert.match(run.stdout, /^retired: \.planning\/orch\/roles\/executor\.md$/m);
     assert.match(run.stdout, /^diff: 1 added, 1 modified, 1 retired; wrote nothing;/m);
     assert.deepEqual(hashTree(project), before, 'diff previews, it never writes');
   } finally {
@@ -70,7 +70,7 @@ test('diff: --ref previews against a named ref instead of main', () => {
     const mainShaNow = framework.sha();
 
     // A second commit on a side ref with a different shape: only it adds the file.
-    writeFrameworkFile(framework.repo, 'framework/workflows/side-only.md', '# side only\n');
+    writeFrameworkFile(framework.repo, 'framework/skills/make-plan/side-only.md', '# side only\n');
     framework.commit('side ref adds one path');
     const sideSha = framework.sha();
     // Put main back to the first upstream commit so `--ref main` and `--ref <side>`
@@ -84,7 +84,7 @@ test('diff: --ref previews against a named ref instead of main', () => {
 
     const againstSide = runCli(repoArgs('diff', project, framework.repo, ['--ref', sideSha]), cliEnv(os.tmpdir()));
     assert.equal(againstSide.code, 0, againstSide.stdout);
-    assert.match(againstSide.stdout, /^added: \.planning\/orch\/workflows\/side-only\.md$/m);
+    assert.match(againstSide.stdout, /^added: \.planning\/orch\/skills\/make-plan\/side-only\.md$/m);
 
     // The recorded identity is still the payload `init` installed from, unchanged.
     assert.notEqual(mainSha, mainShaNow);

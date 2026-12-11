@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2344" height="3010" viewBox="0 0 2344 3010" font-family="'DejaVu Sans Mono', 'Menlo', 'Consolas', 'Liberation Mono', 'Courier New', monospace" font-size="14px">
   <defs>
-    <marker id="r706db8fc-arrow-2f5bb7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="r900eb68c-arrow-2f5bb7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#2f5bb7"/>
     </marker>
-    <marker id="r706db8fc-arrow-6b46c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="r900eb68c-arrow-6b46c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b46c1"/>
     </marker>
-    <marker id="r706db8fc-arrow-2e7d4f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="r900eb68c-arrow-2e7d4f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#2e7d4f"/>
     </marker>
-    <marker id="r706db8fc-arrow-1d7f8c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="r900eb68c-arrow-1d7f8c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#1d7f8c"/>
     </marker>
-    <marker id="r706db8fc-arrow-b3261e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="r900eb68c-arrow-b3261e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#b3261e"/>
     </marker>
-    <marker id="r706db8fc-arrow-b83280" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="r900eb68c-arrow-b83280" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#b83280"/>
     </marker>
-    <mask id="r706db8fc-cut-1" maskUnits="userSpaceOnUse" x="0" y="0" width="2344" height="3010">
+    <mask id="r900eb68c-cut-1" maskUnits="userSpaceOnUse" x="0" y="0" width="2344" height="3010">
       <rect x="0" y="0" width="2344" height="3010" fill="white"/>
       <circle cx="1229.12" cy="1189.4" r="6.2" fill="black"/>
     </mask>
@@ -72,11 +72,11 @@
   <text x="1360.7" y="818.4" fill="#1f2328" text-anchor="middle">requirements and</text>
   <text x="1360.7" y="837.4" fill="#1f2328" text-anchor="middle">decisions settled?</text>
   <path d="M836 966 H1885.4 a8 8 0 0 1 8 8 V2026.8 a8 8 0 0 1 -8 8 H836 a8 8 0 0 1 -8 -8 V974 a8 8 0 0 1 8 -8 Z" fill="#e8f5ec" stroke="#2e7d4f"/>
-  <text x="842" y="994.4" fill="#1f2328" text-anchor="start">EXECUTION WORKFLOW</text>
+  <text x="842" y="994.4" fill="#1f2328" text-anchor="start">DELIVER-TASK</text>
   <text x="842" y="1013.4" fill="#1f2328" text-anchor="start">settled work</text>
   <path d="M850 1028 H1148 a8 8 0 0 1 8 8 V1124 a8 8 0 0 1 -8 8 H850 a8 8 0 0 1 -8 -8 V1036 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
-  <text x="999" y="1056.4" fill="#1f2328" text-anchor="middle">Brief path: see ORCH</text>
-  <text x="999" y="1075.4" fill="#1f2328" text-anchor="middle">Classification and planning.</text>
+  <text x="999" y="1056.4" fill="#1f2328" text-anchor="middle">Brief path: see house-rules</text>
+  <text x="999" y="1075.4" fill="#1f2328" text-anchor="middle">Classify and route.</text>
   <text x="999" y="1094.4" fill="#1f2328" text-anchor="middle">Planner triggers outrank</text>
   <text x="999" y="1113.4" fill="#1f2328" text-anchor="middle">short duration or small effort</text>
   <path d="M850 1213.4 H1148 a8 8 0 0 1 8 8 V1290.4 a8 8 0 0 1 -8 8 H850 a8 8 0 0 1 -8 -8 V1221.4 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
@@ -88,10 +88,10 @@
   <text x="1369" y="1260.8" fill="#1f2328" text-anchor="middle">MAY author direct task + review</text>
   <text x="1369" y="1279.8" fill="#1f2328" text-anchor="middle">briefs; no mandatory Planner</text>
   <path d="M1035 1354.4 H1333 a8 8 0 0 1 8 8 V1450.4 a8 8 0 0 1 -8 8 H1035 a8 8 0 0 1 -8 -8 V1362.4 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
-  <text x="1184" y="1382.8" fill="#1f2328" text-anchor="middle">BRIEF_RULES: one checklist</text>
+  <text x="1184" y="1382.8" fill="#1f2328" text-anchor="middle">brief-rules: one checklist</text>
   <text x="1184" y="1401.8" fill="#1f2328" text-anchor="middle">Planner-authored: ORCH gate</text>
   <text x="1184" y="1420.8" fill="#1f2328" text-anchor="middle">Direct: pre-dispatch self-check</text>
-  <text x="1184" y="1439.8" fill="#1f2328" text-anchor="middle">See EXEC Briefs</text>
+  <text x="1184" y="1439.8" fill="#1f2328" text-anchor="middle">See deliver-task Briefs</text>
   <path d="M1573.4 1316.4 H1871.4 a8 8 0 0 1 8 8 V1488.4 a8 8 0 0 1 -8 8 H1573.4 a8 8 0 0 1 -8 -8 V1324.4 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
   <text x="1722.4" y="1344.8" fill="#1f2328" text-anchor="middle">Direct brief deficient AFTER</text>
   <text x="1722.4" y="1363.8" fill="#1f2328" text-anchor="middle">self-check: no in-place patch.</text>
@@ -100,7 +100,7 @@
   <text x="1722.4" y="1420.8" fill="#1f2328" text-anchor="middle">ORCH records wrong call;</text>
   <text x="1722.4" y="1439.8" fill="#1f2328" text-anchor="middle">reworked brief passes ORCH gate.</text>
   <text x="1722.4" y="1458.8" fill="#1f2328" text-anchor="middle">NOT a correction cycle</text>
-  <text x="1722.4" y="1477.8" fill="#1f2328" text-anchor="middle">See EXEC Briefs</text>
+  <text x="1722.4" y="1477.8" fill="#1f2328" text-anchor="middle">See deliver-task Briefs</text>
   <path d="M1035 1539.8 H1333 a8 8 0 0 1 8 8 V1616.8 a8 8 0 0 1 -8 8 H1035 a8 8 0 0 1 -8 -8 V1547.8 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
   <text x="1184" y="1568.2" fill="#1f2328" text-anchor="middle">Implementation agent: fresh, one</text>
   <text x="1184" y="1587.2" fill="#1f2328" text-anchor="middle">bounded assignment; edits in</text>
@@ -131,7 +131,7 @@
   <text x="1608" y="1983.2" fill="#1f2328" text-anchor="middle">irreversible step. Stop</text>
   <text x="1608" y="2002.2" fill="#1f2328" text-anchor="middle">reason recorded in ledger</text>
   <path d="M48 966 H710 a8 8 0 0 1 8 8 V1971.4 a8 8 0 0 1 -8 8 H48 a8 8 0 0 1 -8 -8 V974 a8 8 0 0 1 8 -8 Z" fill="#f1ecfb" stroke="#6b46c1"/>
-  <text x="54" y="994.4" fill="#1f2328" text-anchor="start">DECISION WORKFLOW</text>
+  <text x="54" y="994.4" fill="#1f2328" text-anchor="start">SETTLE-QUESTION</text>
   <text x="54" y="1013.4" fill="#1f2328" text-anchor="start">unresolved product or</text>
   <text x="54" y="1032.4" fill="#1f2328" text-anchor="start">architecture questions</text>
   <path d="M62 1047 H343 a8 8 0 0 1 8 8 V1105 a8 8 0 0 1 -8 8 H62 a8 8 0 0 1 -8 -8 V1055 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
@@ -164,17 +164,17 @@
   <text x="379" y="1927.8" fill="#1f2328" text-anchor="middle">writer): .planning/specs +</text>
   <text x="379" y="1946.8" fill="#1f2328" text-anchor="middle">.planning/decisions</text>
   <path d="M2011.4 966 H2295.4 a8 8 0 0 1 8 8 V1965 a8 8 0 0 1 -8 8 H2011.4 a8 8 0 0 1 -8 -8 V974 a8 8 0 0 1 8 -8 Z" fill="#e4f4f6" stroke="#1d7f8c"/>
-  <text x="2017.4" y="994.4" fill="#1f2328" text-anchor="start">REFACTORING WORKFLOW</text>
+  <text x="2017.4" y="994.4" fill="#1f2328" text-anchor="start">DELIVER-TASK (Refactor variant)</text>
   <text x="2017.4" y="1013.4" fill="#1f2328" text-anchor="start">large one-time refactor,</text>
   <text x="2017.4" y="1032.4" fill="#1f2328" text-anchor="start">not feature-triggered. Reuses</text>
   <text x="2017.4" y="1051.4" fill="#1f2328" text-anchor="start">execution roles, review, ledger</text>
   <text x="2017.4" y="1070.4" fill="#1f2328" text-anchor="start">and correction loop</text>
   <path d="M2025.4 1085 H2281.4 a8 8 0 0 1 8 8 V1143 a8 8 0 0 1 -8 8 H2025.4 a8 8 0 0 1 -8 -8 V1093 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
   <text x="2153.4" y="1113.4" fill="#1f2328" text-anchor="middle">1 Diagnose and scope</text>
-  <text x="2153.4" y="1132.4" fill="#1f2328" text-anchor="middle">(refactor-analysis)</text>
+  <text x="2153.4" y="1132.4" fill="#1f2328" text-anchor="middle">(review-structure discover)</text>
   <path d="M2025.4 1207 H2281.4 a8 8 0 0 1 8 8 V1265 a8 8 0 0 1 -8 8 H2025.4 a8 8 0 0 1 -8 -8 V1215 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
-  <text x="2153.4" y="1235.4" fill="#1f2328" text-anchor="middle">2 Gate: anti-overengineering</text>
-  <text x="2153.4" y="1254.4" fill="#1f2328" text-anchor="middle">may REJECT the plan</text>
+  <text x="2153.4" y="1235.4" fill="#1f2328" text-anchor="middle">2 Gate: code-factory</text>
+  <text x="2153.4" y="1254.4" fill="#1f2328" text-anchor="middle">simplicity gate may REJECT</text>
   <path d="M2025.4 1329 H2281.4 a8 8 0 0 1 8 8 V1387 a8 8 0 0 1 -8 8 H2025.4 a8 8 0 0 1 -8 -8 V1337 a8 8 0 0 1 8 -8 Z" fill="#fff4dc" stroke="#b7791f"/>
   <text x="2153.4" y="1357.4" fill="#1f2328" text-anchor="middle">3 Human authorizes refactor</text>
   <text x="2153.4" y="1376.4" fill="#1f2328" text-anchor="middle">scope (HIGH by default)</text>
@@ -184,7 +184,7 @@
   <text x="2153.4" y="1517.4" fill="#1f2328" text-anchor="middle">battery, golden output</text>
   <path d="M2025.4 1592 H2281.4 a8 8 0 0 1 8 8 V1650 a8 8 0 0 1 -8 8 H2025.4 a8 8 0 0 1 -8 -8 V1600 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
   <text x="2153.4" y="1620.4" fill="#1f2328" text-anchor="middle">5 Behavior-preserving slices;</text>
-  <text x="2153.4" y="1639.4" fill="#1f2328" text-anchor="middle">safe-refactor per slice</text>
+  <text x="2153.4" y="1639.4" fill="#1f2328" text-anchor="middle">refactor-code per slice</text>
   <path d="M2025.4 1714 H2281.4 a8 8 0 0 1 8 8 V1791 a8 8 0 0 1 -8 8 H2025.4 a8 8 0 0 1 -8 -8 V1722 a8 8 0 0 1 8 -8 Z" fill="#fbe9f1" stroke="#b83280"/>
   <text x="2153.4" y="1742.4" fill="#1f2328" text-anchor="middle">6-7 Fresh reviewer per slice;</text>
   <text x="2153.4" y="1761.4" fill="#1f2328" text-anchor="middle">full battery green at</text>
@@ -195,8 +195,8 @@
   <text x="2153.4" y="1921.4" fill="#1f2328" text-anchor="middle">action by a worker, never</text>
   <text x="2153.4" y="1940.4" fill="#1f2328" text-anchor="middle">the Orchestrator</text>
   <path d="M48 2144.8 H800 a8 8 0 0 1 8 8 V2563.8 a8 8 0 0 1 -8 8 H48 a8 8 0 0 1 -8 -8 V2152.8 a8 8 0 0 1 8 -8 Z" fill="#f3f4f6" stroke="#6b7280"/>
-  <text x="54" y="2173.2" fill="#1f2328" text-anchor="start">ROLES (assignments live in orchestrator-routing.yaml:</text>
-  <text x="54" y="2192.2" fill="#1f2328" text-anchor="start">replaceable data, not workflow rules)</text>
+  <text x="54" y="2173.2" fill="#1f2328" text-anchor="start">ROLES (models in roles/models.yaml;</text>
+  <text x="54" y="2192.2" fill="#1f2328" text-anchor="start">skills bound in role-card front matter)</text>
   <path d="M62 2206.8 H388 a8 8 0 0 1 8 8 V2454.8 a8 8 0 0 1 -8 8 H62 a8 8 0 0 1 -8 -8 V2214.8 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8a90a8"/>
   <text x="68" y="2235.2" fill="#1f2328" text-anchor="start">Execution side</text>
   <path d="M76 2249.8 H374 a8 8 0 0 1 8 8 V2288.8 a8 8 0 0 1 -8 8 H76 a8 8 0 0 1 -8 -8 V2257.8 a8 8 0 0 1 8 -8 Z" fill="#f3f4f6" stroke="#6b7280"/>
@@ -280,69 +280,69 @@
   <text x="1509" y="2917.7" fill="#1f2328" text-anchor="middle">BLOCKED</text>
   <path d="M1584.5 2889.3 H1672.5 a8 8 0 0 1 8 8 V2928.3 a8 8 0 0 1 -8 8 H1584.5 a8 8 0 0 1 -8 -8 V2897.3 a8 8 0 0 1 8 -8 Z" fill="#fdecec" stroke="#b3261e"/>
   <text x="1628.5" y="2917.7" fill="#1f2328" text-anchor="middle">ESCALATED</text>
-  <path d="M 1170.2 566 C 1170.2 669.28, 1163.42 805.5, 1255.5 805.5 L 1266.7 805.5" fill="none" stroke="#2f5bb7" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2f5bb7)"/>
+  <path d="M 1170.2 566 C 1170.2 669.28, 1163.42 805.5, 1255.5 805.5 L 1266.7 805.5" fill="none" stroke="#2f5bb7" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2f5bb7)"/>
   <rect x="1131.32" y="714.98" width="94" height="19" fill="#ffffff"/>
   <text x="1178.32" y="729.38" fill="#2f5bb7" text-anchor="middle">classifies</text>
-  <path d="M 1266.7 821.5 C 1126.7 821.5, 379 826, 379 954.8 L 379 966" fill="none" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
+  <path d="M 1266.7 821.5 C 1126.7 821.5, 379 826, 379 954.8 L 379 966" fill="none" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
   <rect x="685.35" y="830.35" width="170" height="19" fill="#ffffff"/>
   <text x="770.35" y="844.75" fill="#6b46c1" text-anchor="middle">unsettled questions</text>
-  <path d="M 1360.7 856 C 1360.7 900, 1360.7 922, 1360.7 954.8 L 1360.7 966" fill="none" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2e7d4f)"/>
+  <path d="M 1360.7 856 C 1360.7 900, 1360.7 922, 1360.7 954.8 L 1360.7 966" fill="none" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2e7d4f)"/>
   <rect x="1305.2" y="900.1" width="111" height="19" fill="#ffffff"/>
   <text x="1360.7" y="914.5" fill="#2e7d4f" text-anchor="middle">settled work</text>
-  <path d="M 1454.7 813.5 C 1594.7 813.5, 2153.4 826, 2153.4 954.8 L 2153.4 966" fill="none" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-1d7f8c)"/>
+  <path d="M 1454.7 813.5 C 1594.7 813.5, 2153.4 826, 2153.4 954.8 L 2153.4 966" fill="none" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-1d7f8c)"/>
   <rect x="1759.05" y="826.35" width="195" height="19" fill="#ffffff"/>
   <text x="1856.55" y="840.75" fill="#1d7f8c" text-anchor="middle">large one-off refactor</text>
-  <path d="M 527.5 1922.9 L 689.5 1922.9 C 760.15 1922.9, 760.15 1080, 830.8 1080 L 842 1080" fill="none" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
+  <path d="M 527.5 1922.9 L 689.5 1922.9 C 760.15 1922.9, 760.15 1080, 830.8 1080 L 842 1080" fill="none" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
   <rect x="545.5" y="1913.4" width="246" height="19" fill="#ffffff"/>
   <text x="668.5" y="1927.8" fill="#6b46c1" text-anchor="middle">settled spec feeds execution</text>
-  <line x1="202.5" y1="1113" x2="202.5" y2="1169" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
-  <line x1="202.5" y1="1254" x2="202.5" y2="1310" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
-  <line x1="202.5" y1="1395" x2="202.5" y2="1476.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
+  <line x1="202.5" y1="1113" x2="202.5" y2="1169" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
+  <line x1="202.5" y1="1254" x2="202.5" y2="1310" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
+  <line x1="202.5" y1="1395" x2="202.5" y2="1476.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
   <rect x="176.5" y="1426.2" width="52" height="19" fill="#ffffff"/>
   <text x="202.5" y="1440.6" fill="#6b46c1" text-anchor="middle">major</text>
-  <line x1="298.12" y1="1395" x2="481.26" y2="1476.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
+  <line x1="298.12" y1="1395" x2="481.26" y2="1476.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
   <rect x="363.69" y="1426.2" width="52" height="19" fill="#ffffff"/>
   <text x="389.69" y="1440.6" fill="#6b46c1" text-anchor="middle">minor</text>
-  <line x1="243.81" y1="1542.4" x2="313.91" y2="1598.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
-  <line x1="514.19" y1="1542.4" x2="444.09" y2="1598.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
-  <line x1="379" y1="1702.4" x2="379" y2="1758.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
-  <line x1="379" y1="1824.4" x2="379" y2="1880.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-6b46c1)"/>
-  <line x1="999" y1="1132" x2="999" y2="1213.4" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2e7d4f)"/>
+  <line x1="243.81" y1="1542.4" x2="313.91" y2="1598.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
+  <line x1="514.19" y1="1542.4" x2="444.09" y2="1598.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
+  <line x1="379" y1="1702.4" x2="379" y2="1758.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
+  <line x1="379" y1="1824.4" x2="379" y2="1880.4" stroke="#6b46c1" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-6b46c1)"/>
+  <line x1="999" y1="1132" x2="999" y2="1213.4" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2e7d4f)"/>
   <rect x="939" y="1163.2" width="120" height="19" fill="#ffffff"/>
   <text x="999" y="1177.6" fill="#2e7d4f" text-anchor="middle">trigger holds</text>
-  <line x1="1108.38" y1="1132" x2="1279.6" y2="1213.4" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2e7d4f)"/>
+  <line x1="1108.38" y1="1132" x2="1279.6" y2="1213.4" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2e7d4f)"/>
   <rect x="1146.99" y="1163.2" width="94" height="19" fill="#ffffff"/>
   <text x="1193.99" y="1177.6" fill="#2e7d4f" text-anchor="middle">no trigger</text>
-  <line x1="1051.24" y1="1298.4" x2="1120.08" y2="1354.4" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2e7d4f)"/>
-  <line x1="1316.76" y1="1298.4" x2="1247.92" y2="1354.4" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2e7d4f)"/>
-  <line x1="1341" y1="1406.4" x2="1565.4" y2="1406.4" stroke="#b3261e" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-b3261e)"/>
+  <line x1="1051.24" y1="1298.4" x2="1120.08" y2="1354.4" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2e7d4f)"/>
+  <line x1="1316.76" y1="1298.4" x2="1247.92" y2="1354.4" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2e7d4f)"/>
+  <line x1="1341" y1="1406.4" x2="1565.4" y2="1406.4" stroke="#b3261e" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-b3261e)"/>
   <rect x="1372.2" y="1396.9" width="162" height="19" fill="#ffffff"/>
   <text x="1453.2" y="1411.3" fill="#b3261e" text-anchor="middle">later brief defect</text>
-  <path d="M 1722.4 1316.4 L 1722.4 1309.4 C 1722.4 1243.12, 1668.68 1189.4, 1602.4 1189.4 L 1218.66 1189.4 C 1192.93 1189.4, 1192.93 1255.9, 1167.2 1255.9 L 1156 1255.9" fill="none" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2e7d4f)" mask="url(#r706db8fc-cut-1)"/>
+  <path d="M 1722.4 1316.4 L 1722.4 1309.4 C 1722.4 1243.12, 1668.68 1189.4, 1602.4 1189.4 L 1218.66 1189.4 C 1192.93 1189.4, 1192.93 1255.9, 1167.2 1255.9 L 1156 1255.9" fill="none" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2e7d4f)" mask="url(#r900eb68c-cut-1)"/>
   <rect x="1394.8" y="1179.9" width="120" height="19" fill="#ffffff"/>
   <text x="1454.8" y="1194.3" fill="#2e7d4f" text-anchor="middle">rework + gate</text>
-  <line x1="1184" y1="1458.4" x2="1184" y2="1539.8" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2e7d4f)"/>
+  <line x1="1184" y1="1458.4" x2="1184" y2="1539.8" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2e7d4f)"/>
   <rect x="1111.5" y="1489.6" width="145" height="19" fill="#ffffff"/>
   <text x="1184" y="1504" fill="#2e7d4f" text-anchor="middle">checklist passes</text>
-  <line x1="1184" y1="1624.8" x2="1184" y2="1680.8" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2e7d4f)"/>
-  <line x1="1184" y1="1784.8" x2="1184" y2="1866.2" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2e7d4f)"/>
+  <line x1="1184" y1="1624.8" x2="1184" y2="1680.8" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2e7d4f)"/>
+  <line x1="1184" y1="1784.8" x2="1184" y2="1866.2" stroke="#2e7d4f" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2e7d4f)"/>
   <rect x="1162" y="1816" width="44" height="19" fill="#ffffff"/>
   <text x="1184" y="1830.4" fill="#2e7d4f" text-anchor="middle">PASS</text>
-  <path d="M 1341 1732.8 C 1385 1732.8, 1407 1732.8, 1439.8 1732.8 L 1451 1732.8" fill="none" stroke="#b83280" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-b83280)"/>
+  <path d="M 1341 1732.8 C 1385 1732.8, 1407 1732.8, 1439.8 1732.8 L 1451 1732.8" fill="none" stroke="#b83280" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-b83280)"/>
   <rect x="1372.6" y="1723.3" width="44" height="19" fill="#ffffff"/>
   <text x="1394.6" y="1737.7" fill="#b83280" text-anchor="middle">FAIL</text>
-  <path d="M 1608 1642.8 C 1608 1533.29, 1450.51 1582.3, 1352.2 1582.3 L 1341 1582.3" fill="none" stroke="#b83280" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-b83280)"/>
+  <path d="M 1608 1642.8 C 1608 1533.29, 1450.51 1582.3, 1352.2 1582.3 L 1341 1582.3" fill="none" stroke="#b83280" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-b83280)"/>
   <rect x="1469.97" y="1561.98" width="94" height="19" fill="#ffffff"/>
   <text x="1516.97" y="1576.38" fill="#b83280" text-anchor="middle">next cycle</text>
-  <line x1="1608" y1="1822.8" x2="1608" y2="1878.8" stroke="#b3261e" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-b3261e)"/>
-  <line x1="2153.4" y1="1151" x2="2153.4" y2="1207" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-1d7f8c)"/>
-  <line x1="2153.4" y1="1273" x2="2153.4" y2="1329" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-1d7f8c)"/>
-  <line x1="2153.4" y1="1395" x2="2153.4" y2="1451" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-1d7f8c)"/>
-  <line x1="2153.4" y1="1536" x2="2153.4" y2="1592" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-1d7f8c)"/>
-  <line x1="2153.4" y1="1658" x2="2153.4" y2="1714" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-1d7f8c)"/>
-  <line x1="2153.4" y1="1799" x2="2153.4" y2="1855" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-1d7f8c)"/>
-  <line x1="1437" y1="2291.8" x2="1437" y2="2347.8" stroke="#2f5bb7" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2f5bb7)"/>
-  <line x1="1437" y1="2413.8" x2="1437" y2="2469.8" stroke="#2f5bb7" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2f5bb7)"/>
-  <line x1="1437" y1="2554.8" x2="1437" y2="2610.8" stroke="#2f5bb7" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-2f5bb7)"/>
-  <line x1="1569.38" y1="2554.8" x2="1714.21" y2="2601.3" stroke="#b3261e" stroke-width="1.6" marker-end="url(#r706db8fc-arrow-b3261e)"/>
+  <line x1="1608" y1="1822.8" x2="1608" y2="1878.8" stroke="#b3261e" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-b3261e)"/>
+  <line x1="2153.4" y1="1151" x2="2153.4" y2="1207" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-1d7f8c)"/>
+  <line x1="2153.4" y1="1273" x2="2153.4" y2="1329" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-1d7f8c)"/>
+  <line x1="2153.4" y1="1395" x2="2153.4" y2="1451" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-1d7f8c)"/>
+  <line x1="2153.4" y1="1536" x2="2153.4" y2="1592" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-1d7f8c)"/>
+  <line x1="2153.4" y1="1658" x2="2153.4" y2="1714" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-1d7f8c)"/>
+  <line x1="2153.4" y1="1799" x2="2153.4" y2="1855" stroke="#1d7f8c" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-1d7f8c)"/>
+  <line x1="1437" y1="2291.8" x2="1437" y2="2347.8" stroke="#2f5bb7" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2f5bb7)"/>
+  <line x1="1437" y1="2413.8" x2="1437" y2="2469.8" stroke="#2f5bb7" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2f5bb7)"/>
+  <line x1="1437" y1="2554.8" x2="1437" y2="2610.8" stroke="#2f5bb7" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-2f5bb7)"/>
+  <line x1="1569.38" y1="2554.8" x2="1714.21" y2="2601.3" stroke="#b3261e" stroke-width="1.6" marker-end="url(#r900eb68c-arrow-b3261e)"/>
 </svg>

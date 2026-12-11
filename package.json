@@ -1,6 +1,6 @@
 {
   "name": "@dimbrici/yeah",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Install, check and preview the orch framework payload in a repository",
   "keywords": [
     "coding-agents",
@@ -26,13 +26,12 @@
   "files": [
     "dist/",
     ".yeah-framework.json",
-    "framework/agents/",
+    "framework/roles/",
     "framework/helpers/start-agent.sh",
     "framework/helpers/routing_lookup.py",
+    "framework/helpers/resolve_skills.py",
     "framework/helpers/relay-lib.sh",
     "framework/helpers/relay-template.sh",
-    "framework/workflows/*.md",
-    "framework/workflows/templates/",
     "framework/skills/"
   ],
   "publishConfig": {

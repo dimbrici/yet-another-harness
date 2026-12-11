@@ -1,36 +1,36 @@
 # How it works
 
-Start with the [README](../README.md) for purpose, requirements, and placement; use the [glossary](glossary.md) for definitions.
+Start with the [README](../README.md) for the quickstart and four-ring overview, [layout](layout.md) for source-to-installed paths, and the [glossary](glossary.md) for definitions.
 The [overview diagram](workflows-overview.svg) is a high-level guide, not the detailed operating policy.
 The linked framework sources below own the rules, including qualifications that an overview cannot show.
 
 ## Roles before procedures
 
-The [Orchestrator](../framework/agents/ORCHESTRATOR_AGENT.md) is the control plane: it classifies work, resolves dependencies, assigns workers, gathers evidence, and reports.
+The [Orchestrator](../framework/roles/orchestrator.md) is the control plane: it classifies work, resolves dependencies, assigns workers, gathers evidence, and reports. The rules every role shares are in the [house-rules skill](../framework/skills/house-rules/SKILL.md).
 It does not perform delegated repository edits, tests, Git mutations, or live-system actions.
 It owns the ledger and local `tsk` board, rather than delegating their state changes to relays.
 
-The [Planner](../framework/agents/PLANNER_AGENT.md) writes contracts for settled work; it does not design new behavior, judge results, or control workers.
-The [Executor](../framework/agents/EXECUTOR_AGENT.md), named `implementation` in routing, alone edits code, within its contracted files and assignment.
+The [Planner](../framework/roles/planner.md) writes contracts for settled work; it does not design new behavior, judge results, or control workers.
+The [Executor](../framework/roles/executor.md), named `implementation` in routing, alone edits code, within its contracted files and assignment.
 It works in its own branch and worktree, commits only owned paths, and never merges its own work or pushes.
-The [Independent Reviewer](../framework/agents/REVIEWER_AGENT.md) checks one committed package read-only and writes its external review report.
+The [Independent Reviewer](../framework/roles/reviewer.md) checks one committed package read-only and writes its external review report.
 It never repairs the work; disposable copies are permitted for authorized probes.
 The reviewer uses a fresh context and a different model family from the Executor, never the same exact model.
 The Orchestrator checks that separation at dispatch; it is not a worker's refusal decision.
 
-The [Architect](../framework/agents/ARCHITECT_AGENT.md) owns specifications, decisions, and maintainability assessment, but does not edit code or dispatch agents.
-The Interlocutor discusses a major decision with the human.
-The Decision Maker proposes a minor decision; one fresh Critic appends a critique rather than rewriting the proposal.
+The [Architect](../framework/roles/architect.md) owns specifications, decisions, and maintainability assessment, but does not edit code or dispatch agents.
+The [Interlocutor](../framework/roles/interlocutor.md) discusses a major decision with the human.
+The [Decision Maker and Critic](../framework/roles/deliberation.md) handle minor decisions: the Decision Maker proposes a minor decision, and one fresh Critic appends a critique rather than rewriting the proposal.
 Those two roles share the `deliberation` assignment and have no human contact or canonical-write authority.
-The Researcher supplies one read-only evidence brief per requested item; it does not decide.
+The [Researcher](../framework/roles/researcher.md) supplies one read-only evidence brief per requested item; it does not decide.
 Decision-side pairs require fresh contexts, not different model families.
-Their procedures are in the [Decision Workflow](../framework/workflows/DECISION_WORKFLOW.md).
+Their procedures are in the [`settle-question` skill](../framework/skills/settle-question/SKILL.md).
 
-## Choose one of three workflows
+## Two workflow skills (three routes)
 
-Unresolved product or architecture questions use the Decision Workflow.
-Settled requirements use the [Execution Workflow](../framework/workflows/EXECUTION_WORKFLOW.md).
-A large, one-time structural change without a feature trigger uses the [Refactoring Workflow](../framework/workflows/REFACTORING_WORKFLOW.md).
+Unresolved product or architecture questions use the [`settle-question` skill](../framework/skills/settle-question/SKILL.md).
+Settled requirements use the [`deliver-task` skill](../framework/skills/deliver-task/SKILL.md).
+A large, one-time structural change without a feature trigger uses the [Refactor variant of `deliver-task`](../framework/skills/deliver-task/SKILL.md).
 Refactoring needed by a feature stays within that feature's execution package.
 An unresolved design is a decision problem, not a reason to send work to a Planner.
 
@@ -73,7 +73,7 @@ Different permissions, ownership, security boundaries, objectives, or unresolved
 A Planner is required for multiple acceptance packages, cross-component work, or high consequences or coordination, including high risk.
 Otherwise, the Orchestrator may write direct task and review briefs for simple, quick, clear, bounded work.
 Small effort never overrides a Planner trigger.
-Both paths use [the brief checklist](../framework/workflows/templates/BRIEF_RULES.md).
+Both paths use [the brief checklist](../framework/skills/deliver-task/templates/brief-rules.md).
 The Orchestrator checks Planner-authored briefs without rewriting them; direct drafts receive its pre-dispatch self-check.
 A direct brief found deficient after that check goes to Planner rework, not an in-place patch or correction cycle.
 A Planner's specification doubt gets one clarification round with the Architect; a genuinely new decision returns to the Question Pool.
@@ -89,7 +89,7 @@ The Orchestrator can make one replacement review assignment within an existing r
 A correctable same-scope failure may enter a bounded correction loop.
 First, the Orchestrator records a concrete reproduction of every blocking finding; an unsupported finding cannot start a cycle.
 A cycle uses a fresh implementation assignment, then fresh independent review, limited to recorded blocking findings and direct consequences.
-The [correction template](../framework/workflows/templates/CORRECTION-BRIEF-template.md) links existing briefs, findings, and reproductions; it adds no instructions or scope.
+The [correction template](../framework/skills/deliver-task/templates/fix-brief.md) links existing briefs, findings, and reproductions; it adds no instructions or scope.
 Tests and invariants must not be weakened to obtain a passing result.
 The limit is three revision cycles, not a target.
 No progress, disagreement, changed scope or design, new ambiguity, the cap, or an irreversible next step stops the loop and escalates.
@@ -138,16 +138,21 @@ For configuration with live-cluster effects, policy additionally requires bounde
 ## The control loop and completion signals
 
 The repeated control loop is: classify, check authority, assign, collect evidence, verify outcome, then accept, block, or escalate.
-The routing [assignment file](../framework/agents/orchestrator-routing.yaml) selects replaceable model-service data, not role authority or risk policy.
-The [shared lookup](../framework/helpers/routing_lookup.py) supplies assignments to both launch paths.
-The [dispatch extension](../pi-extensions/orch-dispatch.ts) checks service availability, passes an explicit model selection, and reads the actual session model.
+The framework enforces four inward-only rings (`portable < harness < roles < helpers`) checked by [`check_scope.py`](../framework/helpers/check_scope.py) against [`.uml/policy.json`](../.uml/policy.json).
+[`orchdoc.ts`](../pi-extensions/orchdoc.ts) re-reads `orchestrator.md`, `house-rules/SKILL.md`, and its approval list into the Orchestrator's system prompt on every turn.
+The routing [assignment file](../framework/roles/models.yaml) selects replaceable model-service data, not role authority or risk policy.
+The [shared model lookup](../framework/helpers/routing_lookup.py) and [skill resolver](../framework/helpers/resolve_skills.py) supply model assignments and role-bound `--skill` paths to both launch paths (`start-agent.sh` and `orch_dispatch`).
+The [dispatch extension](../pi-extensions/orch-dispatch.ts) checks service availability, validates `<task>_<role>` and `<task> - <description>` names, passes explicit `--model` and `--skill` flags, and reads the actual session model back.
 Invalid or unavailable assignments stop dispatch rather than silently selecting a fallback.
 Policy separately requires the Executor and reviewer family-separation check.
 
-`orch_dispatch` starts work and arms a watch-only relay; `orch_status` reads live state, session model, and report checks.
-`orch_stop` requests retirement and checks disappearance before closing a pane.
-The generated relay checks report existence, expected marker, freshness against its arm stamp, and a state other than working before signalling settlement.
-That last condition is weaker than verified completion: the Orchestrator must inspect the full report, baseline, scope, authorization, and actual worker state.
+`orch_dispatch` starts work and arms a watch-only relay; `orch_status` reads live state, session model, and the last turn each worker ended.
+`orch_stop` requests retirement, checks disappearance before closing an unlabelled pane, and closes the tab once its last pane is gone.
+`orch_sweep` runs the four-level workspace hygiene sweep: kills orphaned relays, closes empty task tabs in the current workspace (never labelled layout panes), lists untracked files in linked worktrees, and prunes gone worktrees.
+The generated relay treats the worker's turn end as its report: it reads the final message from the worker's pi session file and signals settlement when that message carries the expected marker.
+A final message without the marker files a `turn_ended` event with the saved message, and the relay keeps watching.
+[How subagents work](how-subagents-work.md) walks through the whole loop with diagrams.
+Settlement is weaker than verified completion: the Orchestrator must inspect the full report, baseline, scope, authorization, and actual worker state.
 Only verified `idle` or `done` supports completion; blocked, unknown, disappearance, silence, or a timeout does not.
 A relay cannot approve work, update the board, retry the assignment, or kill its worker.
 
@@ -178,8 +183,8 @@ The default runtime-state root is `/tmp/orch/<repo>/`, with relay scripts, inbox
 `ORCH_HOME` can relocate that root; the [state resolver](../pi-extensions/lib/orch-home.mjs) defines the convention.
 The Architect's proposed debt-register location is not an established record home.
 
-The advisory [feature exploration skill](../framework/skills/feature-exploration/SKILL.md) can prepare a pending report or a human-confirmed direction and unresolved candidates.
+The advisory [explore-feature skill](../framework/skills/explore-feature/SKILL.md) can prepare a pending report or a human-confirmed direction and unresolved candidates.
 The Orchestrator document routes it: one fresh agent in the existing Interlocutor role holds the conversation as an interim arrangement, and the human types in that agent's pane.
 It grants no implementation or canonical-write authority; human direction confirmation does not supply execution permission.
 Generic exploration input and the per-item Researcher lane do not activate that separate conversation route.
-For source ownership and installed-versus-consumer paths, return to the [README](../README.md); definitions remain in the [glossary](glossary.md).
+For source ownership and installed-versus-consumer paths, see [layout](layout.md); definitions remain in the [glossary](glossary.md).

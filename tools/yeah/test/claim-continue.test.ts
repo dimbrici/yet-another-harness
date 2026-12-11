@@ -26,8 +26,8 @@ import {
 function seededProject(root: string): { project: string; framework: ReturnType<typeof makeFrameworkRepo> } {
   const framework = makeFrameworkRepo(path.join(root, 'framework'));
   const project = makeRepoProject(path.join(root, 'project'));
-  fs.mkdirSync(path.join(project, '.planning/orch/agents'), { recursive: true });
-  fs.writeFileSync(path.join(project, '.planning/orch/agents/executor.md'), '# hand-written\n');
+  fs.mkdirSync(path.join(project, '.planning/orch/roles'), { recursive: true });
+  fs.writeFileSync(path.join(project, '.planning/orch/roles/executor.md'), '# hand-written\n');
   return { project, framework };
 }
 
@@ -44,7 +44,7 @@ test('claim: a project with tool-owned paths and no record prints the claims fir
 
     // The whole plan is printed before anything is written, and the claim is in it.
     const claimLine = run.stdout.split('\n').findIndex((line) =>
-      line.startsWith('claim (no record): .planning/orch/agents/executor.md'),
+      line.startsWith('claim (no record): .planning/orch/roles/executor.md'),
     );
     const planLine = run.stdout.split('\n').findIndex((line) => line.startsWith('plan: '));
     const firstWrite = firstWriteLine(run.stdout);
@@ -53,7 +53,7 @@ test('claim: a project with tool-owned paths and no record prints the claims fir
     // No write happens before the printed plan; the report is a plan, then the run.
     assert.ok(firstWrite >= 0, 'the run reports its writes');
 
-    assert.equal(fs.readFileSync(path.join(project, '.planning/orch/agents/executor.md'), 'utf8'), '# executor\n');
+    assert.equal(fs.readFileSync(path.join(project, '.planning/orch/roles/executor.md'), 'utf8'), '# executor\n');
     assert.equal(readInitRecordFile(project).schemaVersion, 1, 'a fresh deed is written');
   } finally {
     cleanup(root);
@@ -73,7 +73,7 @@ test('claim: an unreadable record routes to claim-and-continue, never a crash', 
     assert.doesNotMatch(run.stdout, /at .*\.ts:\d+/, 'no traceback');
     assert.equal(run.stderr, '', 'nothing on stderr');
 
-    assert.equal(fs.readFileSync(path.join(project, '.planning/orch/agents/executor.md'), 'utf8'), '# executor\n');
+    assert.equal(fs.readFileSync(path.join(project, '.planning/orch/roles/executor.md'), 'utf8'), '# executor\n');
     const record = JSON.parse(fs.readFileSync(path.join(project, INIT_RECORD), 'utf8')) as Record<string, unknown>;
     assert.equal(record.schemaVersion, 1, 'a readable deed replaces the corrupt one');
   } finally {
@@ -88,7 +88,7 @@ test('claim: a corrupt record is repaired even when no payload path collides', (
     const project = makeRepoProject(path.join(root, 'project'));
     assert.equal(runCli(repoArgs('init', project, framework.repo), cliEnv(os.tmpdir())).code, 0);
     fs.writeFileSync(path.join(project, INIT_RECORD), '[]');
-    writeFrameworkFile(framework.repo, 'framework/agents/executor.md', '# executor v2\n');
+    writeFrameworkFile(framework.repo, 'framework/roles/executor.md', '# executor v2\n');
     framework.commit('upstream edit');
 
     const run = runCli(repoArgs('init', project, framework.repo), cliEnv(os.tmpdir()));

@@ -21,7 +21,7 @@ import {
 
 // A path the framework does not ship yet, so the repository can author it by hand
 // and the record never claims it; upstream then adds that same path.
-const COLLIDING = '.planning/orch/workflows/handwritten.md';
+const COLLIDING = '.planning/orch/skills/make-plan/handwritten.md';
 
 // A valid deed, then upstream adds a file the repository already authored by hand
 // under a declared subpath. The record never claimed it, so it is foreign.
@@ -32,7 +32,7 @@ function collision(name: string): { project: string; framework: ReturnType<typeo
   assert.equal(runCli(repoArgs('init', project, framework.repo), cliEnv(os.tmpdir())).code, 0);
 
   fs.writeFileSync(path.join(project, COLLIDING), '# repo-authored\n');
-  writeFrameworkFile(framework.repo, 'framework/workflows/handwritten.md', '# framework version\n');
+  writeFrameworkFile(framework.repo, 'framework/skills/make-plan/handwritten.md', '# framework version\n');
   framework.commit('upstream adds a path the repo authored');
   return { project, framework };
 }
@@ -44,7 +44,7 @@ test('foreign: a colliding unrecorded path stops before writing, exit 5', () => 
     const run = runCli(repoArgs('init', project, framework.repo), cliEnv(os.tmpdir()));
 
     assert.equal(run.code, EXIT_CODES.foreign, run.stdout);
-    assert.match(run.stdout, /^collision \(unrecorded\): \.planning\/orch\/workflows\/handwritten\.md$/m);
+    assert.match(run.stdout, /^collision \(unrecorded\): \.planning\/orch\/skills\/make-plan\/handwritten\.md$/m);
     assert.match(run.stdout, /^error \(foreign\): 1 unrecorded path\(s\) under \.planning\/orch would be overwritten: /m);
     assert.match(run.stdout, /rerun with --overwrite to authorize$/m);
     assert.deepEqual(hashTree(project), before, 'nothing was written');
@@ -59,7 +59,7 @@ test('foreign: --overwrite authorizes the overwrite and the run completes', () =
   try {
     const run = runCli(repoArgs('init', project, framework.repo, ['--overwrite']), cliEnv(os.tmpdir()));
     assert.equal(run.code, 0, run.stdout);
-    assert.match(run.stdout, /^collision \(unrecorded\): \.planning\/orch\/workflows\/handwritten\.md$/m);
+    assert.match(run.stdout, /^collision \(unrecorded\): \.planning\/orch\/skills\/make-plan\/handwritten\.md$/m);
     assert.match(run.stdout, /^init: 1 written, \d+ unchanged, 0 retired /m);
     assert.equal(fs.readFileSync(path.join(project, COLLIDING), 'utf8'), '# framework version\n');
   } finally {
@@ -76,9 +76,9 @@ test('foreign: a record-owned path is never a collision, it is simply overwritte
 
     // R5: a path the record owns is framework-owned, so a local edit is simply
     // overwritten — no collision, no flag needed.
-    const owned = '.planning/orch/workflows/make-plan.md';
+    const owned = '.planning/orch/skills/make-plan/SKILL.md';
     fs.writeFileSync(path.join(project, owned), '# local edit\n');
-    writeFrameworkFile(framework.repo, 'framework/workflows/make-plan.md', '# framework v2\n');
+    writeFrameworkFile(framework.repo, 'framework/skills/make-plan/SKILL.md', '# framework v2\n');
     framework.commit('upstream edit');
 
     const run = runCli(repoArgs('init', project, framework.repo), cliEnv(os.tmpdir()));

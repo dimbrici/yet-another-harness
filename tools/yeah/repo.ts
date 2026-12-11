@@ -26,6 +26,7 @@ import {
   findProtectedViolation,
   loadOwnedTable,
   projectProtectedRoots,
+  ROUTING_SEED,
   type RepoFile,
 } from './map.ts';
 import {
@@ -45,6 +46,7 @@ import {
   ensureDir,
   exists,
   isSymlink,
+  readJsonIfExists,
   readTextIfExists,
   removeTree,
   run,
@@ -57,9 +59,9 @@ import {
 export const NODE_FLOOR = 22;
 
 const ORCH_REL = '.planning/orch';
-const ROUTING_REL = '.planning/orch/agents/orchestrator-routing.yaml';
+const ROUTING_REL = ROUTING_SEED.destRel;
 const PROJECT_SKILLS_REL = '.agents/skills';
-const FRAMEWORK_ROUTING_SOURCE = 'framework/agents/orchestrator-routing.yaml';
+const FRAMEWORK_ROUTING_SOURCE = ROUTING_SEED.source;
 
 export type Sink = (line: string) => void;
 
@@ -192,6 +194,12 @@ function payloadAtCommit(frameworkRepo: string, sha: string): RepoPayload {
 // built from (tools/yeah/write-marker.ts), and it is read back here rather than
 // resolved through git.
 export const INSTALLED_FRAMEWORK_MARKER = '.yeah-framework.json';
+
+export function readInstalledShortSha(pkgRoot: string): string | null {
+  const marker = readJsonIfExists(path.join(pkgRoot, INSTALLED_FRAMEWORK_MARKER));
+  const value = (marker as { shortSha?: unknown } | null)?.shortSha;
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
 
 // The commit an installed (non-git) framework root was cut from, or null when
 // the directory is a git checkout and must be resolved through git instead.
