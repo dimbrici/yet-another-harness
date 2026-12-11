@@ -28,6 +28,11 @@ Local files, not upstream:
   `references/test-behavior-not-implementation.md` — adapted from cursor/plugins `pstack`
   (`principle-*` skills, adapted 2026-11-30; source URL at the top of each file).
 - `references/anti-overengineering.md` — this repository's former `anti-overengineering` skill.
+- `references/read-your-diff.md`, `references/language-checks.md`, `references/migrations.md` —
+  written in our own words from the ideas of `@firstpick/pi-skill-code-quality` 0.2.0
+  (<https://github.com/Firstp1ck/pi-coding-agent-forge>, `pi-skill-code-quality`, MIT,
+  © 2026 Firstpick), which this skill replaces. No text is copied; its scanner is not carried
+  over, because crapper, dryer and mutator cover measurement here.
 
 Companion tools the skill names but this repository does not vendor:
 crapper, dryer and mutator (sources in `measure-code`), and uml-viewer.

@@ -167,6 +167,16 @@ Every time you are asked to make a change follow:
 * Before approving or implementing a non-trivial refactor or design change, apply the
   complexity gate in `references/anti-overengineering.md`. It may reject the change.
 
+## Read Your Own Diff
+
+* Before you call a change done, read your diff against `references/read-your-diff.md`:
+  error handling, resource lifetimes, stale comments, security,
+  and tests whose expected values do not come from the code under test.
+* Language-specific points are in `references/language-checks.md`.
+* When asked only to review, stay read-only: report findings and edit nothing.
+* When a change moves callers, data or an interface and cannot land in one safe edit, plan it
+  with `references/migrations.md`.
+
 ## Name the Branch
 
 * Before the first commit, put the work on a branch named `<type>/<slug>`.
