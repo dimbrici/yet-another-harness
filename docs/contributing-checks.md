@@ -60,7 +60,7 @@ pull request, through the upstream `pre-commit/action`.
 | detect-private-key | pre-commit-hooks | private key blocks |
 | detect-secrets | Yelp/detect-secrets | credentials and high-entropy strings |
 | markdownlint | markdownlint-cli | Markdown structure, with autofix |
-| actionlint | rhysd/actionlint | GitHub Actions workflow syntax and expressions, plus shellcheck over `run:` blocks when shellcheck is on PATH |
+| jactionlint | jdx/jactionlint (maintained fork of rhysd/actionlint) | GitHub Actions workflow and composite action syntax and expressions, plus shellcheck over `run:` blocks when shellcheck is on PATH |
 | zizmor | zizmorcore/zizmor-pre-commit | GitHub Actions security: template injection, broad permissions, unpinned actions, persisted credentials, Dependabot cooldown |
 | shellcheck | shellcheck-py | shell syntax and static analysis |
 | ruff | ruff-pre-commit | Python |

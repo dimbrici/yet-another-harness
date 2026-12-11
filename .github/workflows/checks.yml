@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # pre-commit is the only runner for repository checks, including actionlint and
+  # pre-commit is the only runner for repository checks, including jactionlint and
   # zizmor for these workflows.
   pre-commit:
     name: pre-commit hooks

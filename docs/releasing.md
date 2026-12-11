@@ -103,7 +103,7 @@ npm ci && bash .github/scripts/pack-tarball.sh && bash .github/scripts/smoke-ins
 - Dependabot bumps the actions and the npm devDependencies weekly.
 - Workflows set `permissions: {}` at the top and grant least privilege per job.
 - Checkouts use `persist-credentials: false`.
-- actionlint and zizmor run as pre-commit hooks, locally and in CI's pre-commit job.
+- jactionlint (a maintained actionlint fork) and zizmor run as pre-commit hooks, locally and in CI's pre-commit job.
 
 ## Moving to the npm registry later
 
