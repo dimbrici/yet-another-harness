@@ -19,6 +19,7 @@ export default function (pi: ExtensionAPI) {
       "'create' makes a new file from body and is refused if the file exists; " +
       "'append' adds a '## heading' section and body to the end of an existing file and is refused if it does not exist. " +
       "Existing content is never modified. File is a plain .md name, not a path. " +
+      "To correct an earlier section, append a new one with supersedes set to the earlier heading (without the ##); the earlier section stays. " +
       "Bodies and headings that contain context-guard markers are refused.",
     promptSnippet: "ledger_update: the only way to write .planning/ledger/ (create a file, or append a section)",
     parameters: Type.Object(
@@ -26,6 +27,9 @@ export default function (pi: ExtensionAPI) {
         operation: StringEnum(["create", "append"]),
         file: Type.String({ description: "Plain .md file name inside .planning/ledger/, e.g. T280-decision.md" }),
         heading: Type.Optional(Type.String({ description: "Section heading text, required for append (without the ##)" })),
+        supersedes: Type.Optional(
+          Type.String({ description: "Append only: heading of the earlier section this one corrects (without the ##)" }),
+        ),
         body: Type.String({ description: "Markdown body to write" }),
       },
       { additionalProperties: false },
@@ -38,6 +42,7 @@ export default function (pi: ExtensionAPI) {
         operation: params.operation,
         file: params.file,
         heading: params.heading,
+        supersedes: params.supersedes,
         body: params.body,
       });
       return {

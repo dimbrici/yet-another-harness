@@ -8,6 +8,10 @@
  *           the file does not exist. Existing bytes are never touched.
  * There is no rewrite, edit or delete, so a ledger file can only grow.
  *
+ * Corrections: an append may name, in `supersedes`, the heading of an earlier section in
+ * the same file. The new section then opens with a `Supersedes: <heading>` line, and the
+ * earlier section stays as it was. The heading must match a whole `## ` line in the file.
+ *
  * Context-guard markers are refused. A context-guard trim replaces old tool output with a
  * placeholder that names a retrieval id; a model that copied such a placeholder into a
  * write once overwrote real files. A refusal writes nothing and says what to do instead.
@@ -23,6 +27,7 @@ export interface LedgerRequest {
   operation: LedgerOperation;
   file: string;
   heading?: string;
+  supersedes?: string;
   body: string;
 }
 
@@ -71,7 +76,15 @@ function checkNoMarker(field: string, text: string): void {
   }
 }
 
-export function ledgerUpdate({ cwd, operation, file, heading, body }: LedgerRequest): LedgerResult {
+/** Checks a single-line, marker-free value of a named field and returns it trimmed. */
+function singleLine(field: string, value: string): string {
+  if (value.trim() === "") throw new LedgerRefusal(`${field} must not be empty.`);
+  if (/[\r\n]/.test(value)) throw new LedgerRefusal(`${field} must be a single line.`);
+  checkNoMarker(field, value);
+  return value.trim();
+}
+
+export function ledgerUpdate({ cwd, operation, file, heading, supersedes, body }: LedgerRequest): LedgerResult {
   if (operation !== "create" && operation !== "append") {
     throw new LedgerRefusal(`unknown operation "${String(operation)}". Use "create" or "append"; nothing else writes the ledger.`);
   }
@@ -83,6 +96,9 @@ export function ledgerUpdate({ cwd, operation, file, heading, body }: LedgerRequ
   const path = join(dir, file);
 
   if (operation === "create") {
+    if (supersedes !== undefined) {
+      throw new LedgerRefusal(`supersedes works only with append: a new file has no earlier section to replace.`);
+    }
     mkdirSync(dir, { recursive: true });
     try {
       // flag "wx" fails if anything already sits at the path, a symlink included.
@@ -97,10 +113,9 @@ export function ledgerUpdate({ cwd, operation, file, heading, body }: LedgerRequ
     }
   } else {
     // operation is "append" here: the check at the top refused everything else.
-    const title = heading ?? "";
-    if (title.trim() === "") throw new LedgerRefusal("append needs a non-empty heading.");
-    if (/[\r\n]/.test(title)) throw new LedgerRefusal("the heading must be a single line.");
-    checkNoMarker("heading", title);
+    if ((heading ?? "").trim() === "") throw new LedgerRefusal("append needs a non-empty heading.");
+    const title = singleLine("the heading", heading ?? "");
+    const replaced = supersedes === undefined ? undefined : singleLine("supersedes", supersedes);
 
     let stat;
     try {
@@ -113,8 +128,14 @@ export function ledgerUpdate({ cwd, operation, file, heading, body }: LedgerRequ
     }
 
     const current = readFileSync(path, "utf8");
+    if (replaced !== undefined && !current.split(/\r?\n/).some((line) => line.trimEnd() === `## ${replaced}`)) {
+      throw new LedgerRefusal(
+        `${file} has no section headed "## ${replaced}". supersedes must name an existing section heading exactly, without the ##.`,
+      );
+    }
+    const note = replaced === undefined ? "" : `Supersedes: ${replaced}\n\n`;
     const separator = current === "" || current.endsWith("\n\n") ? "" : current.endsWith("\n") ? "\n" : "\n\n";
-    appendFileSync(path, `${separator}## ${title.trim()}\n\n${body.trimEnd()}\n`);
+    appendFileSync(path, `${separator}## ${title}\n\n${note}${body.trimEnd()}\n`);
   }
 
   return { file, operation, size: statSync(path).size };
