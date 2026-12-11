@@ -44,14 +44,17 @@ repos:
         # no comments, so the inline allowlist pragma cannot go on that line.
         args: [--exclude-lines, '"bootstrap-sha": "[0-9a-f]{40}"']
 
-  # GitHub Actions. actionlint checks workflow syntax and expressions, and runs
+  # GitHub Actions. jactionlint checks workflow syntax and expressions, and runs
   # shellcheck over `run:` blocks when shellcheck is on PATH (it is on GitHub's
   # runners). zizmor audits workflows and dependabot.yml for security problems:
   # template injection, broad permissions, unpinned actions, persisted credentials.
-  - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+  # jactionlint is jdx's maintained fork of rhysd/actionlint. It knows GitHub's
+  # self-repository syntax (uses: $/path) and also lints composite action.yml files.
+  # Pinned to the v2.7.1 commit; pre-commit builds it from source, checked by go.sum.
+  - repo: https://github.com/jdx/jactionlint
+    rev: 78d575f30adb2ba976bff105df28d1c152f2b14e # frozen: v2.7.1  # pragma: allowlist secret
     hooks:
-      - id: actionlint
+      - id: jactionlint
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: v1.32.0

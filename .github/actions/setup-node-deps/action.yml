@@ -1,0 +1,23 @@
+# Node with the npm cache, then a clean install from package-lock.json. For jobs
+# that build or test the yeah package. Never use it in a job holding a write
+# token: a poisoned npm cache would reach that token.
+name: Set up Node and install dependencies
+description: Set up Node with the npm cache and run npm ci.
+
+inputs:
+  node-version:
+    description: Node major version, e.g. 24.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+
+    - name: Install dependencies
+      shell: bash
+      run: npm ci

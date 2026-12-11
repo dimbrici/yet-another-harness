@@ -1,0 +1,27 @@
+# Every pre-commit hook on every file, at the pre-commit stage and then at the
+# pre-push stage, which runs the test suites. Node must already be set up: the
+# markdownlint hook and the node --test suites run on the system node.
+name: Run the pre-commit hooks
+description: Run every hook at the pre-commit and pre-push stages, with cached hook environments.
+
+runs:
+  using: composite
+  steps:
+    # The pre-commit action brings its own Python; the hook environments stay
+    # pre-commit's own business, cached across runs.
+    - name: Cache pre-commit hook environments
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/pre-commit
+        key: pre-commit-${{ runner.os }}-v1-${{ hashFiles('.pre-commit-config.yaml') }}
+        restore-keys: pre-commit-${{ runner.os }}-v1-
+
+    - name: Hooks (pre-commit stage)
+      uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
+      with:
+        extra_args: --all-files --show-diff-on-failure
+
+    - name: Hooks and tests (pre-push stage)
+      uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
+      with:
+        extra_args: --all-files --hook-stage pre-push --show-diff-on-failure

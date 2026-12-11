@@ -12,8 +12,11 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: development
+  # The workflows and the local composite actions under .github/actions.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
     cooldown:
