@@ -1,0 +1,210 @@
+// Tests for the ledger write rules: what is written, what is refused, and that a refusal
+// leaves the ledger exactly as it was.
+//
+// These drive pi-extensions/lib/ledger-update.ts directly, so they need no pi install and
+// run in CI. The tool entry is tested separately in ledger-update-entry.test.mjs.
+// Every case works in its own temp directory, and every directory is removed afterwards.
+
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, beforeEach, describe, test } from "node:test";
+
+import { ledgerUpdate } from "../lib/ledger-update.ts";
+
+const made = [];
+let root;
+let ledger;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "ledger-update-test-"));
+  made.push(root);
+  ledger = join(root, ".planning", "ledger");
+  mkdirSync(ledger, { recursive: true });
+});
+after(() => {
+  for (const dir of made) rmSync(dir, { recursive: true, force: true });
+});
+
+/** Every file under root, with its bytes: what a refusal must leave unchanged. */
+function snapshot() {
+  const files = {};
+  for (const rel of readdirSync(root, { recursive: true })) {
+    const full = join(root, rel);
+    if (statSync(full).isFile()) files[rel] = readFileSync(full, "utf8");
+  }
+  return files;
+}
+
+function seed(name, content) {
+  writeFileSync(join(ledger, name), content, "utf8");
+}
+
+function read(name) {
+  return readFileSync(join(ledger, name), "utf8");
+}
+
+function write(params) {
+  return ledgerUpdate({ cwd: root, ...params });
+}
+
+/** Asserts the call was refused as a ledger refusal. Callers branch on the name, not the text. */
+function refused(fn) {
+  assert.throws(fn, (error) => error.name === "LedgerRefusal");
+}
+
+describe("create", () => {
+  test("writes a new file and returns its name and its size on disk", () => {
+    const result = write({ operation: "create", file: "T280-decision.md", body: "# T280\n\nArm Y chosen." });
+    assert.equal(read("T280-decision.md"), "# T280\n\nArm Y chosen.\n");
+    assert.equal(result.file, "T280-decision.md");
+    assert.equal(result.size, statSync(join(ledger, "T280-decision.md")).size);
+  });
+
+  test("refuses an existing file and leaves its bytes alone", () => {
+    seed("T1-state.md", "original line\n");
+    const before = snapshot();
+    refused(() => write({ operation: "create", file: "T1-state.md", body: "replacement" }));
+    assert.deepEqual(snapshot(), before);
+  });
+});
+
+describe("append", () => {
+  test("adds the heading and body at the end and keeps the old bytes as a prefix", () => {
+    const old = "# T2\n\nfirst event\n";
+    seed("T2-events.md", old);
+    write({ operation: "append", file: "T2-events.md", heading: "Second event", body: "second event body" });
+    const now = read("T2-events.md");
+    assert.ok(now.startsWith(old), "existing content changed");
+    assert.ok(now.split("\n").includes("## Second event"), "heading is not on its own line");
+    assert.ok(now.endsWith("second event body\n"), "body is not at the end");
+  });
+
+  test("refuses a file that does not exist and creates nothing", () => {
+    const before = snapshot();
+    refused(() => write({ operation: "append", file: "T3-missing.md", heading: "h", body: "b" }));
+    assert.deepEqual(snapshot(), before);
+  });
+
+  test("refuses a symlink, and the file it points to is not written", () => {
+    const outside = join(root, "outside.md");
+    writeFileSync(outside, "outside original\n", "utf8");
+    symlinkSync(outside, join(ledger, "T4-link.md"));
+    const before = snapshot();
+    refused(() => write({ operation: "append", file: "T4-link.md", heading: "h", body: "b" }));
+    assert.deepEqual(snapshot(), before);
+  });
+
+  test("refuses a directory with the same name, and writes nothing", () => {
+    mkdirSync(join(ledger, "T11-dir.md"));
+    const before = snapshot();
+    refused(() => write({ operation: "append", file: "T11-dir.md", heading: "h", body: "b" }));
+    assert.deepEqual(snapshot(), before);
+  });
+
+  test("refuses an unknown operation and never falls through to append", () => {
+    seed("T12.md", "keep me\n");
+    const before = snapshot();
+    refused(() => write({ operation: "replace", file: "T12.md", heading: "h", body: "b" }));
+    refused(() => write({ operation: "delete", file: "T12.md", body: "b" }));
+    assert.deepEqual(snapshot(), before);
+  });
+
+  // The separator before the new heading depends on how the file ends. Each case is
+  // checked byte for byte, because a missing blank line breaks the Markdown structure.
+  test("after a file that ends in a blank line, adds no extra separator", () => {
+    seed("S1.md", "a\n\n");
+    write({ operation: "append", file: "S1.md", heading: "h", body: "b" });
+    assert.equal(read("S1.md"), "a\n\n## h\n\nb\n");
+  });
+
+  test("after a file with no final newline, adds a blank line first", () => {
+    seed("S2.md", "a");
+    write({ operation: "append", file: "S2.md", heading: "h", body: "b" });
+    assert.equal(read("S2.md"), "a\n\n## h\n\nb\n");
+  });
+
+  test("into an empty file, writes the section with no leading blank line", () => {
+    seed("S3.md", "");
+    write({ operation: "append", file: "S3.md", heading: "h", body: "b" });
+    assert.equal(read("S3.md"), "## h\n\nb\n");
+  });
+});
+
+describe("file names", () => {
+  const refusedNames = [
+    "../escape.md",
+    "sub/x.md",
+    "/tmp/abs.md",
+    "a\\b.md",
+    "notes.txt",
+    ".hidden.md",
+    "x..md",
+    "noext",
+    "a\n.md",
+    "a\r.md",
+    "a\tb.md",
+    "a\x00b.md",
+    "a\x7fb.md",
+  ];
+  for (const file of refusedNames) {
+    test(`refuses ${JSON.stringify(file)} and writes nothing`, () => {
+      const before = snapshot();
+      refused(() => write({ operation: "create", file, body: "content" }));
+      assert.deepEqual(snapshot(), before);
+    });
+  }
+
+  test("accepts a plain .md name with a space in it", () => {
+    write({ operation: "create", file: "T5 notes.md", body: "content" });
+    assert.equal(read("T5 notes.md"), "content\n");
+  });
+});
+
+describe("content", () => {
+  for (const body of ["", "   ", "\n\t\n"]) {
+    test(`refuses an empty or whitespace-only body ${JSON.stringify(body)}`, () => {
+      const before = snapshot();
+      refused(() => write({ operation: "create", file: "T6.md", body }));
+      assert.deepEqual(snapshot(), before);
+    });
+  }
+
+  test("refuses an empty heading on append", () => {
+    seed("T7.md", "x\n");
+    const before = snapshot();
+    refused(() => write({ operation: "append", file: "T7.md", heading: "  ", body: "b" }));
+    assert.deepEqual(snapshot(), before);
+  });
+
+  const markerBodies = {
+    "retrieval reference": "see [old read output: 60 lines, 3163 chars hidden · context_retrieve id=26a8e412b4]",
+    "client-side trim phrase": "3163 chars hidden here by a client-side trim",
+  };
+  for (const [kind, body] of Object.entries(markerBodies)) {
+    test(`refuses a body carrying a ${kind} marker, on create and on append`, () => {
+      seed("T8.md", "keep me\n");
+      const before = snapshot();
+      refused(() => write({ operation: "create", file: "T8-new.md", body }));
+      refused(() => write({ operation: "append", file: "T8.md", heading: "h", body }));
+      assert.deepEqual(snapshot(), before);
+    });
+  }
+
+  test("refuses a heading carrying a marker", () => {
+    seed("T9.md", "keep me\n");
+    const before = snapshot();
+    refused(() => write({ operation: "append", file: "T9.md", heading: "context_retrieve id=0123456789", body: "b" }));
+    assert.deepEqual(snapshot(), before);
+  });
+
+  test("accepts prose that only mentions markers, and writes it", () => {
+    write({
+      operation: "create",
+      file: "T10-prose.md",
+      body: "The check found zero 'chars hidden' markers and no context_retrieve references.",
+    });
+    assert.ok(read("T10-prose.md").includes("zero 'chars hidden' markers"));
+  });
+});
