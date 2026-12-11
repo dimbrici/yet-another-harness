@@ -49,7 +49,7 @@ confirm the agent actually started a turn.
 
 ## Guard: Orchestrator-only
 
-All three tools are **registered in every session but refuse to run outside the
+All four tools are **registered in every session but refuse to run outside the
 Orchestrator**, because the Orchestrator is the sole control plane and a worker must
 not dispatch workers.
 
