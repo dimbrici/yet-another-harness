@@ -38,24 +38,8 @@ jobs:
         with:
           node-version: 24
 
-      # The pre-commit action brings its own Python; the hook environments stay
-      # pre-commit's own business, cached across runs.
-      - name: Cache pre-commit hook environments
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/pre-commit
-          key: pre-commit-${{ runner.os }}-v1-${{ hashFiles('.pre-commit-config.yaml') }}
-          restore-keys: pre-commit-${{ runner.os }}-v1-
-
-      - name: Hooks (pre-commit stage)
-        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
-        with:
-          extra_args: --all-files --show-diff-on-failure
-
-      - name: Hooks and tests (pre-push stage)
-        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
-        with:
-          extra_args: --all-files --hook-stage pre-push --show-diff-on-failure
+      - name: Run the hooks
+        uses: $/.github/actions/run-hooks
 
   # The yeah CLI suite, including the pack test that builds, packs and installs the
   # package. It needs the esbuild devDependency, so it runs here and never in a hook.
@@ -79,14 +63,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up Node and install dependencies
+        uses: $/.github/actions/setup-node-deps
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Test
         run: npm test
@@ -105,17 +85,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up Node and install dependencies
+        uses: $/.github/actions/setup-node-deps
         with:
           node-version: 24
-          cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Read the package version
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >>"$GITHUB_OUTPUT"
 
-      - name: Pack the tarball
-        run: .github/scripts/pack-tarball.sh
-
-      - name: Smoke test the tarball
-        run: .github/scripts/smoke-install.sh ./yeah.tgz "$(node -p "require('./package.json').version")"
+      - name: Pack and smoke test the tarball
+        uses: $/.github/actions/pack-and-smoke
+        with:
+          version: ${{ steps.version.outputs.version }}

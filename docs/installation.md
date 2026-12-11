@@ -125,7 +125,7 @@ Nothing is renamed yet, and no file in the repository changes because of it.
 | `package-lock.json` (carries the package name twice; regenerate with `npm install` after renaming the package) | keep | change | change |
 | `PACKAGE_NAME` in `tools/yeah/cli.ts` | keep | change | change |
 | `bin` name `yeah` in `package.json` | keep | keep | change |
-| Stable asset `yeah.tgz`: `STABLE_NAME` in `.github/scripts/pack-tarball.sh`, `STABLE_ASSET_NAME` in `tools/yeah/upgrade.ts`, used literally in `.github/workflows/release.yml` and `.github/workflows/checks.yml`; changes only if you decide to rename the CLI asset, and then edit those four files and every install URL | optional | optional | optional |
+| Stable asset `yeah.tgz`: `STABLE_NAME` in `.github/scripts/pack-tarball.sh`, `STABLE_ASSET_NAME` in `tools/yeah/upgrade.ts`, used literally in `.github/workflows/release.yml` and `.github/actions/pack-and-smoke/action.yml`; changes only if you decide to rename the CLI asset, and then edit those four files and every install URL | optional | optional | optional |
 | Versioned asset `dimbrici-yeah-<v>.tgz`, named from the package name by npm | keep | change | change |
 | `package-name` in `release-please-config.json` | keep | change | change |
 | Install URLs in `README.md` and `docs/*` | change | change | change |
@@ -141,7 +141,7 @@ Notes on the table:
 
 - `packageRoot()` in `tools/yeah/cli.ts` finds the package by `PACKAGE_NAME`.
   It must change in the same commit as `package.json` `name`, or an installed CLI cannot find its own framework payload.
-- The stable asset name is hardcoded as `STABLE_NAME` in `.github/scripts/pack-tarball.sh` and used literally in `release.yml` and `checks.yml`; it does not derive from the package name.
+- The stable asset name is hardcoded as `STABLE_NAME` in `.github/scripts/pack-tarball.sh` and used literally in `release.yml` and the `pack-and-smoke` action; it does not derive from the package name.
   The versioned `dimbrici-yeah-<v>.tgz` is derived from the package name by npm.
 - GitHub redirects the old repository URL after a rename; verify release download links still resolve and do not rely on the redirect long-term.
   Update every URL regardless.

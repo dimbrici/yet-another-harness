@@ -43,8 +43,8 @@ The `tarball` job:
 1. Checks out the tag.
 2. Verifies the tag equals `v` plus the `package.json` version, and that the tagged commit is on `main`.
 3. Runs `npm ci` and `npm test`, then checks the tree is clean.
-4. Runs `.github/scripts/pack-tarball.sh`, which runs `npm pack` and asserts `dist/yeah.js`, `.yeah-framework.json`, `package.json` and `LICENSE` are in the tarball.
-5. Runs `.github/scripts/smoke-install.sh ./yeah.tgz <version>`, which installs the tarball and checks `yeah --version`.
+4. Through the `pack-and-smoke` action in `.github/actions/`, runs `.github/scripts/pack-tarball.sh`, which runs `npm pack` and asserts `dist/yeah.js`, `.yeah-framework.json`, `package.json` and `LICENSE` are in the tarball.
+5. In the same action, runs `.github/scripts/smoke-install.sh ./yeah.tgz <version>`, which installs the tarball and checks `yeah --version`.
 6. Uploads the assets with `gh release upload --clobber`.
 7. Smoke-installs again from the release URL, with retries, to confirm the published asset works.
 
@@ -88,7 +88,7 @@ The default workflow token permissions stay read-only.
 ## Testing the release path
 
 Every pull request runs a `release-dry-run` job in `checks.yml`.
-It runs the same two scripts as the release: pack, then a local smoke install.
+It calls the same `pack-and-smoke` action as the release: pack, then a local smoke install.
 So the release path is exercised before any release.
 
 To run it locally:

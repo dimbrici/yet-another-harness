@@ -52,6 +52,10 @@ repos:
     rev: v1.7.12
     hooks:
       - id: actionlint
+        # actionlint 1.7.12 predates GitHub's self-repository syntax (uses: $/path),
+        # which loads a local action from the workflow's own commit, and reports it
+        # as a missing ref. Drop that one message; remove this once actionlint knows it.
+        args: [-ignore, 'specifying action "\$/']
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: v1.32.0

@@ -126,14 +126,13 @@ jobs:
             exit 1
           fi
 
-      - name: Pack the tarball
+      # $/ loads the action from this workflow's own commit, not from the checked-out
+      # tag, so a manual dispatch for a release older than the action still works.
+      - name: Pack and smoke test the tarball
         id: pack
-        run: .github/scripts/pack-tarball.sh
-
-      - name: Smoke test the tarball
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: .github/scripts/smoke-install.sh ./yeah.tgz "$VERSION"
+        uses: $/.github/actions/pack-and-smoke
+        with:
+          version: ${{ steps.version.outputs.version }}
 
       # --clobber makes a re-run replace the assets instead of failing.
       - name: Attach the tarball to the release
