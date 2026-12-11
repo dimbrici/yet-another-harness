@@ -166,7 +166,7 @@ Starting assigned work; `orch_dispatch` validates worker/tab naming, checks prov
 
 ### Relay
 
-A watch-only worker observer. Generated relays require reports newer than their arm stamp, the recorded dispatch time. Settlement is not verified completion.
+A watch-only worker observer. A generated relay settles only on a worker's turn end whose final message starts with the dispatched marker. Settlement is not verified completion.
 
 ### Callback
 

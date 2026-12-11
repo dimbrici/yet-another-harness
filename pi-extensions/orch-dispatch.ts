@@ -13,8 +13,8 @@
  * no default role and no fallback provider: an unassigned role is an error.
  *
  * It also collapses the rest of the hand-run dance: create the tab, refuse to
- * clobber a live agent, submit the brief, arm a watch-only relay that gates on the
- * report being newer than an arm-time stamp, and confirm the agent actually started
+ * clobber a live agent, submit the brief, arm a watch-only relay that settles on the
+ * worker's final message carrying the marker, and confirm the agent actually started
  * a turn.
  *
  * Tools are registered for every session but refuse to run outside the
@@ -35,6 +35,10 @@ import { spawn } from "node:child_process";
 // separate statement because the import-shape test pins the relayScript import line.
 import { relayScript } from "./lib/relay-script.mjs";
 import { briefMismatch } from "./lib/relay-script.mjs";
+import { readAgentGet } from "./lib/herdr-agent.mjs";
+// The marker rule lives in session-turn.mjs (classifyTurn). orch_status reads the last saved
+// turn through it, so the settle gate and the status line can never disagree.
+import { lastSavedTurn } from "./lib/session-turn.mjs";
 // Lane state (relay scripts, with their stamps and logs) is resolved per REPO rather
 // than from one project's hardcoded /tmp path. See ./lib/orch-home.mjs for the
 // convention and for how to pin a repo to a legacy directory.
@@ -218,8 +222,17 @@ async function herdrResult(pi: ExtensionAPI, args: string[]): Promise<any> {
   return result.code === 0 ? asJson(result.stdout)?.result : undefined;
 }
 
-async function agentInfo(pi: ExtensionAPI, target: string): Promise<HerdrAgent | undefined> {
-  return (await herdrResult(pi, ["agent", "get", target]))?.agent;
+type AgentLookup =
+  | { state: "found"; agent: HerdrAgent }
+  | { state: "absent" }
+  | { state: "unknown"; detail: string };
+
+/**
+ * Ask herdr about one agent. Only herdr's own agent_not_found is "absent": a call that
+ * timed out or failed is "unknown", never proof that the agent is gone.
+ */
+async function agentLookup(pi: ExtensionAPI, target: string): Promise<AgentLookup> {
+  return readAgentGet(await sh(pi, "herdr", ["agent", "get", target]));
 }
 
 /** Read the model pi actually chose, out of the live agent's session file. */
@@ -343,8 +356,10 @@ async function assertProviderReady(pi: ExtensionAPI, provider: string, model: st
 }
 
 /** Index the generated relay scripts by the agent they watch, for the repo at `cwd`. */
-function relayIndex(cwd: string): Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string }> {
-  const index: Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string }> = {};
+function relayIndex(
+  cwd: string,
+): Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string; finalDir?: string }> {
+  const index: Record<string, { script: string; task?: string; report?: string; marker?: string; tskId?: string; finalDir?: string }> = {};
   const dir = relayDir(cwd);
   if (!existsSync(dir)) return index;
   for (const name of readdirSync(dir)) {
@@ -368,6 +383,7 @@ function relayIndex(cwd: string): Record<string, { script: string; task?: string
       report: field("REPORT"),
       marker: field("MARKER"),
       tskId: field("TSK_ID"),
+      finalDir: field("FINAL_DIR"),
     };
   }
   return index;
@@ -412,8 +428,9 @@ async function pollTurn(
   let state = "unknown";
   let model: string | undefined;
   while (Date.now() < deadline) {
-    const info = await agentInfo(pi, name);
-    if (info) {
+    const found = await agentLookup(pi, name);
+    if (found.state === "found") {
+      const info = found.agent;
       state = info.agent_status ?? "unknown";
       model = model ?? modelFromSession(info.agent_session?.value);
       if (model && (state === "working" || state === "blocked" || state === "done")) break;
@@ -557,11 +574,17 @@ export default function (pi: ExtensionAPI) {
         if (!pane) throw new Error("could not read the new tab's root pane id from herdr");
       }
 
-      const existing = await agentInfo(pi, params.agent);
-      if (existing) {
+      const existing = await agentLookup(pi, params.agent);
+      if (existing.state === "found") {
         throw new Error(
-          `an agent named '${params.agent}' already exists (state ${existing.agent_status ?? "?"}); ` +
+          `an agent named '${params.agent}' already exists (state ${existing.agent.agent_status ?? "?"}); ` +
             "refusing to replace it. Stop it first, or pick another name.",
+        );
+      }
+      if (existing.state === "unknown") {
+        throw new Error(
+          `could not confirm that no agent named '${params.agent}' exists (${existing.detail}); ` +
+            "refusing to start one that might replace it. Check herdr and dispatch again.",
         );
       }
 
@@ -584,8 +607,8 @@ export default function (pi: ExtensionAPI) {
 
       await shOk(pi, "herdr", startArgs);
 
-      // Arm the relay before submitting: the stamp must predate the report, or the
-      // freshness gate would never let the relay settle.
+      // Arm the relay before submitting: the arm time is what makes turns that end
+      // after it belong to this dispatch.
       const relayRoot = relayDir(cwd);
       mkdirSync(relayRoot, { recursive: true });
       const stamp = join(relayRoot, `${params.relayTask}.armed`);
@@ -671,7 +694,7 @@ export default function (pi: ExtensionAPI) {
         `  ready before   : ${ready ? "yes" : "no (timed out waiting for idle)"}`,
         `  state after    : ${state}`,
         `  relay          : ${scriptPath}`,
-        `  report gate    : ${reportPath} must contain ${JSON.stringify(params.marker)} and be newer than ${stamp}`,
+        `  settle gate    : the worker's final message must start with ${JSON.stringify(params.marker)}`,
       ];
       if (modelOk === "MISMATCH") {
         lines.push(
@@ -715,9 +738,9 @@ export default function (pi: ExtensionAPI) {
     name: "orch_status",
     label: "Worker status",
     description:
-      "Read the live state, the model each worker is actually running, and its relay/report/marker status in one call. " +
+      "Read the live state, the model each worker is actually running, its relay status, and the last turn it ended (settled or turn_ended, with the saved final message) in one call. " +
       "Nothing here is cached: state and model are read from Herdr and from each agent's own pi session file.",
-    promptSnippet: "Read workers' live state, model, and report/relay status",
+    promptSnippet: "Read workers' live state, model, relay status, and last turn end",
     promptGuidelines: [
       "Use orch_status instead of several 'herdr agent get' calls when checking on dispatched workers.",
       "Trust orch_status state idle/done as completion; a relay event is only a trigger to go and look.",
@@ -739,43 +762,29 @@ export default function (pi: ExtensionAPI) {
       const lines: string[] = [];
 
       for (const name of params.agents) {
-        const info = await agentInfo(pi, name);
+        const found = await agentLookup(pi, name);
+        const info = found.state === "found" ? found.agent : undefined;
         const relay = relays[name];
         const model = modelFromSession(info?.agent_session?.value);
         const row: any = {
           agent: name,
-          exists: Boolean(info),
-          state: info?.agent_status ?? "gone",
+          // "unknown" when herdr did not answer: that is not the same as gone.
+          exists: found.state === "found" ? true : found.state === "absent" ? false : "unknown",
+          state: info?.agent_status ?? (found.state === "absent" ? "gone" : "unknown"),
+          ...(found.state === "unknown" ? { lookupError: found.detail } : {}),
           pane: info?.pane_id ?? null,
           cwd: info?.cwd ?? null,
           model: model ?? null,
           relay: relay ? { script: relay.script, task: relay.task, alive: await relayAlive(pi, relay.script) } : null,
         };
 
-        if (relay?.report) {
-          const stamp = relay.task ? join(relayDir(ctx.cwd), `${relay.task}.armed`) : undefined;
-          const present = existsSync(relay.report);
-          const markerSeen = present && relay.marker
-            ? readFileSync(relay.report, "utf8").includes(relay.marker)
-            : false;
-          const fresh = present && stamp && existsSync(stamp)
-            ? statSync(relay.report).mtimeMs > statSync(stamp).mtimeMs
-            : false;
-          row.report = {
-            path: relay.report,
-            present,
-            markerSeen,
-            newerThanStamp: fresh,
-            mtime: present ? new Date(statSync(relay.report).mtime).toISOString() : null,
-          };
-        }
+        row.lastTurn =
+          relay?.finalDir && relay.task ? lastSavedTurn(relay.finalDir, relay.task, relay.marker ?? "") : null;
 
         details.push(row);
         lines.push(
-          `${name}: state=${row.state} model=${row.model ?? "?"} report=${
-            row.report ? `${row.report.present ? "yes" : "no"}/marker=${row.report.markerSeen ? "yes" : "no"}/fresh=${
-              row.report.newerThanStamp ? "yes" : "no"
-            }` : "no relay"
+          `${name}: state=${row.state} model=${row.model ?? "?"} last turn=${
+            row.lastTurn ? `${row.lastTurn.status} at ${row.lastTurn.savedAt}` : "none"
           } relay=${row.relay ? (row.relay.alive ? "watching" : "not running") : "-"}`,
         );
       }
@@ -814,13 +823,20 @@ export default function (pi: ExtensionAPI) {
       const details: any[] = [];
 
       for (const name of params.agents) {
-        const before = await agentInfo(pi, name);
+        const lookup = await agentLookup(pi, name);
+        const before = lookup.state === "found" ? lookup.agent : undefined;
         const pane = before?.pane_id;
         const row: any = { agent: name, found: Boolean(before), pane: pane ?? null };
 
-        if (!before) {
+        if (lookup.state === "absent") {
           row.outcome = "already gone";
           lines.push(`${name}: already gone`);
+          details.push(row);
+          continue;
+        }
+        if (lookup.state === "unknown") {
+          row.outcome = `UNKNOWN, not stopped: ${lookup.detail}`;
+          lines.push(`${name}: ${row.outcome}`);
           details.push(row);
           continue;
         }
@@ -834,7 +850,7 @@ export default function (pi: ExtensionAPI) {
         const deadline = Date.now() + timeout;
         let gone = false;
         while (Date.now() < deadline) {
-          if (!(await agentInfo(pi, name))) {
+          if ((await agentLookup(pi, name)).state === "absent") {
             gone = true;
             break;
           }

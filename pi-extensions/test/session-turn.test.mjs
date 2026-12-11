@@ -6,12 +6,12 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 
-import { classifyTurn, lastTurnEnd, readSessionTail } from "../lib/session-turn.mjs";
+import { classifyTurn, lastSavedTurn, lastTurnEnd, readSessionTail } from "../lib/session-turn.mjs";
 import { forAll, gen, TEXT_ALPHABET } from "./property.mjs";
 
 const SCRIPT = join(import.meta.dirname, "..", "lib", "session-turn.mjs");
@@ -93,8 +93,18 @@ describe("lastTurnEnd: examples", () => {
 });
 
 describe("classifyTurn", () => {
-  test("the dispatched marker anywhere in the final message settles", () => {
-    assert.equal(classifyTurn("intro\nREADY: T9 REPORT=/x.md\n", "READY: T9"), "settled");
+  test("the marker on the first line settles", () => {
+    assert.equal(classifyTurn("READY: T9 REPORT=/x.md\nall tests pass\n", "READY: T9"), "settled");
+  });
+  test("leading blank lines and markdown emphasis before the marker are allowed", () => {
+    assert.equal(classifyTurn("\n  \n**READY: T9** REPORT=/x.md", "READY: T9"), "settled");
+    assert.equal(classifyTurn("`READY: T9`", "READY: T9"), "settled");
+  });
+  test("the marker quoted later in the message does not settle", () => {
+    assert.equal(classifyTurn("Tests fail.\nShould I still write READY: T9?", "READY: T9"), "turn_ended");
+  });
+  test("the marker mid-way through the first line does not settle", () => {
+    assert.equal(classifyTurn("Should I write READY: T9 even though tests fail?", "READY: T9"), "turn_ended");
   });
   test("a final message without the marker is a plain turn end", () => {
     assert.equal(classifyTurn("I have a question before I continue.", "READY: T9"), "turn_ended");
@@ -167,16 +177,86 @@ describe("lastTurnEnd: properties", () => {
 });
 
 describe("classifyTurn: properties", () => {
-  test("text containing the marker always settles; text without it never does", () => {
+  const markerGen = gen.string("ABC:_9", 12);
+  test("a first line that starts with the marker always settles", () => {
+    forAll(gen.record({ after: gen.string(TEXT_ALPHABET), marker: markerGen }), ({ after, marker }) => {
+      if (!marker.trim()) return;
+      assert.equal(classifyTurn(marker + after, marker), "settled");
+    });
+  });
+  test("a marker that only appears after the first line never settles", () => {
     forAll(
-      gen.record({ before: gen.string(TEXT_ALPHABET), after: gen.string(TEXT_ALPHABET), marker: gen.string("ABC:_ 9", 12) }),
-      ({ before, after, marker }) => {
-        if (!marker) return;
-        assert.equal(classifyTurn(before + marker + after, marker), "settled");
-        const without = (before + after).split(marker).join("");
-        assert.equal(classifyTurn(without, marker), without.includes(marker) ? "settled" : "turn_ended");
+      gen.record({ first: gen.string("abcxyz .,?"), rest: gen.string(TEXT_ALPHABET), marker: markerGen }),
+      ({ first, rest, marker }) => {
+        if (!marker.trim() || !first.trim()) return;
+        assert.equal(classifyTurn(`${first}\n${rest}${marker}`, marker), "turn_ended");
       },
     );
+  });
+});
+
+// --- the last saved turn, as orch_status reads it ----------------------------------
+
+describe("lastSavedTurn", () => {
+  let dir;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "last-saved-turn-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  // Writes a saved turn file and stamps its mtime (seconds since the epoch).
+  const saved = (name, text, mtimeSec) => {
+    const file = join(dir, name);
+    writeFileSync(file, text, "utf8");
+    utimesSync(file, mtimeSec, mtimeSec);
+    return file;
+  };
+
+  test("no folder at all is null, not an error", () => {
+    assert.equal(lastSavedTurn(join(dir, "missing"), "T9", "READY: T9"), null);
+  });
+
+  test("an empty folder is null", () => {
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9"), null);
+  });
+
+  test("picks the newest of two saved turns of the task", () => {
+    saved("T9-turn-old.md", "READY: T9 first", 1_000_000_000);
+    const newest = saved("T9-turn-new.md", "READY: T9 second", 1_000_000_100);
+    const found = lastSavedTurn(dir, "T9", "READY: T9");
+    assert.equal(found.file, newest);
+    assert.equal(found.excerpt, "READY: T9 second");
+    assert.equal(found.savedAt, new Date(1_000_000_100 * 1000).toISOString());
+  });
+
+  test("a message that starts with the marker, bolded, is settled", () => {
+    saved("T9-turn-a.md", "**READY: T9** done", 1_000_000_000);
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9").status, "settled");
+  });
+
+  test("a question quoting the marker on line 1 is turn_ended", () => {
+    saved("T9-turn-a.md", "should I write READY: T9?", 1_000_000_000);
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9").status, "turn_ended");
+  });
+
+  test("the marker only on a later line is turn_ended", () => {
+    saved("T9-turn-a.md", "I need a decision.\nREADY: T9 once you answer", 1_000_000_000);
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9").status, "turn_ended");
+  });
+
+  test("files of another task are ignored, even when newer", () => {
+    const mine = saved("T9-turn-a.md", "READY: T9", 1_000_000_000);
+    saved("OTHER-turn-b.md", "READY: OTHER", 1_000_000_500);
+    saved("T9-IMPL-turn-c.md", "READY: T9-IMPL", 1_000_000_600);
+    assert.equal(lastSavedTurn(dir, "T9", "READY: T9").file, mine);
+  });
+
+  test("the excerpt is the first 200 characters with whitespace collapsed", () => {
+    saved("T9-turn-a.md", `first\n\n   line\tof text ${"x".repeat(300)}`, 1_000_000_000);
+    const { excerpt } = lastSavedTurn(dir, "T9", "READY: T9");
+    assert.equal(excerpt.length, 200);
+    assert.ok(excerpt.startsWith("first line of text xxx"));
+    assert.ok(!/\s{2}|\n|\t/.test(excerpt));
   });
 });
 
@@ -225,6 +305,26 @@ describe("readSessionTail and the CLI", () => {
     assert.equal(readFileSync(final, "utf8"), "READY: T9\nline two\twith tab");
     assert.equal(stop, "stop");
     assert.equal(excerpt, "READY: T9 line two with tab");
+  });
+
+  test("CLI saves a turn's final message once and never rewrites it", () => {
+    const end = assistant({ text: "READY: T9 first" });
+    const file = join(dir, "once.jsonl");
+    writeFileSync(file, jsonl([user(), end]));
+    const first = cli(file, String(ARMED), "READY: T9", dir, "T9").stdout.split("\t")[2];
+    writeFileSync(first, "what the Orchestrator already read");
+    const again = cli(file, String(ARMED), "READY: T9", dir, "T9").stdout.split("\t")[2];
+    assert.equal(again, first);
+    assert.equal(readFileSync(first, "utf8"), "what the Orchestrator already read");
+  });
+
+  test("CLI leaves no temporary file behind in the turns folder", () => {
+    const file = join(dir, "tmp.jsonl");
+    writeFileSync(file, jsonl([user(), assistant({ text: "READY: T9" })]));
+    const out = join(dir, "turns");
+    mkdirSync(out);
+    cli(file, String(ARMED), "READY: T9", out, "T9");
+    assert.deepEqual(readdirSync(out).filter((name) => !name.endsWith(".md")), []);
   });
 
   test("CLI prints nothing when no turn has ended, or the file is missing", () => {

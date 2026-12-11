@@ -91,7 +91,7 @@ Abbreviations: **ORCH** = `.planning/orch/roles/orchestrator.md`, **EXEC** = `.p
 | Decision-side pairs separate by fresh context, not family | ORCH:15 |
 | No silent fallback; stop, record, ask the human | ORCH:34 |
 | Bad or missing routing file: stop before dispatch | ORCH:35 |
-| Relay is a plain watch-only script, no model, no tokens, watches ONE agent, wakes the orchestrator when the agent settled AND the report exists | DISPATCH (`orch-dispatch.md`) |
+| Relay is a plain watch-only script, no model, no tokens, watches ONE agent, wakes the orchestrator when the agent's turn ends with the marker | DISPATCH (`orch-dispatch.md`) |
 | RELAY_EVENT with settled / blocked / error; deduplicated by task ID | ORCH:48; ORCH:50; ORCH:57 |
 | Orchestrator verifies exact marker, complete report, baseline + scope, authorization, actual agent state | ORCH:48 |
 | `idle` or `done` is proof; `blocked`, `unknown`, disappearance, or an unverified local claim is not | ORCH:48 |

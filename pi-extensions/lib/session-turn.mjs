@@ -14,7 +14,18 @@
 //
 // Node built-ins only: the generated relay runs this file directly as a command.
 
-import { closeSync, fstatSync, openSync, readSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -59,9 +70,17 @@ export function lastTurnEnd(text, armedAtMs) {
   return null;
 }
 
-/** `settled` when the final message carries the dispatched marker, else `turn_ended`. */
+/**
+ * `settled` when the final message's first non-empty line starts with the dispatched
+ * marker, else `turn_ended`. Markdown emphasis or quoting before the marker is ignored.
+ * Only the first line counts: a worker that quotes the marker later ("should I write
+ * READY: T9 even though tests fail?") has not reported.
+ */
 export function classifyTurn(text, marker) {
-  return marker && String(text).includes(marker) ? "settled" : "turn_ended";
+  if (!marker) return "turn_ended";
+  const first = (String(text).split("\n").find((line) => line.trim()) ?? "").trimStart();
+  const bare = first.replace(/^[*_`#>-]+\s*/, "");
+  return first.startsWith(marker) || bare.startsWith(marker) ? "settled" : "turn_ended";
 }
 
 /**
@@ -90,10 +109,49 @@ const nameSafe = (value) => String(value).replace(/[^A-Za-z0-9._-]/g, "-").repla
 const field = (value) => String(value).replace(/\s+/g, " ").trim() || "-";
 
 /**
+ * The newest saved turn of `task` in `finalDir` (as main() names them), read back and
+ * classified with the same marker rule: `{ file, status, savedAt, excerpt }`, or null when
+ * there is none or it cannot be read. Newest by mtime, ties broken by name. Never throws.
+ */
+export function lastSavedTurn(finalDir, task, marker) {
+  try {
+    const prefix = `${nameSafe(task)}-turn-`;
+    let newest = null;
+    for (const name of readdirSync(finalDir)) {
+      if (!name.startsWith(prefix) || !name.endsWith(".md")) continue;
+      const file = join(finalDir, name);
+      let mtimeMs;
+      try {
+        mtimeMs = statSync(file).mtimeMs;
+      } catch {
+        continue;
+      }
+      if (
+        !newest ||
+        mtimeMs > newest.mtimeMs ||
+        (mtimeMs === newest.mtimeMs && name > newest.name)
+      ) {
+        newest = { name, file, mtimeMs };
+      }
+    }
+    if (!newest) return null;
+    const text = readFileSync(newest.file, "utf8");
+    return {
+      file: newest.file,
+      status: classifyTurn(text, marker),
+      savedAt: new Date(newest.mtimeMs).toISOString(),
+      excerpt: text.replace(/\s+/g, " ").trim().slice(0, EXCERPT_CHARS),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Command line for the relay:
  *   node session-turn.mjs <sessionFile> <armedAtMs> <marker> <outDir> <task>
- * On a turn end it saves the final message to <outDir>/<task>-turn-<id>.md and prints
- * one line of five tab-separated, never-empty fields:
+ * On a turn end it saves the final message to <outDir>/<task>-turn-<id>.md (once per
+ * turn) and prints one line of five tab-separated, never-empty fields:
  *   <id> <settled|turn_ended> <savedFile|-> <stopReason> <excerpt>
  * Otherwise it prints nothing. It always exits 0: a reading problem is "no turn end
  * seen", which the relay's idle watchdog still covers.
@@ -110,7 +168,13 @@ function main([sessionFile, armedAt, marker, outDir, task]) {
   let saved = "-";
   try {
     saved = join(outDir, `${nameSafe(task)}-turn-${id}.md`);
-    writeFileSync(saved, end.text, "utf8");
+    // Written once per turn, through a temporary file, so a reader never sees it empty
+    // or half-written and a later check never rewrites what was already read.
+    if (!existsSync(saved)) {
+      const temp = `${saved}.${process.pid}.tmp`;
+      writeFileSync(temp, end.text, "utf8");
+      renameSync(temp, saved);
+    }
   } catch (error) {
     saved = "-";
     process.stderr.write(`session-turn: could not save the final message: ${error?.message ?? error}\n`);

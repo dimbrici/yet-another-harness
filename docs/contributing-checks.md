@@ -42,7 +42,7 @@ The `Makefile` wraps the commands, so nobody has to remember paths or flags.
 | `make checks` | `pre-commit run --all-files`, every hook on every file |
 | `make checks-full` | the same, then `--hook-stage pre-push`, which runs the extension suite and the `.github/tests/` suite |
 | `make fix` | the same hooks, which is where the autofix hooks live (whitespace, final newlines, Markdown) |
-| `make test` | `node --test pi-extensions/test/*.test.mjs .github/tests/*.test.mjs` (with `ORCH_RELAY_LIB` set to the tracked fixture) plus the Python `unittest` suites under `framework/helpers/tests/` and `framework/skills/sketch-design/tests/` |
+| `make test` | `node --test pi-extensions/test/*.test.mjs .github/tests/*.test.mjs` (testing the tracked `framework/helpers/relay-lib.sh`) plus the Python `unittest` suites under `framework/helpers/tests/` and `framework/skills/sketch-design/tests/` |
 | `make hooks` | `pre-commit install` for the pre-commit, commit-msg and pre-push stages |
 
 `make checks` is the default target. The same two pre-commit commands run in CI on every
@@ -235,8 +235,6 @@ each hook's environment, so the repository only records the pins.
 - **shellcheck ignores SC1091 and SC2034.** The helper templates source `relay-lib.sh` from
   the consumer's `.planning/`, which does not exist in this repository, and they assign
   placeholder variables that the generated script reads.
-- **The relay fixture is not executable.** `pi-extensions/test/fixtures/relay-lib.sh` is
-  sourced by tests, and its mode is part of the deployed-copy evidence.
 - **Secrets in the pin table.** The pinned SHA-256 digests in
   `pi-extensions/test/orch-events.test.mjs` are inline-allowlisted rather than baselined, so
   the allowlist sits next to the reason.

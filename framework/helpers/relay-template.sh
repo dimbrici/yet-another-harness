@@ -2,7 +2,7 @@
 # TEMPLATE -- copy to <repo>/.planning/orch/relay/<TASK>-watch.sh and edit.
 #
 # Prefer orch_dispatch, which writes a relay like this one for you (with the
-# freshness gate, the gone/provider_error/idle_no_delivery branches, and the
+# turn-end settle, the gone/provider_error/idle_no_delivery branches, and the
 # durable inbox emitter). This template is for the cases orch_dispatch does not
 # cover, and it is the short, readable statement of what a relay is.
 #

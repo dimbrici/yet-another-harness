@@ -34,9 +34,6 @@ repos:
         args: [--maxkb=512]
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
-        # The relay fixture is sourced by the tests, never executed, and its 0644
-        # mode is part of the deployed-copy evidence.
-        exclude: ^pi-extensions/test/fixtures/
       - id: detect-private-key
 
   - repo: https://github.com/Yelp/detect-secrets
@@ -128,15 +125,14 @@ repos:
 
       # A pushed branch is not cheap to amend, so the suites run at the pre-push stage.
       # .github/tests/ holds the tests for the hooks and workflow scripts.
-      # The suite needs a relay library; the tracked fixture keeps CI self-contained.
+      # The suites test the tracked relay library (framework/helpers/relay-lib.sh).
       - id: repo-tests
         name: extension, framework-helper, and repository-check test suites
         language: system
         pass_filenames: false
         stages: [pre-push, manual]
         entry: >-
-          bash -c 'ORCH_RELAY_LIB=pi-extensions/test/fixtures/relay-lib.sh
-          node --test --test-timeout=60000 pi-extensions/test/*.test.mjs .github/tests/*.test.mjs &&
+          bash -c 'node --test --test-timeout=60000 pi-extensions/test/*.test.mjs .github/tests/*.test.mjs &&
           python3 -m unittest discover -s framework/helpers/tests &&
           python3 -m unittest discover -s framework/skills/sketch-design/tests'
 
