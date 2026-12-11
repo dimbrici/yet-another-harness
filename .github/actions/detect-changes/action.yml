@@ -1,0 +1,29 @@
+# Says which named groups of paths a pull request touches. It wraps
+# dorny/paths-filter, which lists the pull request's files through the API, so the
+# job needs `pull-requests: read` and no checkout. Call it only on pull_request
+# events: on a push the action would need a checkout and a base to diff against.
+name: Detect changed paths
+description: List which named path filters a pull request's changed files match.
+
+inputs:
+  filters:
+    description: >-
+      paths-filter filters, as YAML: each key names a group, and its list holds glob
+      patterns. Example: "yeah: ['tools/yeah/**', 'package.json']".
+    required: true
+
+outputs:
+  changes:
+    description: >-
+      JSON array of the filter names that matched, e.g. ["yeah"]. Test one with
+      contains(fromJSON(steps.<id>.outputs.changes), 'yeah').
+    value: ${{ steps.filter.outputs.changes }}
+
+runs:
+  using: composite
+  steps:
+    - name: Match the changed files against the filters
+      id: filter
+      uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+      with:
+        filters: ${{ inputs.filters }}
