@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Enforce the four-ring dependency rule and acyclicity across framework/.
+"""Enforce the ring dependency rule and acyclicity across framework/ and pi-extensions/.
+
+The rings, inner first: portable skills < harness skills < role cards < helpers <
+pi extensions. An inner ring never names an outer one.
 
 Reads the ring ranking from `.uml/policy.json` (shared with the visual diagram)
 and runs the same `md_uml.scan()` scanner used by `sketch-design`, so the check
@@ -73,7 +76,10 @@ def find_cycles(nodes, edges):
     return sorted(cycles)
 
 
-def check(root, policy_path):
+DEFAULT_INCLUDE = ("framework", "pi-extensions")
+
+
+def check(root, policy_path, include=None):
     if not os.path.isdir(root):
         sys.stderr.write(f"check_scope: root directory not found: {root}\n")
         return 2
@@ -91,7 +97,7 @@ def check(root, policy_path):
 
     md_uml = load_scanner()
     md_uml.SCANNERS_DIR = None
-    res = md_uml.scan(root)
+    res = md_uml.scan(root, include=include)
 
     nodes = sorted(c["id"] for c in res.classes)
     edges = sorted(set(res.edges))
@@ -129,10 +135,13 @@ def check(root, policy_path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Check framework ring boundaries and acyclicity.")
-    ap.add_argument("--root", default=os.path.join(REPO_ROOT, "framework"))
+    ap.add_argument("--root", help="folder to scan (default: the repository, limited to --include)")
+    ap.add_argument("--include", action="append", help="scan only this folder under --root (repeatable)")
     ap.add_argument("--policy", default=os.path.join(REPO_ROOT, ".uml", "policy.json"))
     args = ap.parse_args(argv)
-    return check(args.root, args.policy)
+    if args.root is None:
+        return check(REPO_ROOT, args.policy, args.include or list(DEFAULT_INCLUDE))
+    return check(args.root, args.policy, args.include)
 
 
 if __name__ == "__main__":

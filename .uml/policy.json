@@ -5,7 +5,8 @@
     "portable",
     "harness",
     "roles",
-    "helpers"
+    "helpers",
+    "pi-extensions"
   ],
   "levels": [
     [
@@ -19,6 +20,9 @@
     ],
     [
       "helpers"
+    ],
+    [
+      "pi-extensions"
     ]
   ],
   "foreign": [],

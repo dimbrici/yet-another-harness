@@ -165,5 +165,5 @@ repos:
         name: framework ring boundaries and acyclicity
         language: system
         pass_filenames: false
-        files: ^(framework/|\.uml/policy\.json$)
+        files: ^(framework/|pi-extensions/|\.uml/policy\.json$)
         entry: python3 framework/helpers/check_scope.py
