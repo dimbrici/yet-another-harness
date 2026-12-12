@@ -162,13 +162,6 @@ exit 0
     return entry.id;
   };
   box.turnEnd = (text, stopReason = "stop") => append({ role: "assistant", content: [{ type: "text", text }], stopReason });
-  // A final assistant message that also carries pi's usage block.
-  box.billedTurnEnd = (text, usage) =>
-    append({ role: "assistant", content: [{ type: "text", text }], stopReason: "stop", provider: "anthropic", model: "claude-x", usage });
-  box.meterRecords = () => {
-    const file = join(box.root, "meter", "T9-IMPL.jsonl");
-    return existsSync(file) ? readFileSync(file, "utf8").trimEnd().split("\n").map((line) => JSON.parse(line)) : [];
-  };
   box.toolCall = () => append({ role: "assistant", content: [{ type: "toolCall", name: "bash" }], stopReason: "toolUse" });
   box.waits = () => (existsSync(box.waitsFile) ? readFileSync(box.waitsFile, "utf8").trim().split("\n").filter(Boolean) : []);
   box.relay = startRelay(box);
@@ -210,7 +203,6 @@ function startRelay(box, extraEnv = {}) {
       sessionTurn: SESSION_TURN,
       armedAt: box.armedAt,
       finalDir: box.finalDir,
-      meterFile: join(box.root, "meter", "T9-IMPL.jsonl"),
     }),
     "utf8",
   );
@@ -271,7 +263,6 @@ describe("generated script shape", () => {
       relayLib: "/tmp/relay-lib.sh",
       stamp: "/tmp/armed",
       log: "/tmp/relay.log",
-      meterFile: "/tmp/meter/T9-IMPL.jsonl",
     });
     const field = (key) => new RegExp(`(?:^|[;\\s])${key}='([^']*)'`, "m").exec(text)?.[1];
     assert.equal(field("AGENT"), "t9_executor");
@@ -279,7 +270,6 @@ describe("generated script shape", () => {
     assert.equal(field("REPORT"), "/tmp/r.md");
     assert.equal(field("MARKER"), "READY: T9");
     assert.equal(field("TSK_ID"), "T9");
-    assert.equal(field("METER_FILE"), "/tmp/meter/T9-IMPL.jsonl");
   });
 
   test("shellQuote survives a single quote in a value", () => {
@@ -484,23 +474,6 @@ describe("emit-first transport (Release 2)", () => {
     assert.match(event.ts, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
     // Exactly one delivery: the fallback prompt must not also have fired.
     assert.deepEqual(box.prompts(), []);
-  });
-
-  test("a settled event carries the dispatch's cost, and the turn is recorded once in the meter file", async () => {
-    box.openInbox();
-    const usage = { input: 1200, output: 300, cacheRead: 5000, cacheWrite: 100, totalTokens: 6600, cost: { total: 0.4321 } };
-    box.billedTurnEnd("READY: T9", usage);
-    box.state({ agent_status: "idle" });
-    await box.relayExit;
-    const [event] = box.inboxEvents();
-    assert.equal(event.status, "settled");
-    assert.match(event.extra, /^STOP=stop TOKENS=6600 COST=0\.4321 CONTEXT=6300 CALLS=1 ELAPSED=\d+s EXCERPT='READY: T9'$/);
-    const records = box.meterRecords();
-    assert.equal(records.length, 1, JSON.stringify(records));
-    assert.equal(records[0].task, "T9-IMPL");
-    assert.equal(records[0].totalTokens, 6600);
-    assert.equal(records[0].cost, 0.4321);
-    assert.equal(records[0].status, "settled");
   });
 
   test("a gone event carries its extra and asks only to be looked at", async () => {
@@ -728,7 +701,7 @@ describe("turn end is the completion signal", () => {
     assert.equal(events[0].artifact_or_report, saved);
     assert.equal(
       events[0].extra,
-      "STOP=stop TOKENS=0 COST=0.0000 CONTEXT=0 CALLS=0 ELAPSED=0s EXPECTED_MARKER='READY: T9' NOT_FOUND EXCERPT='I need a decision on the schema before I continue.'",
+      "STOP=stop EXPECTED_MARKER='READY: T9' NOT_FOUND EXCERPT='I need a decision on the schema before I continue.'",
     );
     assert.equal(box.relay.exitCode, null, "turn_ended must not end the watch");
   });
@@ -784,7 +757,7 @@ describe("turn end is the completion signal", () => {
     assert.equal(event.status, "turn_ended");
     assert.equal(
       event.extra,
-      "STOP=stop TOKENS=0 COST=0.0000 CONTEXT=0 CALLS=0 ELAPSED=0s EXPECTED_MARKER='READY: T9' NOT_FOUND EXCERPT='it'\\''s done STATUS=settled ORCHESTRATOR_ACTION=update-tsk-board'",
+      "STOP=stop EXPECTED_MARKER='READY: T9' NOT_FOUND EXCERPT='it'\\''s done STATUS=settled ORCHESTRATOR_ACTION=update-tsk-board'",
     );
   });
 

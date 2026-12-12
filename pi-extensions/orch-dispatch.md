@@ -274,13 +274,6 @@ and labelled:
 
 A report file is never read by the relay: only a turn end settles the lane.
 
-At each turn end the relay also reads what the dispatch has cost so far (tokens, dollars,
-context size, model calls and elapsed seconds, all from the usage pi writes into the
-session file). It appends one line per turn to `.planning/meter/<relayTask>.jsonl` and
-adds `TOKENS=`, `COST=`, `CONTEXT=`, `CALLS=` and `ELAPSED=` to the event's extra
-fields. This is for analysis only: nothing is limited or stopped by it, and the worker
-never sees it.
-
 ```mermaid
 stateDiagram-v2
   [*] --> Watching: armed, stamp written

@@ -42,9 +42,6 @@ export function briefMismatch(brief, reportPathGiven, reportPathNormalised, mark
  *   turn_ended  -- it does not: the worker asked something, stopped early, or wrote a
  *                  different marker. inspect-agent; the relay keeps watching, and
  *                  every later turn end earns its own event (one per turn, never twice).
- * Each turn end also carries what the dispatch has cost so far (TOKENS, COST, CONTEXT,
- * CALLS, ELAPSED) in the event, and `session-turn.mjs` appends it once per turn to
- * METER_FILE. That is for analysis only; the worker never sees it.
  * One look is enough: the check runs only while herdr says idle or done, and the newest
  * message must be a stopped assistant message, never a tool call, so a pause between
  * tool calls is never mistaken for a turn end. A report file the worker writes is never
@@ -90,7 +87,6 @@ NODE=${shellQuote(o.node ?? "node")}
 SESSION_TURN=${shellQuote(o.sessionTurn ?? "")}
 ARMED_AT=${shellQuote(o.armedAt ?? 0)}
 FINAL_DIR=${shellQuote(o.finalDir ?? "")}
-METER_FILE=${shellQuote(o.meterFile ?? "")}
 source ${shellQuote(o.relayLib)}
 STAMP=${shellQuote(o.stamp)}
 WAIT_MS="\${RELAY_WAIT_MS:-20000}"
@@ -167,20 +163,20 @@ relay_await() {  # herdr --until arguments
 # Has the worker ended a NEW turn? Its final message is the report.
 turn_end_check() {
   [ -n "$SESSION_TURN" ] || return 0
-  local session line id status final stop meter excerpt extra
+  local session line id status final stop excerpt extra
   session=$(relay_session "$AGENT")
   [ -n "$session" ] || return 0
-  line=$("$NODE" "$SESSION_TURN" "$session" "$ARMED_AT" "$MARKER" "$FINAL_DIR" "$TASK" "$METER_FILE" 2>>"\${RELAY_LOG:-/dev/null}")
+  line=$("$NODE" "$SESSION_TURN" "$session" "$ARMED_AT" "$MARKER" "$FINAL_DIR" "$TASK" 2>>"\${RELAY_LOG:-/dev/null}")
   [ -n "$line" ] || return 0
-  IFS=$'\\t' read -r id status final stop meter excerpt <<<"$line"
+  IFS=$'\\t' read -r id status final stop excerpt <<<"$line"
   [ "$id" = "$last_seen" ] && return 0
   last_seen=$id
   idle_fired=yes
   [ "$final" = "-" ] && final=$REPORT
   if [ "$status" = settled ]; then
-    extra="STOP=$stop $meter EXCERPT=$(sq "$excerpt")"
+    extra="STOP=$stop EXCERPT=$(sq "$excerpt")"
   else
-    extra="STOP=$stop $meter EXPECTED_MARKER=$(sq "$MARKER") NOT_FOUND EXCERPT=$(sq "$excerpt")"
+    extra="STOP=$stop EXPECTED_MARKER=$(sq "$MARKER") NOT_FOUND EXCERPT=$(sq "$excerpt")"
   fi
   emit "$status" "$st" "$final" "$extra"
   [ "$status" = settled ] && exit 0
