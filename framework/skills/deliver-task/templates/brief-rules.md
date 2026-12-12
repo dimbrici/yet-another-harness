@@ -25,7 +25,7 @@ Package id; branch + base (never a commit hash); diff range; declared/owned vs p
 
 Briefs name framework skills by **id** and optional section or mode (for example `code-factory`, `deliver-task#Start`, `review-structure` diff mode), never by hand-written `.planning/orch/skills/...` paths. Role cards bind each role's skills in front matter and launch tooling resolves them to installed `SKILL.md` paths explicitly (no auto-discovery from `.agents/skills`).
 
-- Implementation briefs reference the external code-quality skill by absolute path for the machine in use (`~/.pi/agent/npm/node_modules/@firstpick/pi-skill-code-quality/skills/code-quality/SKILL.md`) because it lives outside the framework skills directory.
+- Implementation briefs name `code-factory`.
 - Reviewer briefs name `review-structure`, diff mode, alongside the review requirements in `deliver-task`, Review (Reviewer standing rules).
 - Refactor work names the specific skill ids and modes (`review-structure` diff vs discover vs boundaries mode, `refactor-code` only for an authorized executor assignment, `measure-code`, `sketch-design`).
 
