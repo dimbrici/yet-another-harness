@@ -1,4 +1,4 @@
-# yet-another-harness
+# black-museum
 
 Multi-agent coordination harness for [Pi](https://github.com/badlogic/pi-mono) and Herdr, shipped with the `yeah` CLI (`@dimbrici/yeah`).
 
@@ -9,7 +9,7 @@ It separates proposing, editing, reviewing, and approving across independent rol
 Install the `yeah` CLI from the latest GitHub Release and place the framework files into a repository:
 
 ```bash
-npm i -g https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz
+npm i -g https://github.com/dimbrici/black-museum/releases/latest/download/yeah.tgz
 
 cd your-project
 yeah init          # installs roles, skills, helpers, and seeds models.yaml under .planning/orch/
@@ -21,7 +21,7 @@ yeah upgrade       # upgrades the global `yeah` CLI and its bundled framework pa
 One-off use without installing globally:
 
 ```bash
-npx -y https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz init
+npx -y https://github.com/dimbrici/black-museum/releases/latest/download/yeah.tgz init
 ```
 
 After `yeah init`, edit `.planning/orch/roles/models.yaml` with your provider/model assignments (keeping `implementation` and `reviewer` on different model families). For version pinning, offline resolution, machine-home installs (`yeah install --allow-extensions-root`), and troubleshooting, see [docs/installation.md](docs/installation.md).

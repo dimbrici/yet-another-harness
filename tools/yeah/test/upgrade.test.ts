@@ -23,7 +23,7 @@ import {
 import { EXIT_CODES, YeahError, type RunResult } from '../util.ts';
 import { cleanup, cliEnv, runCli, tempDir } from './fixture.ts';
 
-const REPO_BASE = 'https://github.com/dimbrici/yet-another-harness';
+const REPO_BASE = 'https://github.com/dimbrici/black-museum';
 
 function matchesYeahError(kind: string, pattern: RegExp) {
   return (error: unknown): boolean => {
@@ -108,8 +108,8 @@ test('parseReleaseBaseUrl extracts clean release base URL from repository field'
   assert.equal(parseReleaseBaseUrl({ type: 'git', url: `git+${REPO_BASE}.git` }), REPO_BASE);
   assert.equal(parseReleaseBaseUrl(`${REPO_BASE}/`), REPO_BASE);
   assert.equal(
-    parseReleaseBaseUrl('http://127.0.0.1:4321/dimbrici/yet-another-harness.git'),
-    'http://127.0.0.1:4321/dimbrici/yet-another-harness',
+    parseReleaseBaseUrl('http://127.0.0.1:4321/dimbrici/black-museum.git'),
+    'http://127.0.0.1:4321/dimbrici/black-museum',
   );
   assert.equal(parseReleaseBaseUrl('http://localhost:8080/repo'), 'http://localhost:8080/repo');
 
@@ -223,7 +223,7 @@ test('resolveLatestRelease parses absolute and relative redirect targets and bui
 
   const rel = await resolveLatestRelease(
     REPO_BASE,
-    redirectFetch('/dimbrici/yet-another-harness/releases/tag/v0.3.0-rc.1'),
+    redirectFetch('/dimbrici/black-museum/releases/tag/v0.3.0-rc.1'),
   );
   assert.deepEqual(rel, { version: '0.3.0-rc.1', tag: 'v0.3.0-rc.1' });
 });
@@ -253,7 +253,7 @@ test('resolveLatestRelease reports fetch errors on missing releases, bad redirec
     () =>
       resolveLatestRelease(
         REPO_BASE,
-        redirectFetch('https://evil.example/dimbrici/yet-another-harness/releases/tag/v9.9.9'),
+        redirectFetch('https://evil.example/dimbrici/black-museum/releases/tag/v9.9.9'),
       ),
     'fetch',
     /cross-origin/i,

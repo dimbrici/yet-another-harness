@@ -112,7 +112,7 @@ To publish to npm with trusted publishing:
 
 1. Publish the first version by hand with `npm publish --access public`.
    Trusted publisher configuration needs the package to exist.
-2. On npmjs.com, configure the trusted publisher: org `dimbrici`, repository `yet-another-harness`, workflow `release.yml`.
+2. On npmjs.com, configure the trusted publisher: org `dimbrici`, repository `black-museum`, workflow `release.yml`.
 3. In the `tarball` job, add `id-token: write`, set `registry-url` in `setup-node`, and use npm 11.5.1 or newer.
 4. After the smoke test, run `npm publish --provenance --access public`.
    `publishConfig.access` is already `public` in `package.json`.

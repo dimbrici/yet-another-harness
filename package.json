@@ -10,14 +10,14 @@
     "installer"
   ],
   "author": "dimbrici",
-  "homepage": "https://github.com/dimbrici/yet-another-harness#readme",
+  "homepage": "https://github.com/dimbrici/black-museum#readme",
   "bugs": {
-    "url": "https://github.com/dimbrici/yet-another-harness/issues"
+    "url": "https://github.com/dimbrici/black-museum/issues"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dimbrici/yet-another-harness.git"
+    "url": "git+https://github.com/dimbrici/black-museum.git"
   },
   "type": "module",
   "bin": {

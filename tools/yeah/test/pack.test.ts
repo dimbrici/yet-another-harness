@@ -211,7 +211,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     const init = sh(bin, ['init', '--project', projectA], { env });
     ok(init, 'yeah init');
     assert.equal(readInitRecordFile(projectA).sha, headSha, 'the init record names the packed commit');
-    assert.match(init.stdout, /guidance: .*npm i -g https:\/\/github\.com\/dimbrici\/yet-another-harness\/releases\/latest\/download\/yeah\.tgz/, 'the first init names the release tarball');
+    assert.match(init.stdout, /guidance: .*npm i -g https:\/\/github\.com\/dimbrici\/black-museum\/releases\/latest\/download\/yeah\.tgz/, 'the first init names the release tarball');
     assert.ok(!dry.stdout.includes('is an installed copy of'), `default ref is not noisy: ${dry.stdout}`);
     assert.ok(!init.stdout.includes('is an installed copy of'), `default ref is not noisy: ${init.stdout}`);
 
@@ -276,12 +276,12 @@ test('pack: installed yeah upgrade updates in place, is idempotent, and supports
   const latestTag = 'v0.2.0';
   const server = http.createServer((req, res) => {
     const reqUrl = req.url ?? '';
-    if (reqUrl === '/dimbrici/yet-another-harness/releases/latest') {
-      res.writeHead(302, { Location: `/dimbrici/yet-another-harness/releases/tag/${latestTag}` });
+    if (reqUrl === '/dimbrici/black-museum/releases/latest') {
+      res.writeHead(302, { Location: `/dimbrici/black-museum/releases/tag/${latestTag}` });
       res.end();
       return;
     }
-    const prefix = '/dimbrici/yet-another-harness/releases/download/';
+    const prefix = '/dimbrici/black-museum/releases/download/';
     if (reqUrl.startsWith(prefix) && reqUrl.endsWith('/yeah.tgz')) {
       const tag = reqUrl.slice(prefix.length, -'/yeah.tgz'.length);
       const body = assets.get(tag);
@@ -298,7 +298,7 @@ test('pack: installed yeah upgrade updates in place, is idempotent, and supports
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
   const address = server.address();
   assert.ok(address !== null && typeof address === 'object', 'server bound to a TCP port');
-  const repoUrl = `http://127.0.0.1:${address.port}/dimbrici/yet-another-harness.git`;
+  const repoUrl = `http://127.0.0.1:${address.port}/dimbrici/black-museum.git`;
 
   try {
     const copy = path.join(root, 'work');

@@ -668,7 +668,7 @@ export function runInit(context: RepoContext): RepoRun {
     // already lost that guidance.
     if (!context.dryRun && plan.recordState !== 'valid') {
       sink(
-        'guidance: invoke it as `yeah <verb>`; install it with `npm i -g https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz`',
+        'guidance: invoke it as `yeah <verb>`; install it with `npm i -g https://github.com/dimbrici/black-museum/releases/latest/download/yeah.tgz`',
       );
     }
 

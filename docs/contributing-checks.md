@@ -209,10 +209,10 @@ GitHub does not read the ruleset file; an admin applies it once, and again after
 
 ```bash
 # first time
-gh api -X POST repos/dimbrici/yet-another-harness/rulesets --input .github/rulesets/branch-names.json
+gh api -X POST repos/dimbrici/black-museum/rulesets --input .github/rulesets/branch-names.json
 # after a change: find the id, then replace it
-gh api repos/dimbrici/yet-another-harness/rulesets --jq '.[] | select(.name == "branch-names") | .id'
-gh api -X PUT repos/dimbrici/yet-another-harness/rulesets/<id> --input .github/rulesets/branch-names.json
+gh api repos/dimbrici/black-museum/rulesets --jq '.[] | select(.name == "branch-names") | .id'
+gh api -X PUT repos/dimbrici/black-museum/rulesets/<id> --input .github/rulesets/branch-names.json
 ```
 
 ## Configuration files
