@@ -1,5 +1,5 @@
 dist/
-.yeah-framework.json
+.bm-framework.json
 node_modules/
 *.tgz
 __pycache__/

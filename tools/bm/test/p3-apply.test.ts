@@ -10,7 +10,7 @@ import { apply } from '../apply.ts';
 import { TABLE_VERSION } from '../map.ts';
 import type { Plan } from '../plan.ts';
 import { materialize, resolveRef } from '../source.ts';
-import { YeahError, EXIT_CODES } from '../util.ts';
+import { BmError, EXIT_CODES } from '../util.ts';
 import {
   FIXTURE_TREE,
   PRODUCED_FILES,
@@ -288,10 +288,10 @@ test('install: an aborted fetch writes nothing and leaves no staging residue', (
 
     assert.deepEqual(diffHashes(homeBefore, hashTree(home)), []);
     assert.deepEqual(diffHashes(projectBefore, hashTree(project)), []);
-    const stagingAfter = fs.readdirSync(tmp).filter((name) => name.startsWith('yeah-stage-'));
+    const stagingAfter = fs.readdirSync(tmp).filter((name) => name.startsWith('bm-stage-'));
     assert.deepEqual(stagingAfter, [], 'no staging directory is left behind');
     assert.deepEqual(
-      [...hashTree(home).keys()].filter((rel) => rel.includes('.yeah-stage-')),
+      [...hashTree(home).keys()].filter((rel) => rel.includes('.bm-stage-')),
       [],
       'no staging directory inside the home',
     );
@@ -331,7 +331,7 @@ test('install: an aborted swap restores every swapped root and keeps the .old co
     const oldRoles = path.join(home, ORCH, 'roles.old');
     assert.ok(fs.existsSync(oldRoles), `${oldRoles} holds the pre-run state`);
     assert.deepEqual(diffHashes(rolesBefore, hashTree(oldRoles)), []);
-    assert.deepEqual([...homeBefore.keys()].filter((rel) => rel.includes('.yeah-stage-')), []);
+    assert.deepEqual([...homeBefore.keys()].filter((rel) => rel.includes('.bm-stage-')), []);
   } finally {
     cleanup(root);
   }
@@ -455,7 +455,7 @@ test('apply: the protected-path guard refuses a hand-made plan before any write'
     const homeBefore = hashTree(home);
     assert.throws(
       () => apply(plan, payload, { home, project, identity: 'current-ref' }),
-      (error: unknown) => error instanceof YeahError && error.kind === 'guard',
+      (error: unknown) => error instanceof BmError && error.kind === 'guard',
     );
     assert.deepEqual(diffHashes(homeBefore, hashTree(home)), [], 'the guard fires before the first write');
   } finally {
@@ -481,7 +481,7 @@ test('apply: a blocked plan is refused rather than partially executed', () => {
     };
     assert.throws(
       () => apply(plan, payload, { home, project, identity: 'current-ref' }),
-      (error: unknown) => error instanceof YeahError && error.kind === 'apply',
+      (error: unknown) => error instanceof BmError && error.kind === 'apply',
     );
     assert.equal(fs.existsSync(path.join(home, FRAMEWORK_HOME)), false);
   } finally {

@@ -28,15 +28,15 @@ import {
   seedRelsForRoot,
   tableSelfCheck,
 } from '../map.ts';
-import { YeahError } from '../util.ts';
+import { BmError } from '../util.ts';
 import { cleanup, makeHome, makeProject, tempDir } from './fixture.ts';
 
-const HOME = '/tmp/yeah-map-home';
-const PROJECT = '/tmp/yeah-map-project';
+const HOME = '/tmp/bm-map-home';
+const PROJECT = '/tmp/bm-map-project';
 
 test('table: declared shape, unique ids, and the four-plus-two-plus-one split', () => {
   const table = loadOwnedTable();
-  assert.equal(TABLE_VERSION, 'yeah-owned-table/v1');
+  assert.equal(TABLE_VERSION, 'bm-owned-table/v1');
   assert.equal(table.roots.length, 3);
   assert.equal(table.files.length, 2);
   assert.equal(table.seeds.length, 1);
@@ -132,11 +132,11 @@ test('guard: assertWritable refuses protected destinations and admits owned ones
   const frameworkHome = frameworkHomeOf(HOME);
   assert.throws(
     () => assertWritable(path.join(frameworkHome, '.planning/specs/SPEC.md'), roots),
-    (error: unknown) => error instanceof YeahError && error.kind === 'guard',
+    (error: unknown) => error instanceof BmError && error.kind === 'guard',
   );
   assert.throws(
     () => assertWritable(path.join(PROJECT, '.planning/orch/handoffs/HANDOFF.md'), roots),
-    (error: unknown) => error instanceof YeahError && error.kind === 'guard',
+    (error: unknown) => error instanceof BmError && error.kind === 'guard',
   );
   for (const root of destinationsFor(HOME).roots) assertWritable(root.destAbs, roots);
   for (const file of destinationsFor(HOME).files) assertWritable(file.destAbs, roots);
@@ -186,7 +186,7 @@ test('collectPayload: a declared source missing from the fetched ref is a fetch 
     // An empty tree: every selection is missing.
     assert.throws(
       () => collectPayload(path.join(root, 'empty')),
-      (error: unknown) => error instanceof YeahError && error.kind === 'fetch',
+      (error: unknown) => error instanceof BmError && error.kind === 'fetch',
     );
   } finally {
     cleanup(root);

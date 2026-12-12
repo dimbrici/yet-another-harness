@@ -28,7 +28,7 @@ const ORCH = path.join(FRAMEWORK_HOME, '.planning/orch');
 const EXTENSIONS = '.pi/agent/extensions';
 const SHA_LINE = /^sha=([0-9a-f]{12}) \(([0-9a-f]{40})\)$/m;
 
-const METADATA_LINES = /^(yeah |remote=|ref=|home=|project=|sha=|error \(|prerequisite missing)/;
+const METADATA_LINES = /^(bm |remote=|ref=|home=|project=|sha=|error \(|prerequisite missing)/;
 
 // The report lines, without the run metadata every invocation prints first.
 function reportLines(stdout: string): string[] {
@@ -42,11 +42,11 @@ test('cli: --help prints the usage, says nothing about a sha, and lists every ex
   assert.equal(code, 0, stderr);
   assert.equal(stderr, '');
   const lines = stdout.split('\n');
-  assert.equal(lines[0], 'yeah — install and check the orch framework payload from a git remote');
+  assert.equal(lines[0], 'bm — install and check the orch framework payload from a git remote');
   assert.ok(lines.includes('usage:'));
-  assert.ok(lines.includes('  yeah --help'));
-  assert.ok(lines.some((line) => line.includes('yeah install --identity <recorded|current-ref>')));
-  assert.ok(lines.some((line) => line.includes('yeah check   --identity <recorded|current-ref>')));
+  assert.ok(lines.includes('  bm --help'));
+  assert.ok(lines.some((line) => line.includes('bm install --identity <recorded|current-ref>')));
+  assert.ok(lines.some((line) => line.includes('bm check   --identity <recorded|current-ref>')));
   assert.ok(lines.includes('exit codes:'));
   for (const [kind, value] of Object.entries(EXIT_CODES)) {
     assert.ok(
@@ -70,7 +70,7 @@ test('cli: no verb is a usage error that still reports sha=unresolved and the us
   const { code, stdout } = runCli([], cliEnv(os.tmpdir()));
   assert.equal(code, EXIT_CODES.usage);
   const lines = stdout.split('\n');
-  assert.equal(lines[0], 'yeah: no verb given');
+  assert.equal(lines[0], 'bm: no verb given');
   assert.equal(lines[1], 'sha=unresolved');
   assert.equal(lines[2], '');
   assert.deepEqual(lines.slice(3, -1), usage());
@@ -78,10 +78,10 @@ test('cli: no verb is a usage error that still reports sha=unresolved and the us
 
 test('cli: an unknown verb, an unknown option, and a flag without a value are usage errors', () => {
   const cases: Array<[string[], RegExp]> = [
-    [['frobnicate'], /^yeah: unknown verb "frobnicate"; expected install, check, init, diff or upgrade$/],
-    [['install', '--nonsense'], /^yeah: unknown option "--nonsense"$/],
-    [['install', '--remote'], /^yeah: --remote needs a value$/],
-    [['install', '--remote', '--ref', 'main'], /^yeah: --remote needs a value$/],
+    [['frobnicate'], /^bm: unknown verb "frobnicate"; expected install, check, init, diff or upgrade$/],
+    [['install', '--nonsense'], /^bm: unknown option "--nonsense"$/],
+    [['install', '--remote'], /^bm: --remote needs a value$/],
+    [['install', '--remote', '--ref', 'main'], /^bm: --remote needs a value$/],
   ];
   for (const [argv, message] of cases) {
     const { code, stdout } = runCli(argv, cliEnv(os.tmpdir()));
@@ -95,13 +95,13 @@ test('cli: an unknown verb, an unknown option, and a flag without a value are us
 test('cli: --identity is required and only accepts the two documented modes', () => {
   const missing = runCli(['install'], cliEnv(os.tmpdir()));
   assert.equal(missing.code, EXIT_CODES.usage);
-  assert.match(missing.stdout.split('\n')[0], /^yeah: --identity is required/);
+  assert.match(missing.stdout.split('\n')[0], /^bm: --identity is required/);
   assert.match(missing.stdout.split('\n')[0], /Gate 2/);
 
   const wrong = runCli(['check', '--identity', 'latest'], cliEnv(os.tmpdir()));
   assert.equal(wrong.code, EXIT_CODES.usage);
   const first = wrong.stdout.split('\n')[0];
-  assert.match(first, /^yeah: unknown identity "latest"; expected one of recorded, current-ref$/);
+  assert.match(first, /^bm: unknown identity "latest"; expected one of recorded, current-ref$/);
 });
 
 test('cli: an unresolvable ref reports sha=unresolved, the reason, and writes nothing', () => {
@@ -122,7 +122,7 @@ test('cli: an unresolvable ref reports sha=unresolved, the reason, and writes no
       const run = runCli(argv, cliEnv(home));
       assert.equal(run.code, EXIT_CODES.fetch, run.stdout);
       const lines = run.stdout.split('\n');
-      assert.match(lines[0], /^yeah install identity=current-ref$/);
+      assert.match(lines[0], /^bm install identity=current-ref$/);
       assert.equal(
         lines.find((line) => line.startsWith('sha=')),
         'sha=unresolved',

@@ -1,4 +1,4 @@
-// Tests for `yeah upgrade`: version parsing, release URL derivation, SemVer
+// Tests for `bm upgrade`: version parsing, release URL derivation, SemVer
 // comparison, install layout detection, redirect resolution, planning, and
 // end-to-end upgrade orchestration.
 
@@ -20,26 +20,26 @@ import {
   type RunNpm,
   type UpgradeContext,
 } from '../upgrade.ts';
-import { EXIT_CODES, YeahError, type RunResult } from '../util.ts';
+import { EXIT_CODES, BmError, type RunResult } from '../util.ts';
 import { cleanup, cliEnv, runCli, tempDir } from './fixture.ts';
 
-const REPO_BASE = 'https://github.com/dimbrici/yet-another-harness';
+const REPO_BASE = 'https://github.com/dimbrici/black-museum';
 
-function matchesYeahError(kind: string, pattern: RegExp) {
+function matchesBmError(kind: string, pattern: RegExp) {
   return (error: unknown): boolean => {
-    assert.ok(error instanceof YeahError, `expected YeahError, got ${String(error)}`);
+    assert.ok(error instanceof BmError, `expected BmError, got ${String(error)}`);
     assert.equal(error.kind, kind);
     assert.match(error.message, pattern);
     return true;
   };
 }
 
-function assertYeahError(fn: () => unknown, kind: string, pattern: RegExp): void {
-  assert.throws(fn, matchesYeahError(kind, pattern));
+function assertBmError(fn: () => unknown, kind: string, pattern: RegExp): void {
+  assert.throws(fn, matchesBmError(kind, pattern));
 }
 
-function assertYeahRejects(fn: () => Promise<unknown>, kind: string, pattern: RegExp): Promise<void> {
-  return assert.rejects(fn, matchesYeahError(kind, pattern));
+function assertBmRejects(fn: () => Promise<unknown>, kind: string, pattern: RegExp): Promise<void> {
+  return assert.rejects(fn, matchesBmError(kind, pattern));
 }
 
 function fakeFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>): FetchLike {
@@ -61,15 +61,15 @@ function makeGlobalInstall(
   repository = `git+${REPO_BASE}.git`,
 ): { prefix: string; pkgRoot: string } {
   const prefix = path.join(root, 'prefix');
-  const pkgRoot = path.join(prefix, 'lib', 'node_modules', '@dimbrici', 'yeah');
+  const pkgRoot = path.join(prefix, 'lib', 'node_modules', '@dimbrici', 'bm');
   fs.mkdirSync(pkgRoot, { recursive: true });
   fs.writeFileSync(
     path.join(pkgRoot, 'package.json'),
-    `${JSON.stringify({ name: '@dimbrici/yeah', version, repository: { type: 'git', url: repository } }, null, 2)}\n`,
+    `${JSON.stringify({ name: '@dimbrici/bm', version, repository: { type: 'git', url: repository } }, null, 2)}\n`,
   );
   if (shortSha !== null) {
     fs.writeFileSync(
-      path.join(pkgRoot, '.yeah-framework.json'),
+      path.join(pkgRoot, '.bm-framework.json'),
       `${JSON.stringify({ schemaVersion: 1, sha: shortSha.padEnd(40, '0'), shortSha }, null, 2)}\n`,
     );
   }
@@ -82,7 +82,7 @@ function upgradeContext(
 ): UpgradeContext {
   return {
     packageRoot,
-    packageName: '@dimbrici/yeah',
+    packageName: '@dimbrici/bm',
     target: { kind: 'latest' },
     dryRun: false,
     force: false,
@@ -100,7 +100,7 @@ test('parseTargetVersion normalizes bare and v-prefixed versions and rejects mal
   assert.deepEqual(parseTargetVersion('v1.2.3-beta.2'), { version: '1.2.3-beta.2', tag: 'v1.2.3-beta.2' });
 
   for (const bad of ['', 'latest', '0.2', 'v1.2.3/../../evil', 'vv0.2.0', '0.2.0+build', '1.2.3-']) {
-    assertYeahError(() => parseTargetVersion(bad), 'usage', /version/i);
+    assertBmError(() => parseTargetVersion(bad), 'usage', /version/i);
   }
 });
 
@@ -108,16 +108,16 @@ test('parseReleaseBaseUrl extracts clean release base URL from repository field'
   assert.equal(parseReleaseBaseUrl({ type: 'git', url: `git+${REPO_BASE}.git` }), REPO_BASE);
   assert.equal(parseReleaseBaseUrl(`${REPO_BASE}/`), REPO_BASE);
   assert.equal(
-    parseReleaseBaseUrl('http://127.0.0.1:4321/dimbrici/yet-another-harness.git'),
-    'http://127.0.0.1:4321/dimbrici/yet-another-harness',
+    parseReleaseBaseUrl('http://127.0.0.1:4321/dimbrici/black-museum.git'),
+    'http://127.0.0.1:4321/dimbrici/black-museum',
   );
   assert.equal(parseReleaseBaseUrl('http://localhost:8080/repo'), 'http://localhost:8080/repo');
 
-  assertYeahError(() => parseReleaseBaseUrl(undefined), 'prerequisite', /repository/);
-  assertYeahError(() => parseReleaseBaseUrl(''), 'prerequisite', /repository/);
-  assertYeahError(() => parseReleaseBaseUrl('not a url'), 'prerequisite', /invalid repository URL/);
-  assertYeahError(() => parseReleaseBaseUrl('ssh://git@example.com/a/b.git'), 'prerequisite', /https/);
-  assertYeahError(() => parseReleaseBaseUrl('http://example.com/a/b'), 'prerequisite', /https/);
+  assertBmError(() => parseReleaseBaseUrl(undefined), 'prerequisite', /repository/);
+  assertBmError(() => parseReleaseBaseUrl(''), 'prerequisite', /repository/);
+  assertBmError(() => parseReleaseBaseUrl('not a url'), 'prerequisite', /invalid repository URL/);
+  assertBmError(() => parseReleaseBaseUrl('ssh://git@example.com/a/b.git'), 'prerequisite', /https/);
+  assertBmError(() => parseReleaseBaseUrl('http://example.com/a/b'), 'prerequisite', /https/);
 });
 
 test('compareSemver orders core versions and prereleases in both directions', () => {
@@ -138,8 +138,8 @@ test('compareSemver orders core versions and prereleases in both directions', ()
   assert.equal(compareSemver('0.2.0-alpha', '0.2.0-alpha.1'), -1);
   assert.equal(compareSemver('0.2.0-alpha.1', '0.2.0-alpha'), 1);
 
-  assertYeahError(() => compareSemver('bad', '0.1.0'), 'internal', /SemVer.*"bad"/);
-  assertYeahError(() => compareSemver('0.1.0', 'bad'), 'internal', /SemVer.*"bad"/);
+  assertBmError(() => compareSemver('bad', '0.1.0'), 'internal', /SemVer.*"bad"/);
+  assertBmError(() => compareSemver('0.1.0', 'bad'), 'internal', /SemVer.*"bad"/);
 });
 
 test('detectInstallLayout distinguishes checkout, npm link, npx, global, and local layouts', () => {
@@ -147,34 +147,34 @@ test('detectInstallLayout distinguishes checkout, npm link, npx, global, and loc
   try {
     const checkout = path.join(root, 'checkout');
     fs.mkdirSync(path.join(checkout, '.git'), { recursive: true });
-    assert.deepEqual(detectInstallLayout(checkout, '@dimbrici/yeah', 'darwin'), {
+    assert.deepEqual(detectInstallLayout(checkout, '@dimbrici/bm', 'darwin'), {
       kind: 'checkout',
       packageRoot: checkout,
     });
 
     // npm link: global-looking path that symlinks to a git checkout.
     const linkedPrefix = path.join(root, 'linked-prefix');
-    const linkedPkg = path.join(linkedPrefix, 'lib', 'node_modules', '@dimbrici', 'yeah');
+    const linkedPkg = path.join(linkedPrefix, 'lib', 'node_modules', '@dimbrici', 'bm');
     fs.mkdirSync(path.dirname(linkedPkg), { recursive: true });
     fs.symlinkSync(checkout, linkedPkg, 'dir');
-    assert.deepEqual(detectInstallLayout(linkedPkg, '@dimbrici/yeah', 'darwin'), {
+    assert.deepEqual(detectInstallLayout(linkedPkg, '@dimbrici/bm', 'darwin'), {
       kind: 'checkout',
       packageRoot: linkedPkg,
     });
 
     // npx cache.
-    const npxPkg = path.join(root, '.npm', '_npx', 'abc123', 'node_modules', '@dimbrici', 'yeah');
+    const npxPkg = path.join(root, '.npm', '_npx', 'abc123', 'node_modules', '@dimbrici', 'bm');
     fs.mkdirSync(npxPkg, { recursive: true });
-    assert.deepEqual(detectInstallLayout(npxPkg, '@dimbrici/yeah', 'darwin'), {
+    assert.deepEqual(detectInstallLayout(npxPkg, '@dimbrici/bm', 'darwin'), {
       kind: 'npx',
       packageRoot: npxPkg,
     });
 
     // Global POSIX install.
     const globalPrefix = path.join(root, 'global-prefix');
-    const globalPkg = path.join(globalPrefix, 'lib', 'node_modules', '@dimbrici', 'yeah');
+    const globalPkg = path.join(globalPrefix, 'lib', 'node_modules', '@dimbrici', 'bm');
     fs.mkdirSync(globalPkg, { recursive: true });
-    assert.deepEqual(detectInstallLayout(globalPkg, '@dimbrici/yeah', 'darwin'), {
+    assert.deepEqual(detectInstallLayout(globalPkg, '@dimbrici/bm', 'darwin'), {
       kind: 'global',
       prefix: globalPrefix,
       packageRoot: globalPkg,
@@ -182,21 +182,21 @@ test('detectInstallLayout distinguishes checkout, npm link, npx, global, and loc
 
     // Local project dependency on POSIX (no `lib/`).
     const project = path.join(root, 'project');
-    const localPkg = path.join(project, 'node_modules', '@dimbrici', 'yeah');
+    const localPkg = path.join(project, 'node_modules', '@dimbrici', 'bm');
     fs.mkdirSync(localPkg, { recursive: true });
-    assert.deepEqual(detectInstallLayout(localPkg, '@dimbrici/yeah', 'darwin'), {
+    assert.deepEqual(detectInstallLayout(localPkg, '@dimbrici/bm', 'darwin'), {
       kind: 'local',
       packageRoot: localPkg,
     });
 
     // Windows global prefix (no package.json at prefix) vs local project (has package.json).
-    assert.deepEqual(detectInstallLayout(localPkg, '@dimbrici/yeah', 'win32'), {
+    assert.deepEqual(detectInstallLayout(localPkg, '@dimbrici/bm', 'win32'), {
       kind: 'global',
       prefix: project,
       packageRoot: localPkg,
     });
     fs.writeFileSync(path.join(project, 'package.json'), '{"name":"consumer"}\n');
-    assert.deepEqual(detectInstallLayout(localPkg, '@dimbrici/yeah', 'win32'), {
+    assert.deepEqual(detectInstallLayout(localPkg, '@dimbrici/bm', 'win32'), {
       kind: 'local',
       packageRoot: localPkg,
     });
@@ -219,56 +219,56 @@ test('resolveLatestRelease parses absolute and relative redirect targets and bui
   assert.equal(seenUrl, `${REPO_BASE}/releases/latest`);
   assert.equal(seenRedirect, 'manual');
   assert.deepEqual(abs, { version: '0.2.0', tag: 'v0.2.0' });
-  assert.equal(tarballUrlFor(REPO_BASE, abs.tag), `${REPO_BASE}/releases/download/v0.2.0/yeah.tgz`);
+  assert.equal(tarballUrlFor(REPO_BASE, abs.tag), `${REPO_BASE}/releases/download/v0.2.0/bm.tgz`);
 
   const rel = await resolveLatestRelease(
     REPO_BASE,
-    redirectFetch('/dimbrici/yet-another-harness/releases/tag/v0.3.0-rc.1'),
+    redirectFetch('/dimbrici/black-museum/releases/tag/v0.3.0-rc.1'),
   );
   assert.deepEqual(rel, { version: '0.3.0-rc.1', tag: 'v0.3.0-rc.1' });
 });
 
 test('resolveLatestRelease reports fetch errors on missing releases, bad redirects, HTTP errors, and network failures', async () => {
-  await assertYeahRejects(
+  await assertBmRejects(
     () => resolveLatestRelease(REPO_BASE, redirectFetch(`${REPO_BASE}/releases`)),
     'fetch',
     /no releases/i,
   );
-  await assertYeahRejects(
+  await assertBmRejects(
     () => resolveLatestRelease(REPO_BASE, fakeFetch(() => new Response(null, { status: 404 }))),
     'fetch',
     /no releases/i,
   );
-  await assertYeahRejects(
+  await assertBmRejects(
     () => resolveLatestRelease(REPO_BASE, fakeFetch(() => new Response(null, { status: 503 }))),
     'fetch',
     /503/,
   );
-  await assertYeahRejects(
+  await assertBmRejects(
     () => resolveLatestRelease(REPO_BASE, fakeFetch(() => new Response(null, { status: 302 }))),
     'fetch',
     /location/i,
   );
-  await assertYeahRejects(
+  await assertBmRejects(
     () =>
       resolveLatestRelease(
         REPO_BASE,
-        redirectFetch('https://evil.example/dimbrici/yet-another-harness/releases/tag/v9.9.9'),
+        redirectFetch('https://evil.example/dimbrici/black-museum/releases/tag/v9.9.9'),
       ),
     'fetch',
     /cross-origin/i,
   );
-  await assertYeahRejects(
+  await assertBmRejects(
     () => resolveLatestRelease(REPO_BASE, redirectFetch(`${REPO_BASE}/releases/tag/vnot-semver`)),
     'fetch',
     /unexpected redirect/i,
   );
-  await assertYeahRejects(
+  await assertBmRejects(
     () => resolveLatestRelease(REPO_BASE, redirectFetch(`${REPO_BASE}/other`)),
     'fetch',
     /unexpected redirect/i,
   );
-  await assertYeahRejects(
+  await assertBmRejects(
     () =>
       resolveLatestRelease(
         REPO_BASE,
@@ -318,7 +318,7 @@ test('runUpgrade refuses old Node, non-global layouts, corrupt manifests, and mi
       return new Response(null, { status: 500 });
     });
 
-    await assertYeahRejects(
+    await assertBmRejects(
       () => runUpgrade(upgradeContext(pkgRoot, { fetch: noFetch, nodeVersion: '20.18.0' })),
       'prerequisite',
       /node >= 22/,
@@ -330,27 +330,27 @@ test('runUpgrade refuses old Node, non-global layouts, corrupt manifests, and mi
     fs.mkdirSync(path.join(checkout, '.git'), { recursive: true });
     fs.writeFileSync(
       path.join(checkout, 'package.json'),
-      `${JSON.stringify({ name: '@dimbrici/yeah', version: '0.1.0', repository: { url: `git+${REPO_BASE}.git` } })}\n`,
+      `${JSON.stringify({ name: '@dimbrici/bm', version: '0.1.0', repository: { url: `git+${REPO_BASE}.git` } })}\n`,
     );
-    await assertYeahRejects(
+    await assertBmRejects(
       () => runUpgrade(upgradeContext(checkout, { fetch: noFetch })),
       'prerequisite',
-      new RegExp(`git checkout.*npm i -g ${REPO_BASE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/releases/latest/download/yeah\\.tgz`),
+      new RegExp(`git checkout.*npm i -g ${REPO_BASE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/releases/latest/download/bm\\.tgz`),
     );
 
     // npx without package.json falls back to the generic install hint.
-    const npxPkg = path.join(root, '_npx', 'hash', 'node_modules', '@dimbrici', 'yeah');
+    const npxPkg = path.join(root, '_npx', 'hash', 'node_modules', '@dimbrici', 'bm');
     fs.mkdirSync(npxPkg, { recursive: true });
-    await assertYeahRejects(
+    await assertBmRejects(
       () => runUpgrade(upgradeContext(npxPkg, { fetch: noFetch })),
       'prerequisite',
       /npx.*npm i -g <release tarball URL>/,
     );
 
     // Local non-global install refused.
-    const localPkg = path.join(root, 'proj', 'node_modules', '@dimbrici', 'yeah');
+    const localPkg = path.join(root, 'proj', 'node_modules', '@dimbrici', 'bm');
     fs.mkdirSync(localPkg, { recursive: true });
-    await assertYeahRejects(
+    await assertBmRejects(
       () => runUpgrade(upgradeContext(localPkg, { fetch: noFetch })),
       'prerequisite',
       /non-global installation/,
@@ -358,14 +358,14 @@ test('runUpgrade refuses old Node, non-global layouts, corrupt manifests, and mi
 
     // Corrupt or missing package.json fails with internal error (not usage).
     const badPkg = makeGlobalInstall(path.join(root, 'bad-version'), '0.1.0').pkgRoot;
-    fs.writeFileSync(path.join(badPkg, 'package.json'), '{"name":"@dimbrici/yeah","version":"not-semver"}\n');
-    await assertYeahRejects(
+    fs.writeFileSync(path.join(badPkg, 'package.json'), '{"name":"@dimbrici/bm","version":"not-semver"}\n');
+    await assertBmRejects(
       () => runUpgrade(upgradeContext(badPkg, { fetch: noFetch })),
       'internal',
       /no valid version string/,
     );
     fs.writeFileSync(path.join(badPkg, 'package.json'), '"not-an-object"\n');
-    await assertYeahRejects(
+    await assertBmRejects(
       () => runUpgrade(upgradeContext(badPkg, { fetch: noFetch })),
       'internal',
       /cannot read package\.json/,
@@ -373,9 +373,9 @@ test('runUpgrade refuses old Node, non-global layouts, corrupt manifests, and mi
 
     // Missing npm refused.
     const missingNpm: RunNpm = () => {
-      throw new YeahError('internal', 'cannot run npm --version: spawnSync npm ENOENT');
+      throw new BmError('internal', 'cannot run npm --version: spawnSync npm ENOENT');
     };
-    await assertYeahRejects(
+    await assertBmRejects(
       () => runUpgrade(upgradeContext(pkgRoot, { fetch: noFetch, runNpm: missingNpm })),
       'prerequisite',
       /npm/,
@@ -439,7 +439,7 @@ test('runUpgrade --dry-run reports plan and skips npm install', async () => {
     assert.deepEqual(result, { exitCode: 0, changed: false, previousVersion: '0.1.0', targetVersion: '0.2.0' });
     assert.deepEqual(calls, [['--version']]);
     const text = lines.join('\n');
-    assert.ok(text.includes(`source:  ${REPO_BASE}/releases/download/v0.2.0/yeah.tgz`), text);
+    assert.ok(text.includes(`source:  ${REPO_BASE}/releases/download/v0.2.0/bm.tgz`), text);
     assert.ok(text.includes(`prefix:  ${prefix}`), text);
     assert.match(text, /dry-run: would upgrade 0\.1\.0 -> 0\.2\.0/);
   } finally {
@@ -457,10 +457,10 @@ test('runUpgrade executes npm i -g in the exact prefix and verifies the upgraded
       if (args[0] === 'i') {
         fs.writeFileSync(
           path.join(pkgRoot, 'package.json'),
-          `${JSON.stringify({ name: '@dimbrici/yeah', version: '0.2.0', repository: `${REPO_BASE}.git` }, null, 2)}\n`,
+          `${JSON.stringify({ name: '@dimbrici/bm', version: '0.2.0', repository: `${REPO_BASE}.git` }, null, 2)}\n`,
         );
         fs.writeFileSync(
-          path.join(pkgRoot, '.yeah-framework.json'),
+          path.join(pkgRoot, '.bm-framework.json'),
           `${JSON.stringify({ schemaVersion: 1, sha: 'b'.repeat(40), shortSha: 'bbbbbbbbbbbb' }, null, 2)}\n`,
         );
       }
@@ -483,11 +483,11 @@ test('runUpgrade executes npm i -g in the exact prefix and verifies the upgraded
       '--no-audit',
       '--no-fund',
       '--prefer-online',
-      `${REPO_BASE}/releases/download/v0.2.0/yeah.tgz`,
+      `${REPO_BASE}/releases/download/v0.2.0/bm.tgz`,
     ]);
     const text = lines.join('\n');
     assert.match(text, /upgrade: upgrade complete 0\.1\.0 -> 0\.2\.0 \(bbbbbbbbbbbb\)/);
-    assert.match(text, /yeah diff.*yeah init/);
+    assert.match(text, /bm diff.*bm init/);
   } finally {
     cleanup(root);
   }
@@ -504,7 +504,7 @@ test('runUpgrade --to skips /releases/latest and reports apply errors on npm fai
     });
     const toOld = { kind: 'tag', release: parseTargetVersion('0.1.0') } as const;
 
-    await assertYeahRejects(
+    await assertBmRejects(
       () =>
         runUpgrade(
           upgradeContext(pkgRoot, {
@@ -522,7 +522,7 @@ test('runUpgrade --to skips /releases/latest and reports apply errors on npm fai
     assert.equal(fetched, false);
 
     // npm exits 0, but disk version did not change to target -> apply error.
-    await assertYeahRejects(
+    await assertBmRejects(
       () => runUpgrade(upgradeContext(pkgRoot, { target: toOld, fetch: noFetch })),
       'apply',
       /expected installed version 0\.1\.0/,
@@ -547,20 +547,20 @@ test('cli: parseArgs accepts upgrade options and rejects unrelated flags or bad 
 
   assert.equal(parseArgs(['upgrade', '--help']).help, true);
 
-  assertYeahError(() => parseArgs(['upgrade', '--to']), 'usage', /--to needs a value/);
-  assertYeahError(() => parseArgs(['upgrade', '--to', 'not-a-version']), 'usage', /invalid version/);
-  assertYeahError(() => parseArgs(['upgrade', '--remote', 'https://example.com']), 'usage', /unknown option "--remote" for upgrade/);
-  assertYeahError(() => parseArgs(['upgrade', '--identity', 'recorded']), 'usage', /unknown option "--identity" for upgrade/);
-  assertYeahError(() => parseArgs(['init', '--to', '0.2.0']), 'usage', /unknown option "--to"/);
-  assertYeahError(() => parseArgs(['init', '--force']), 'usage', /unknown option "--force"/);
+  assertBmError(() => parseArgs(['upgrade', '--to']), 'usage', /--to needs a value/);
+  assertBmError(() => parseArgs(['upgrade', '--to', 'not-a-version']), 'usage', /invalid version/);
+  assertBmError(() => parseArgs(['upgrade', '--remote', 'https://example.com']), 'usage', /unknown option "--remote" for upgrade/);
+  assertBmError(() => parseArgs(['upgrade', '--identity', 'recorded']), 'usage', /unknown option "--identity" for upgrade/);
+  assertBmError(() => parseArgs(['init', '--to', '0.2.0']), 'usage', /unknown option "--to"/);
+  assertBmError(() => parseArgs(['init', '--force']), 'usage', /unknown option "--force"/);
 });
 
-test('cli: yeah --help lists upgrade and running upgrade from a git checkout exits 3', () => {
+test('cli: bm --help lists upgrade and running upgrade from a git checkout exits 3', () => {
   const home = tempDir('upgrade-cli-home');
   try {
     const help = runCli(['--help'], cliEnv(home));
     assert.equal(help.code, 0, help.stderr);
-    assert.match(help.stdout, /yeah upgrade \[--to <version>\] \[--dry-run\] \[--force\]/);
+    assert.match(help.stdout, /bm upgrade \[--to <version>\] \[--dry-run\] \[--force\]/);
 
     const upgrade = runCli(['upgrade'], cliEnv(home));
     assert.equal(upgrade.code, EXIT_CODES.prerequisite, upgrade.stdout);

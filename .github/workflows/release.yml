@@ -1,4 +1,4 @@
-# Cuts releases of @dimbrici/yeah. See docs/releasing.md.
+# Cuts releases of @dimbrici/bm. See docs/releasing.md.
 #
 # 1. On every push to main, release-please keeps one release PR open: it bumps
 #    package.json and writes CHANGELOG.md from the Conventional Commits merged since
@@ -139,12 +139,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSIONED: ${{ steps.pack.outputs.versioned }}
-        run: gh release upload "$TAG" yeah.tgz "$VERSIONED" --clobber
+        run: gh release upload "$TAG" bm.tgz "$VERSIONED" --clobber
 
       - name: Smoke test the released asset
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           .github/scripts/smoke-install.sh \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/yeah.tgz" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/bm.tgz" \
             "$VERSION" 5

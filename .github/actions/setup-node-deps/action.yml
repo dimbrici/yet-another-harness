@@ -1,5 +1,5 @@
 # Node with the npm cache, then a clean install from package-lock.json. For jobs
-# that build or test the yeah package. Never use it in a job holding a write
+# that build or test the bm package. Never use it in a job holding a write
 # token: a poisoned npm cache would reach that token.
 name: Set up Node and install dependencies
 description: Set up Node with the npm cache and run npm ci.

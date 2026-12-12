@@ -9,14 +9,14 @@ inputs:
   filters:
     description: >-
       paths-filter filters, as YAML: each key names a group, and its list holds glob
-      patterns. Example: "yeah: ['tools/yeah/**', 'package.json']".
+      patterns. Example: "bm: ['tools/bm/**', 'package.json']".
     required: true
 
 outputs:
   changes:
     description: >-
-      JSON array of the filter names that matched, e.g. ["yeah"]. Test one with
-      contains(fromJSON(steps.<id>.outputs.changes), 'yeah').
+      JSON array of the filter names that matched, e.g. ["bm"]. Test one with
+      contains(fromJSON(steps.<id>.outputs.changes), 'bm').
     value: ${{ steps.filter.outputs.changes }}
 
 runs:

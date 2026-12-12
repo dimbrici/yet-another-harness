@@ -1,4 +1,4 @@
-// Repo mode: `yeah init`, repo-mode `yeah check`, and `yeah diff`.
+// Repo mode: `bm init`, repo-mode `bm check`, and `bm diff`.
 //
 // All three verbs work on one consumer repository (`--project`) and read the
 // framework payload from a local checkout at a git ref (`--framework` + `--ref`).
@@ -14,7 +14,7 @@
 // their header, before the plan, when an installed copy resolves a symbolic
 // --ref; it is output only and changes no exit code or write.
 //
-// Machine-home `yeah install` is untouched: `apply.ts` `replaceRoot` keeps its
+// Machine-home `bm install` is untouched: `apply.ts` `replaceRoot` keeps its
 // exclusive job and this module never calls it.
 
 import * as fs from 'node:fs';
@@ -41,7 +41,7 @@ import { declaredRoles, routingDriftLines } from './routing.ts';
 import { shortShaOf } from './source.ts';
 import {
   EXIT_CODES,
-  YeahError,
+  BmError,
   copyTree,
   ensureDir,
   exists,
@@ -82,7 +82,7 @@ export type RepoRun = { exitCode: number; wrote: number; retired: number };
 // Repo mode refuses four classes by name and treats every other failure as an
 // internal one, so a caller can branch on the code without parsing text.
 export function repoExitCode(error: unknown): number {
-  if (error instanceof YeahError) {
+  if (error instanceof BmError) {
     if (
       error.kind === 'prerequisite' ||
       error.kind === 'drift' ||
@@ -103,9 +103,9 @@ function absInProject(project: string, destRel: string): string {
 export function checkNodeFloor(version: string, sink: Sink): void {
   const major = Number.parseInt(version.split('.')[0] ?? '', 10);
   if (Number.isNaN(major) || major < NODE_FLOOR) {
-    throw new YeahError(
+    throw new BmError(
       'prerequisite',
-      `yeah needs node >= ${NODE_FLOOR}; this runtime is node ${version} — upgrade node to ${NODE_FLOOR} or newer`,
+      `bm needs node >= ${NODE_FLOOR}; this runtime is node ${version} — upgrade node to ${NODE_FLOOR} or newer`,
     );
   }
   sink(`prerequisite node: ${version} >= ${NODE_FLOOR}`);
@@ -114,7 +114,7 @@ export function checkNodeFloor(version: string, sink: Sink): void {
 export function checkGitAvailable(): void {
   const probe = run('git', ['--version']);
   if (probe.code !== 0) {
-    throw new YeahError('prerequisite', 'git is required for repo mode and was not found on PATH');
+    throw new BmError('prerequisite', 'git is required for repo mode and was not found on PATH');
   }
 }
 
@@ -127,7 +127,7 @@ function requireGitUnlessInstalled(frameworkRepo: string): void {
 
 function assertProject(project: string): void {
   if (!exists(project) || !fs.statSync(project).isDirectory()) {
-    throw new YeahError('prerequisite', `not a consumer repository: ${project} is not a directory`);
+    throw new BmError('prerequisite', `not a consumer repository: ${project} is not a directory`);
   }
 }
 
@@ -159,10 +159,10 @@ function destinationOf(file: RepoFile): string | null {
     if (owned !== undefined) return owned.destRel;
     const seed = table.seeds.find((candidate) => candidate.source === file.sourcePath);
     if (seed !== undefined) return seed.destRel;
-    throw new YeahError('internal', `payload path ${file.sourcePath} has no owned destination`);
+    throw new BmError('internal', `payload path ${file.sourcePath} has no owned destination`);
   }
   if (root === undefined) {
-    throw new YeahError('internal', `payload path ${file.sourcePath} names unknown root ${file.rootId}`);
+    throw new BmError('internal', `payload path ${file.sourcePath} names unknown root ${file.rootId}`);
   }
   if (root.base === 'home') return null;
   return `${root.destRel}/${file.relInRoot}`;
@@ -181,7 +181,7 @@ export function payloadAtRef(frameworkRepo: string, ref: string): RepoPayload {
 function installedRefNote(frameworkRepo: string, ref: string, shortSha: string): string | null {
   if (installedFrameworkSha(frameworkRepo) === null) return null;
   if (/^[0-9a-f]{7,40}$/i.test(ref) || ref === 'main' || ref === 'HEAD') return null;
-  return `note: ${frameworkRepo} is an installed copy of ${shortSha}; --ref ${ref} resolves to that commit (install a newer @dimbrici/yeah, or pass --framework <checkout>, to use another ref)`;
+  return `note: ${frameworkRepo} is an installed copy of ${shortSha}; --ref ${ref} resolves to that commit (install a newer @dimbrici/bm, or pass --framework <checkout>, to use another ref)`;
 }
 
 // The payload at the commit a record names, for `check` and `diff`.
@@ -189,11 +189,11 @@ function payloadAtCommit(frameworkRepo: string, sha: string): RepoPayload {
   return payloadOf(frameworkRepo, resolveInRepo(frameworkRepo, sha, `the recorded commit ${sha}`));
 }
 
-// An installed framework root (an installed @dimbrici/yeah release tarball) carries this
+// An installed framework root (an installed @dimbrici/bm release tarball) carries this
 // file instead of git history; `prepack` writes it with the commit the package was
-// built from (tools/yeah/write-marker.ts), and it is read back here rather than
+// built from (tools/bm/write-marker.ts), and it is read back here rather than
 // resolved through git.
-export const INSTALLED_FRAMEWORK_MARKER = '.yeah-framework.json';
+export const INSTALLED_FRAMEWORK_MARKER = '.bm-framework.json';
 
 export function readInstalledShortSha(pkgRoot: string): string | null {
   const marker = readJsonIfExists(path.join(pkgRoot, INSTALLED_FRAMEWORK_MARKER));
@@ -215,14 +215,14 @@ function installedFrameworkSha(frameworkRepo: string): string | null {
   try {
     parsed = JSON.parse(fs.readFileSync(markerAbs, 'utf8'));
   } catch (error) {
-    throw new YeahError(
+    throw new BmError(
       'prerequisite',
       `framework root ${frameworkRepo} has an unreadable ${INSTALLED_FRAMEWORK_MARKER}: ${(error as Error).message}`,
     );
   }
   const sha = (parsed as { sha?: unknown } | null)?.sha;
   if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha)) {
-    throw new YeahError(
+    throw new BmError(
       'prerequisite',
       `framework root ${frameworkRepo} has an invalid ${INSTALLED_FRAMEWORK_MARKER}: expected {"sha":"<40 hex>"}`,
     );
@@ -234,7 +234,7 @@ function installedFrameworkSha(frameworkRepo: string): string | null {
 // a commit the checkout no longer has is a prerequisite failure, not drift.
 function resolveInRepo(frameworkRepo: string, rev: string, what: string): string {
   if (!exists(frameworkRepo) || !fs.statSync(frameworkRepo).isDirectory()) {
-    throw new YeahError('prerequisite', `framework checkout ${frameworkRepo} is not a directory`);
+    throw new BmError('prerequisite', `framework checkout ${frameworkRepo} is not a directory`);
   }
   // An installed release root is not a git checkout. It carries exactly one
   // commit, named in its marker, and every ref resolves to that commit.
@@ -246,14 +246,14 @@ function resolveInRepo(frameworkRepo: string, rev: string, what: string): string
     // `HEAD`) names that commit too. Only a *different* concrete sha is a miss.
     const looksLikeSha = /^[0-9a-f]{7,40}$/i.test(wanted);
     if (!looksLikeSha) return installed;
-    throw new YeahError(
+    throw new BmError(
       'prerequisite',
       `framework root ${frameworkRepo} is an installed copy of ${shortShaOf(installed)} and does not resolve ${what}`,
     );
   }
   const resolve = run('git', ['-C', frameworkRepo, 'rev-parse', '--verify', `${rev}^{commit}`]);
   if (resolve.code !== 0) {
-    throw new YeahError(
+    throw new BmError(
       'prerequisite',
       `framework checkout ${frameworkRepo} does not resolve ${what}: ${(resolve.stderr || resolve.stdout).trim()}`,
     );
@@ -262,7 +262,7 @@ function resolveInRepo(frameworkRepo: string, rev: string, what: string): string
 }
 
 function payloadOf(frameworkRepo: string, sha: string): RepoPayload {
-  const treeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yeah-repo-payload-'));
+  const treeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bm-repo-payload-'));
   try {
     const tree = path.join(treeDir, 'tree');
     ensureDir(tree);
@@ -327,7 +327,7 @@ function assertRepoWritable(project: string, destRel: string): void {
 function assertRepoTouchable(project: string, destRel: string): void {
   const violation = findProtectedViolation(absInProject(project, destRel), projectProtectedRoots(project));
   if (violation !== null) {
-    throw new YeahError(
+    throw new BmError(
       'guard',
       `${destRel} resolves under protected path ${violation}; repo mode never reads or writes it`,
     );
@@ -337,7 +337,7 @@ function assertRepoTouchable(project: string, destRel: string): void {
 // R8: repo mode never writes an extensions root, on either side of Gate 1.
 function assertNotExtensions(destRel: string): void {
   if (destRel === '.pi' || destRel.startsWith('.pi/')) {
-    throw new YeahError('guard', `refusing to write ${destRel}: repo mode never writes an extensions root`);
+    throw new BmError('guard', `refusing to write ${destRel}: repo mode never writes an extensions root`);
   }
 }
 
@@ -472,7 +472,7 @@ function planInit(context: RepoContext, payload: RepoPayload): InitPlan {
       continue;
     }
     if (isSymlink(abs)) {
-      throw new YeahError('guard', `refusing to write ${entry.destRel}: it is a symlink`);
+      throw new BmError('guard', `refusing to write ${entry.destRel}: it is a symlink`);
     }
     if (hasSameContent(abs, entry)) {
       unchanged.push(entry);
@@ -584,7 +584,7 @@ function retireEntry(project: string, destRel: string): void {
   assertNotExtensions(destRel);
   const destAbs = absInProject(project, destRel);
   if (isSymlink(destAbs)) {
-    throw new YeahError('guard', `refusing to retire ${destRel}: it is a symlink`);
+    throw new BmError('guard', `refusing to retire ${destRel}: it is a symlink`);
   }
   removeTree(destAbs);
   const stop = absInProject(project, ORCH_REL);
@@ -607,7 +607,7 @@ export function runInit(context: RepoContext): RepoRun {
   try {
     const plan = planInit(context, payload);
     sink(
-      `yeah init project=${project} framework=${context.frameworkRepo} ref=${context.ref} sha=${payload.shortSha}`,
+      `bm init project=${project} framework=${context.frameworkRepo} ref=${context.ref} sha=${payload.shortSha}`,
     );
     const refNote = installedRefNote(context.frameworkRepo, context.ref, payload.shortSha);
     if (refNote !== null) sink(refNote);
@@ -615,7 +615,7 @@ export function runInit(context: RepoContext): RepoRun {
 
     // R5 stop condition: an unrecorded path collision halts before any write.
     if (plan.collisions.length > 0 && !context.overwrite) {
-      throw new YeahError(
+      throw new BmError(
         'foreign',
         `${plan.collisions.length} unrecorded path(s) under ${ORCH_REL} would be overwritten: ${plan.collisions.join(', ')}; rerun with --overwrite to authorize`,
       );
@@ -623,7 +623,7 @@ export function runInit(context: RepoContext): RepoRun {
     // R6 stop condition: a framework skill name Pi would also load from the
     // project stops init before any write.
     if (plan.duplicates.length > 0 && !context.overwrite) {
-      throw new YeahError(
+      throw new BmError(
         'duplicate',
         `skill name collision with ${PROJECT_SKILLS_REL}: ${plan.duplicates.map((duplicate) => duplicate.name).join(', ')}; rerun with --overwrite to authorize`,
       );
@@ -668,7 +668,7 @@ export function runInit(context: RepoContext): RepoRun {
     // already lost that guidance.
     if (!context.dryRun && plan.recordState !== 'valid') {
       sink(
-        'guidance: invoke it as `yeah <verb>`; install it with `npm i -g https://github.com/dimbrici/yet-another-harness/releases/latest/download/yeah.tgz`',
+        'guidance: invoke it as `bm <verb>`; install it with `npm i -g https://github.com/dimbrici/black-museum/releases/latest/download/bm.tgz`',
       );
     }
 
@@ -694,13 +694,13 @@ export function runCheck(context: RepoContext): RepoRun {
   assertProject(project);
 
   const state = readInitRecord(project);
-  sink(`yeah check project=${project} record=${initRecordPath(project)}`);
+  sink(`bm check project=${project} record=${initRecordPath(project)}`);
   if (!state.exists) {
-    sink(`check: fail — ${initRecordPath(project)} is absent; run yeah init to create the ownership deed`);
+    sink(`check: fail — ${initRecordPath(project)} is absent; run bm init to create the ownership deed`);
     return { exitCode: EXIT_CODES.drift, wrote: 0, retired: 0 };
   }
   if (state.corrupt) {
-    sink(`check: fail — ${initRecordPath(project)} is unreadable (${state.detail}); run yeah init to repair it`);
+    sink(`check: fail — ${initRecordPath(project)} is unreadable (${state.detail}); run bm init to repair it`);
     return { exitCode: EXIT_CODES.drift, wrote: 0, retired: 0 };
   }
 
@@ -780,7 +780,7 @@ export function runDiff(context: RepoContext): RepoRun {
     }
     const retired = [...recorded].filter((rel) => !payloadRels.has(rel)).sort();
 
-    sink(`yeah diff project=${project} framework=${context.frameworkRepo} ref=${context.ref} sha=${payload.shortSha}`);
+    sink(`bm diff project=${project} framework=${context.frameworkRepo} ref=${context.ref} sha=${payload.shortSha}`);
     const refNote = installedRefNote(context.frameworkRepo, context.ref, payload.shortSha);
     if (refNote !== null) sink(refNote);
     for (const rel of added) sink(`added: ${rel}`);

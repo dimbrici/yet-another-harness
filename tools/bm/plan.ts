@@ -1,6 +1,6 @@
 // P2 plan half: turn an inspection into a decision. `planApply` decides
 // no-op / replace / blocked and names every action; `formatCheck` turns the same
-// inspection into the text and exit code of `yeah check`.
+// inspection into the text and exit code of `bm check`.
 
 import { findProtectedViolation, protectedRoots } from './map.ts';
 import type { Report, RootCheck } from './inspect.ts';

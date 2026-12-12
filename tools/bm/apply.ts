@@ -22,7 +22,7 @@ import {
 import type { Plan, ReplaceRootAction, WriteFileAction, WriteSeedAction } from './plan.ts';
 import type { Payload } from './source.ts';
 import {
-  YeahError,
+  BmError,
   copyTree,
   diffSnapshots,
   ensureDir,
@@ -83,7 +83,7 @@ function errorText(error: unknown): string {
 
 function stageDirFor(destAbs: string, rootId: string): string {
   const suffix = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-  return path.join(path.dirname(destAbs), `.yeah-stage-${rootId}-${suffix}`);
+  return path.join(path.dirname(destAbs), `.bm-stage-${rootId}-${suffix}`);
 }
 
 function putFile(fromAbs: string, toAbs: string, mode: number): void {
@@ -118,10 +118,10 @@ function replaceRoot(
 ): RootApplyResult {
   const destAbs = action.destAbs;
   const rootId = action.rootId;
-  if (isSymlink(destAbs)) throw new YeahError('guard', `refusing to replace symlinked root ${destAbs}`);
+  if (isSymlink(destAbs)) throw new BmError('guard', `refusing to replace symlinked root ${destAbs}`);
   const rootExpected = expected.roots.find((root) => root.id === rootId);
   if (!rootExpected || rootExpected.files.length === 0) {
-    throw new YeahError('apply', `refusing to replace ${destAbs} with an empty payload for root ${rootId}`);
+    throw new BmError('apply', `refusing to replace ${destAbs} with an empty payload for root ${rootId}`);
   }
 
   const oldPath = `${destAbs}.old`;
@@ -140,7 +140,7 @@ function replaceRoot(
     for (const file of rootExpected.files) {
       const staged = payload.files.find((entry) => entry.sourcePath === file.sourcePath);
       if (!staged) {
-        throw new YeahError('internal', `staged payload lost ${file.sourcePath} while building ${rootId}`);
+        throw new BmError('internal', `staged payload lost ${file.sourcePath} while building ${rootId}`);
       }
       putFile(staged.stagingAbs, path.join(stageAbs, file.rel), file.exec ? 0o755 : 0o644);
     }
@@ -155,7 +155,7 @@ function replaceRoot(
       fs.renameSync(stageAbs, destAbs);
     } catch (error) {
       if (exists(oldPath) && !exists(destAbs)) fs.renameSync(oldPath, destAbs);
-      throw new YeahError('apply', `swap of ${destAbs} failed: ${errorText(error)}`);
+      throw new BmError('apply', `swap of ${destAbs} failed: ${errorText(error)}`);
     }
     return {
       id: rootId,
@@ -175,7 +175,7 @@ function replaceRoot(
 function writeOwnedFile(action: WriteFileAction, payload: Payload): FileApplyResult {
   const staged = payload.files.find((file) => file.sourcePath === action.sourcePath);
   if (!staged) {
-    throw new YeahError('internal', `staged payload has no source ${action.sourcePath} for ${action.destAbs}`);
+    throw new BmError('internal', `staged payload has no source ${action.sourcePath} for ${action.destAbs}`);
   }
   const tableMode = loadOwnedTable().files.find((file) => file.id === action.id)?.mode ?? 0o755;
   const present = exists(action.destAbs) && !isSymlink(action.destAbs);
@@ -196,7 +196,7 @@ function writeSeed(action: WriteSeedAction, payload: Payload): SeedApplyResult {
   // Seed-only: an existing file is never overwritten, whatever its content.
   if (exists(action.destAbs)) return { id: action.id, destAbs: action.destAbs, status: 'kept' };
   const staged = payload.files.find((file) => file.sourcePath === action.sourcePath);
-  if (!staged) throw new YeahError('internal', `staged payload has no source ${action.sourcePath} for seed ${action.id}`);
+  if (!staged) throw new BmError('internal', `staged payload has no source ${action.sourcePath} for seed ${action.id}`);
   writeFileAtomic(action.destAbs, fs.readFileSync(staged.stagingAbs), 0o644);
   return { id: action.id, destAbs: action.destAbs, status: 'written' };
 }
@@ -294,7 +294,7 @@ function sweepStageResidue(destAbsList: string[]): void {
       continue;
     }
     for (const name of names) {
-      if (name.startsWith('.yeah-stage-')) removeTree(path.join(parent, name));
+      if (name.startsWith('.bm-stage-')) removeTree(path.join(parent, name));
     }
   }
 }
@@ -305,7 +305,7 @@ export function apply(
   context: ApplyContext,
   options: ApplyOptions = {},
 ): ApplyResult {
-  if (plan.kind === 'blocked') throw new YeahError('apply', 'refusing to apply a blocked plan');
+  if (plan.kind === 'blocked') throw new BmError('apply', 'refusing to apply a blocked plan');
 
   const expected = expectedFromPayload(payload, context);
   const guardRoots = protectedRoots(context.home, context.project);
@@ -314,7 +314,7 @@ export function apply(
   // guard on every path this run will touch.
   const tableProblems = tableSelfCheck(context.home, context.project);
   if (tableProblems.length > 0) {
-    throw new YeahError('guard', `owned-path table failed its self-check: ${tableProblems.join('; ')}`);
+    throw new BmError('guard', `owned-path table failed its self-check: ${tableProblems.join('; ')}`);
   }
   const recordAbs = installRecordPath(context.home);
   assertWritable(recordAbs, guardRoots);
@@ -359,7 +359,7 @@ export function apply(
           before: before.get(action.destAbs) ?? new Map(),
         });
         if (options.faultAfterRoot === action.rootId) {
-          throw new YeahError('apply', `fault injection: aborting after root ${action.rootId} was swapped`);
+          throw new BmError('apply', `fault injection: aborting after root ${action.rootId} was swapped`);
         }
         continue;
       }
@@ -372,7 +372,7 @@ export function apply(
 
     const problems = verifyAfter(plan, expected, result);
     if (problems.length > 0) {
-      throw new YeahError('apply', `post-swap re-inspection failed: ${problems.join('; ')}`);
+      throw new BmError('apply', `post-swap re-inspection failed: ${problems.join('; ')}`);
     }
 
     result.changed =
@@ -403,6 +403,6 @@ export function apply(
       rollbackFailures.length > 0
         ? `; rollback incomplete: ${rollbackFailures.join('; ')}`
         : '; every swapped root matches its pre-run state and the .old copies are kept';
-    throw new YeahError('apply', `${errorText(error)}${tail}`);
+    throw new BmError('apply', `${errorText(error)}${tail}`);
   }
 }

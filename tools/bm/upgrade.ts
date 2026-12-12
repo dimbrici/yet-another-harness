@@ -1,15 +1,15 @@
-// Self-upgrade for the installed `@dimbrici/yeah` CLI.
+// Self-upgrade for the installed `@dimbrici/bm` CLI.
 //
 // Resolves the target release tag from the GitHub Releases redirect (or an
-// explicit `--to <version>`), verifies that `yeah` is running from a global npm
+// explicit `--to <version>`), verifies that `bm` is running from a global npm
 // installation, and delegates the in-place upgrade to `npm i -g --prefix <prefix>`.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { checkNodeFloor, readInstalledShortSha, type Sink } from './repo.ts';
-import { readJsonIfExists, run, YeahError, type RunOptions, type RunResult } from './util.ts';
+import { readJsonIfExists, run, BmError, type RunOptions, type RunResult } from './util.ts';
 
-export const STABLE_ASSET_NAME = 'yeah.tgz';
+export const STABLE_ASSET_NAME = 'bm.tgz';
 
 export type ReleaseVersion = {
   version: string;
@@ -40,7 +40,7 @@ function tryParseSemver(raw: string): ParsedSemver | null {
 export function parseTargetVersion(raw: string): ReleaseVersion {
   const parsed = tryParseSemver(raw);
   if (parsed === null) {
-    throw new YeahError(
+    throw new BmError(
       'usage',
       `invalid version ${JSON.stringify(raw)}; expected a release version like 0.2.0 or v0.2.0`,
     );
@@ -60,19 +60,19 @@ function extractRepositoryUrl(repository: unknown): string {
 export function parseReleaseBaseUrl(repository: unknown): string {
   const raw = extractRepositoryUrl(repository);
   if (raw === '') {
-    throw new YeahError('prerequisite', 'package.json has no repository URL to resolve releases from');
+    throw new BmError('prerequisite', 'package.json has no repository URL to resolve releases from');
   }
   const cleaned = raw.replace(/^git\+/, '').replace(/\.git$/, '').replace(/\/+$/, '');
   let parsed: URL;
   try {
     parsed = new URL(cleaned);
   } catch {
-    throw new YeahError('prerequisite', `invalid repository URL in package.json: ${raw}`);
+    throw new BmError('prerequisite', `invalid repository URL in package.json: ${raw}`);
   }
   const isHttps = parsed.protocol === 'https:';
   const isLoopbackHttp = parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname);
   if (!isHttps && !isLoopbackHttp) {
-    throw new YeahError(
+    throw new BmError(
       'prerequisite',
       `release base URL must use https (got ${parsed.protocol} from ${raw})`,
     );
@@ -111,7 +111,7 @@ export function compareSemver(a: string, b: string): -1 | 0 | 1 {
   const left = tryParseSemver(a);
   const right = tryParseSemver(b);
   if (left === null || right === null) {
-    throw new YeahError('internal', `cannot parse SemVer version ${JSON.stringify(left === null ? a : b)}`);
+    throw new BmError('internal', `cannot parse SemVer version ${JSON.stringify(left === null ? a : b)}`);
   }
   for (const index of [0, 1, 2] as const) {
     const diff = compareOrdered(left.core[index], right.core[index]);
@@ -175,16 +175,16 @@ export function tarballUrlFor(releaseBaseUrl: string, tag: string): string {
 
 function parseRedirectLocation(latestUrl: string, location: string | null): ReleaseVersion {
   if (location === null || location.trim() === '') {
-    throw new YeahError('fetch', `redirect from ${latestUrl} carried no Location header`);
+    throw new BmError('fetch', `redirect from ${latestUrl} carried no Location header`);
   }
   let target: URL;
   try {
     target = new URL(location, latestUrl);
   } catch {
-    throw new YeahError('fetch', `invalid redirect Location from ${latestUrl}: ${location}`);
+    throw new BmError('fetch', `invalid redirect Location from ${latestUrl}: ${location}`);
   }
   if (target.origin !== new URL(latestUrl).origin) {
-    throw new YeahError('fetch', `unexpected cross-origin redirect from ${latestUrl}: ${target.toString()}`);
+    throw new BmError('fetch', `unexpected cross-origin redirect from ${latestUrl}: ${target.toString()}`);
   }
   const match = RELEASE_TAG_PATH.exec(target.pathname);
   if (match !== null) {
@@ -192,9 +192,9 @@ function parseRedirectLocation(latestUrl: string, location: string | null): Rele
     if (parsed !== null) return { version: parsed.version, tag: parsed.tag };
   }
   if (/\/releases\/?$/.test(target.pathname)) {
-    throw new YeahError('fetch', `no releases published yet at ${latestUrl}`);
+    throw new BmError('fetch', `no releases published yet at ${latestUrl}`);
   }
-  throw new YeahError('fetch', `unexpected redirect target from ${latestUrl}: ${target.toString()}`);
+  throw new BmError('fetch', `unexpected redirect target from ${latestUrl}: ${target.toString()}`);
 }
 
 export async function resolveLatestRelease(
@@ -211,13 +211,13 @@ export async function resolveLatestRelease(
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new YeahError('fetch', `cannot reach ${latestUrl}: ${detail}`);
+    throw new BmError('fetch', `cannot reach ${latestUrl}: ${detail}`);
   }
   if (response.status === 404) {
-    throw new YeahError('fetch', `no releases found at ${latestUrl}`);
+    throw new BmError('fetch', `no releases found at ${latestUrl}`);
   }
   if (!REDIRECT_STATUSES.has(response.status)) {
-    throw new YeahError(
+    throw new BmError(
       'fetch',
       `expected redirect from ${latestUrl}, got HTTP ${response.status}`,
     );
@@ -296,7 +296,7 @@ function defaultRunNpm(args: string[], options?: RunOptions): RunResult {
 function readPackageManifest(pkgRoot: string): PackageManifest {
   const manifest = readJsonIfExists(path.join(pkgRoot, 'package.json'));
   if (typeof manifest !== 'object' || manifest === null) {
-    throw new YeahError('internal', `cannot read package.json at ${pkgRoot}`);
+    throw new BmError('internal', `cannot read package.json at ${pkgRoot}`);
   }
   return manifest as PackageManifest;
 }
@@ -304,7 +304,7 @@ function readPackageManifest(pkgRoot: string): PackageManifest {
 function readPackageVersion(manifest: PackageManifest, pkgRoot: string): string {
   const parsed = typeof manifest.version === 'string' ? tryParseSemver(manifest.version) : null;
   if (parsed === null) {
-    throw new YeahError('internal', `package.json at ${pkgRoot} has no valid version string`);
+    throw new BmError('internal', `package.json at ${pkgRoot} has no valid version string`);
   }
   return parsed.version;
 }
@@ -332,23 +332,23 @@ function assertGlobalLayout(layout: InstallLayout): string {
     case 'global':
       return layout.prefix;
     case 'checkout':
-      throw new YeahError(
+      throw new BmError(
         'prerequisite',
         `cannot self-upgrade from a git checkout (${layout.packageRoot}); update with git pull, or install globally with: ${installHint(layout.packageRoot)}`,
       );
     case 'npx':
-      throw new YeahError(
+      throw new BmError(
         'prerequisite',
         `cannot self-upgrade an ephemeral npx run; install globally first with: ${installHint(layout.packageRoot)}`,
       );
     case 'local':
-      throw new YeahError(
+      throw new BmError(
         'prerequisite',
         `cannot self-upgrade a non-global installation at ${layout.packageRoot}; install globally with: ${installHint(layout.packageRoot)}`,
       );
     default: {
       const _exhaustive: never = layout;
-      throw new YeahError('internal', `unexpected layout: ${String(_exhaustive)}`);
+      throw new BmError('internal', `unexpected layout: ${String(_exhaustive)}`);
     }
   }
 }
@@ -360,7 +360,7 @@ function checkNpmAvailable(runNpm: RunNpm): void {
   } catch {
     // Handled below as a missing prerequisite.
   }
-  throw new YeahError('prerequisite', 'npm is required for upgrade and was not found on PATH');
+  throw new BmError('prerequisite', 'npm is required for upgrade and was not found on PATH');
 }
 
 function formatVersion(version: string, shortSha: string | null): string {
@@ -381,14 +381,14 @@ function applyNpmUpgrade(runNpm: RunNpm, prefix: string, tarballUrl: string): vo
   const result = runNpm(args, { env: { npm_config_update_notifier: 'false' } });
   if (result.code !== 0) {
     const detail = (result.stderr || result.stdout).trim().split('\n').slice(-3).join(' | ');
-    throw new YeahError('apply', `npm upgrade failed: ${detail || `exit ${result.code}`}`);
+    throw new BmError('apply', `npm upgrade failed: ${detail || `exit ${result.code}`}`);
   }
 }
 
 function verifyInstalled(pkgRoot: string, expectedVersion: string): { version: string; shortSha: string | null } {
   const version = readPackageVersion(readPackageManifest(pkgRoot), pkgRoot);
   if (version !== expectedVersion) {
-    throw new YeahError(
+    throw new BmError(
       'apply',
       `expected installed version ${expectedVersion} after npm install, found ${version}`,
     );
@@ -415,7 +415,7 @@ export async function runUpgrade(context: UpgradeContext): Promise<UpgradeRun> {
     force: context.force,
   });
 
-  context.sink(`yeah upgrade${context.dryRun ? ' --dry-run' : ''}`);
+  context.sink(`bm upgrade${context.dryRun ? ' --dry-run' : ''}`);
   context.sink(`current: ${formatVersion(current.version, current.shortSha)}`);
   context.sink(`target:  ${target.version} (${target.tag})`);
 
@@ -443,6 +443,6 @@ export async function runUpgrade(context: UpgradeContext): Promise<UpgradeRun> {
   context.sink(
     `upgrade: ${plan.direction} complete ${current.version} -> ${formatVersion(verified.version, verified.shortSha)}`,
   );
-  context.sink("note: to update a repository's framework files, run `yeah diff` and `yeah init` inside it");
+  context.sink("note: to update a repository's framework files, run `bm diff` and `bm init` inside it");
   return { exitCode: 0, changed: true, previousVersion: current.version, targetVersion: verified.version };
 }

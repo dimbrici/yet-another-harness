@@ -65,7 +65,7 @@ test('accepts a nested name and a full ref', () => {
 
 test('accepts main and the branches the release and dependency bots create', () => {
   assert.equal(check('main').status, 0);
-  assert.equal(check('release-please--branches--main--components--yeah').status, 0);
+  assert.equal(check('release-please--branches--main--components--bm').status, 0);
   assert.equal(check('dependabot/npm_and_yarn/esbuild-0.28.3').status, 0);
   assert.equal(check('dependabot/github_actions/actions/checkout-7.0.2').status, 0);
 });

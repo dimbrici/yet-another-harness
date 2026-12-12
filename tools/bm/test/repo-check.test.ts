@@ -98,7 +98,7 @@ test('check: a missing claimed file and a missing record each fail with exit 4',
     fs.rmSync(path.join(project, '.planning/orch/init-record.json'));
     const noRecord = runCli(repoArgs('check', project, framework.repo), cliEnv(home));
     assert.equal(noRecord.code, EXIT_CODES.drift, noRecord.stdout);
-    assert.match(noRecord.stdout, /is absent; run yeah init /);
+    assert.match(noRecord.stdout, /is absent; run bm init /);
   } finally {
     cleanup(root);
   }

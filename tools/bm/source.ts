@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import { collectPayload, type RepoFile } from './map.ts';
 import {
   type RunResult,
-  YeahError,
+  BmError,
   ensureDir,
   removeTree,
   run,
@@ -67,7 +67,7 @@ function listRefs(remote: string, ref: string): RefRecord[] {
   const result = git(null, ['ls-remote', remote]);
   if (result.code !== 0) {
     const detail = (result.stderr || result.stdout).trim().split('\n').slice(-2).join(' | ');
-    throw new YeahError(
+    throw new BmError(
       'fetch',
       `cannot reach remote ${remote} for ref ${ref}: ${detail || 'git ls-remote failed'}`,
     );
@@ -88,7 +88,7 @@ export function resolveRef(remote: string, ref: string): ResolvedRef {
     if (matching.length === 1) {
       return { remote, ref, sha: matching[0], shortSha: shortShaOf(matching[0]) };
     }
-    throw new YeahError(
+    throw new BmError(
       'fetch',
       matching.length === 0
         ? `unknown ref ${ref} on ${remote}: no ref tip starts with that sha`
@@ -103,7 +103,7 @@ export function resolveRef(remote: string, ref: string): ResolvedRef {
   // A bare "main" can also arrive as "refs/heads/main" from the caller.
   const byName = records.find((r) => r.name === ref);
   if (byName) return { remote, ref, sha: byName.sha, shortSha: shortShaOf(byName.sha) };
-  throw new YeahError(
+  throw new BmError(
     'fetch',
     `unknown ref ${ref} on ${remote}: no branch or tag with that name (${
       records.length === 0 ? 'remote has no refs' : 'see git ls-remote'
@@ -126,11 +126,11 @@ export function materialize(
 ): Payload {
   const workRoot = options.workRoot ?? os.tmpdir();
   ensureDir(stagingDir);
-  const work = fs.mkdtempSync(path.join(workRoot, 'yeah-fetch-'));
+  const work = fs.mkdtempSync(path.join(workRoot, 'bm-fetch-'));
   try {
     runOrThrow('fetch', 'git init', 'git', ['init', '--quiet', work]);
     if (options.faultBeforeCheckout === true) {
-      throw new YeahError(
+      throw new BmError(
         'fetch',
         `fault injection: aborting ${resolved.shortSha} before the fetch completes`,
       );
@@ -145,7 +145,7 @@ export function materialize(
       fetched = git(work, ['fetch', '--quiet', 'origin', resolved.ref]);
       if (fetched.code !== 0) {
         const second = (fetched.stderr || fetched.stdout).trim().split('\n').slice(-2).join(' | ');
-        throw new YeahError(
+        throw new BmError(
           'fetch',
           `cannot fetch ${resolved.sha} (ref ${resolved.ref}) from ${resolved.remote}: ${detail} / ${second}`,
         );
@@ -154,7 +154,7 @@ export function materialize(
 
     const commit = git(work, ['rev-parse', '--verify', `${resolved.sha}^{commit}`]);
     if (commit.code !== 0) {
-      throw new YeahError(
+      throw new BmError(
         'fetch',
         `remote ${resolved.remote} does not contain commit ${resolved.sha} for ref ${resolved.ref}`,
       );
@@ -173,7 +173,7 @@ export function materialize(
 
     const head = git(work, ['rev-parse', 'HEAD']);
     if (head.code !== 0 || head.stdout.trim() !== resolved.sha) {
-      throw new YeahError(
+      throw new BmError(
         'fetch',
         `checked-out commit ${head.stdout.trim()} is not the resolved sha ${resolved.sha}: the ref moved mid-run`,
       );
@@ -181,14 +181,14 @@ export function materialize(
 
     const expected = collectPayload(work);
     if (expected.length === 0) {
-      throw new YeahError('fetch', `payload at ${resolved.shortSha} is empty`);
+      throw new BmError('fetch', `payload at ${resolved.shortSha} is empty`);
     }
 
     const files: PayloadFile[] = [];
     for (const file of expected) {
       const sourceAbs = path.join(work, file.sourcePath);
       if (!fs.existsSync(sourceAbs)) {
-        throw new YeahError('fetch', `payload incomplete: ${file.sourcePath} missing from ${resolved.shortSha}`);
+        throw new BmError('fetch', `payload incomplete: ${file.sourcePath} missing from ${resolved.shortSha}`);
       }
       const stagingAbs = path.join(stagingDir, file.sourcePath);
       ensureDir(path.dirname(stagingAbs));
@@ -197,7 +197,7 @@ export function materialize(
       fs.chmodSync(stagingAbs, mode);
       const copied = sha256OfFile(stagingAbs);
       if (copied !== file.sha256) {
-        throw new YeahError(
+        throw new BmError(
           'fetch',
           `staged copy of ${file.sourcePath} does not hash to the checked-out blob (${copied} != ${file.sha256})`,
         );

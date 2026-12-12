@@ -1,4 +1,4 @@
-# Releasing yeah
+# Releasing bm
 
 Releases are cut by release-please.
 Nobody bumps versions or pushes tags by hand.
@@ -43,8 +43,8 @@ The `tarball` job:
 1. Checks out the tag.
 2. Verifies the tag equals `v` plus the `package.json` version, and that the tagged commit is on `main`.
 3. Runs `npm ci` and `npm test`, then checks the tree is clean.
-4. Through the `pack-and-smoke` action in `.github/actions/`, runs `.github/scripts/pack-tarball.sh`, which runs `npm pack` and asserts `dist/yeah.js`, `.yeah-framework.json`, `package.json` and `LICENSE` are in the tarball.
-5. In the same action, runs `.github/scripts/smoke-install.sh ./yeah.tgz <version>`, which installs the tarball and checks `yeah --version`.
+4. Through the `pack-and-smoke` action in `.github/actions/`, runs `.github/scripts/pack-tarball.sh`, which runs `npm pack` and asserts `dist/bm.js`, `.bm-framework.json`, `package.json` and `LICENSE` are in the tarball.
+5. In the same action, runs `.github/scripts/smoke-install.sh ./bm.tgz <version>`, which installs the tarball and checks `bm --version`.
 6. Uploads the assets with `gh release upload --clobber`.
 7. Smoke-installs again from the release URL, with retries, to confirm the published asset works.
 
@@ -52,8 +52,8 @@ The `tarball` job:
 
 | Asset | Purpose |
 | --- | --- |
-| `yeah.tgz` | Stable name behind the `releases/latest/download/yeah.tgz` URL |
-| `dimbrici-yeah-<x.y.z>.tgz` | Versioned copy, named from the package |
+| `bm.tgz` | Stable name behind the `releases/latest/download/bm.tgz` URL |
+| `dimbrici-bm-<x.y.z>.tgz` | Versioned copy, named from the package |
 
 ## Recovery
 
@@ -77,7 +77,7 @@ It keeps updating, and nothing ships until it merges.
 ## PR title rule
 
 A squash merge uses the pull request title as the commit release-please reads.
-So titles must be Conventional Commits, for example `feat(yeah): add a verb` or `fix: handle a missing marker`.
+So titles must be Conventional Commits, for example `feat(bm): add a verb` or `fix: handle a missing marker`.
 The `pr-title` job in `pr-text.yml` enforces this.
 
 ## One-time setup
@@ -94,7 +94,7 @@ So the release path is exercised before any release.
 To run it locally:
 
 ```bash
-npm ci && bash .github/scripts/pack-tarball.sh && bash .github/scripts/smoke-install.sh ./yeah.tgz "$(node -p "require('./package.json').version")"
+npm ci && bash .github/scripts/pack-tarball.sh && bash .github/scripts/smoke-install.sh ./bm.tgz "$(node -p "require('./package.json').version")"
 ```
 
 ## Security notes
@@ -112,10 +112,10 @@ To publish to npm with trusted publishing:
 
 1. Publish the first version by hand with `npm publish --access public`.
    Trusted publisher configuration needs the package to exist.
-2. On npmjs.com, configure the trusted publisher: org `dimbrici`, repository `yet-another-harness`, workflow `release.yml`.
+2. On npmjs.com, configure the trusted publisher: org `dimbrici`, repository `black-museum`, workflow `release.yml`.
 3. In the `tarball` job, add `id-token: write`, set `registry-url` in `setup-node`, and use npm 11.5.1 or newer.
 4. After the smoke test, run `npm publish --provenance --access public`.
    `publishConfig.access` is already `public` in `package.json`.
-5. Change the install lines to `npm i -g @dimbrici/yeah`.
+5. Change the install lines to `npm i -g @dimbrici/bm`.
 
 The GitHub Release tarball can stay alongside the registry package, or be dropped.

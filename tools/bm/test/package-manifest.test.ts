@@ -1,4 +1,4 @@
-// Package manifest checks for the published @dimbrici/yeah package.
+// Package manifest checks for the published @dimbrici/bm package.
 //
 // Fast and offline: these tests read package.json, the LICENSE file and the CI
 // workflow as text and assert the publishing contract. They run no build, no pack
@@ -53,8 +53,8 @@ test('manifest: MIT license with a LICENSE file at the repository root', () => {
 });
 
 test('manifest: name, bin and module type', () => {
-  assert.equal(pkg.name, '@dimbrici/yeah');
-  assert.deepEqual(pkg.bin, { yeah: 'dist/yeah.js' });
+  assert.equal(pkg.name, '@dimbrici/bm');
+  assert.deepEqual(pkg.bin, { bm: 'dist/bm.js' });
   assert.equal(pkg.type, 'module');
 });
 

@@ -68,8 +68,8 @@ test('launcher: the first init prints the installed invocation', () => {
       .split('\n')
       .find((line) => line.startsWith('guidance: '));
     assert.ok(guidance, `no guidance line in: ${first.stdout}`);
-    assert.ok(guidance.includes('yeah <verb>'), `guidance names the installed launcher: ${guidance}`);
-    assert.ok(guidance.includes('releases/latest/download/yeah.tgz'), `guidance names the release tarball: ${guidance}`);
+    assert.ok(guidance.includes('bm <verb>'), `guidance names the installed launcher: ${guidance}`);
+    assert.ok(guidance.includes('releases/latest/download/bm.tgz'), `guidance names the release tarball: ${guidance}`);
     assert.doesNotMatch(guidance, /no launcher/, `guidance claims no prohibition: ${guidance}`);
     assert.doesNotMatch(guidance, /Gate 4/, `guidance no longer cites the retired gate: ${guidance}`);
 

@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import test from 'node:test';
 import { collectPayload } from '../map.ts';
 import { materialize, resolveRef, shortShaOf } from '../source.ts';
-import { YeahError } from '../util.ts';
+import { BmError } from '../util.ts';
 import {
   EXCLUDED_FROM_PAYLOAD,
   FIXTURE_TREE,
@@ -17,16 +17,16 @@ import {
   tempDir,
 } from './fixture.ts';
 
-function isYeahErrorOfKind(error: unknown, kind: string): boolean {
-  return error instanceof YeahError && error.kind === kind;
+function isBmErrorOfKind(error: unknown, kind: string): boolean {
+  return error instanceof BmError && error.kind === kind;
 }
 
-function expectFetchError(fn: () => unknown, label: string): YeahError {
+function expectFetchError(fn: () => unknown, label: string): BmError {
   try {
     fn();
   } catch (error) {
-    assert.ok(isYeahErrorOfKind(error, 'fetch'), `${label}: expected fetch error, got ${String(error)}`);
-    return error as YeahError;
+    assert.ok(isBmErrorOfKind(error, 'fetch'), `${label}: expected fetch error, got ${String(error)}`);
+    return error as BmError;
   }
   throw new Error(`${label}: expected a fetch error, nothing was thrown`);
 }
@@ -112,7 +112,7 @@ test('materialize: stages exactly the payload, with payload hashes and file mode
     assert.deepEqual(staged.sort(), payload.files.map((file) => file.sourcePath).sort());
 
     // No scratch checkout left behind under the work root.
-    assert.deepEqual(fs.readdirSync(root).filter((name) => name.startsWith('yeah-fetch-')), []);
+    assert.deepEqual(fs.readdirSync(root).filter((name) => name.startsWith('bm-fetch-')), []);
   } finally {
     cleanup(root);
   }
@@ -159,7 +159,7 @@ test('materialize: aborts before checkout leave no staged file and no residue', 
       () => materialize(resolved, staging, { workRoot: root, faultBeforeCheckout: true }),
       'fault before checkout',
     );
-    assert.deepEqual(fs.readdirSync(root).filter((name) => name.startsWith('yeah-fetch-')), []);
+    assert.deepEqual(fs.readdirSync(root).filter((name) => name.startsWith('bm-fetch-')), []);
     const leftovers = fs.existsSync(staging) ? fs.readdirSync(staging) : [];
     assert.deepEqual(leftovers, [], 'staging dir holds no payload after an aborted fetch');
   } finally {
@@ -176,7 +176,7 @@ test('materialize: a sha that the remote does not have is a fetch failure', () =
       () => materialize(fake, path.join(root, 'staging'), { workRoot: root }),
       'missing sha',
     );
-    assert.deepEqual(fs.readdirSync(root).filter((name) => name.startsWith('yeah-fetch-')), []);
+    assert.deepEqual(fs.readdirSync(root).filter((name) => name.startsWith('bm-fetch-')), []);
   } finally {
     cleanup(root);
   }
