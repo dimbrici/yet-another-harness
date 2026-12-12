@@ -103,22 +103,21 @@ class CheckScopeCli(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertIn("mystery.thing", res.stderr)
 
-    def test_passes_on_real_repository_framework_and_extensions(self):
-        res = run_check(
-            REPO_ROOT,
-            os.path.join(REPO_ROOT, ".uml", "policy.json"),
-            include=("framework", "pi-extensions"),
-        )
+    def test_with_no_arguments_it_checks_framework_and_extensions_with_its_own_rings(self):
+        res = subprocess.run([sys.executable, SCRIPT], capture_output=True, text=True, check=False, cwd=REPO_ROOT)
         self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
         self.assertIn("0 violations, 0 cycles", res.stdout)
+        self.assertFalse(os.path.exists(os.path.join(REPO_ROOT, ".uml", "policy.json")),
+                         "the rings live in check_scope.py; no policy file is committed")
 
-    def test_with_no_arguments_it_checks_framework_and_extensions(self):
-        res = subprocess.run([sys.executable, SCRIPT], capture_output=True, text=True, check=False, cwd=REPO_ROOT)
-        with_include = run_check(
-            REPO_ROOT, os.path.join(REPO_ROOT, ".uml", "policy.json"), include=("framework", "pi-extensions")
-        )
-        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
-        self.assertEqual(res.stdout, with_include.stdout)
+    def test_write_policy_gives_the_viewer_the_same_rings(self):
+        out = os.path.join(self.tmp.name, "viewer", "policy.json")
+        res = subprocess.run([sys.executable, SCRIPT, "--write-policy", out], capture_output=True, text=True, check=False)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        with open(out, encoding="utf-8") as fh:
+            policy = json.load(fh)
+        self.assertEqual(policy["levels"], [["portable"], ["harness"], ["roles"], ["helpers"], ["pi-extensions"]])
+        self.assertEqual(policy["order"], ["portable", "harness", "roles", "helpers", "pi-extensions"])
 
 
 class CheckScopeOuterRing(unittest.TestCase):
