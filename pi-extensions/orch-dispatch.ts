@@ -632,6 +632,7 @@ export default function (pi: ExtensionAPI) {
           sessionTurn: SESSION_TURN,
           armedAt,
           finalDir: join(relayRoot, `${params.relayTask}-turns`),
+          meterFile: join(cwd, ".planning", "meter", `${params.relayTask}.jsonl`),
         }),
         "utf8",
       );
