@@ -14,7 +14,7 @@ the top-level title reads `craft-mode`; a section after the marker
 branch-naming rule; a `markdownlint-disable MD025` comment and one blank line were added. Between
 the front matter and that marker the body is unchanged, so an upstream update is a diff of that span.
 
-```
+```text
 MIT License
 
 Copyright (c) 2026 Robert C. Martin
@@ -45,7 +45,7 @@ recorded). `SKILL.md` is this repository's own; it merges four earlier skills of
 Upstream modes were renamed: Mode A is diff, Mode B is discover, Mode C is the Deepen step of
 discover, and Mode D moved to `refactor-code`. `evals/evals.json` names the skill `review-structure`.
 
-```
+```text
 MIT License
 
 Copyright (c) 2026 Artur Tyshkovskii
@@ -81,7 +81,7 @@ The copyright line below is taken from a public mirror of that project
 (<https://github.com/sub4biz/potato-pstack>), because the original repository could not be read when
 this file was written. Check it against the upstream `LICENSE`.
 
-```
+```text
 MIT License
 
 Copyright (c) 2026 Lauren Tan
