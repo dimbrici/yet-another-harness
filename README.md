@@ -1,30 +1,30 @@
 # black-museum
 
-Multi-agent coordination harness for [Pi](https://github.com/badlogic/pi-mono) and Herdr, shipped with the `yeah` CLI (`@dimbrici/yeah`).
+Multi-agent coordination harness for [Pi](https://github.com/badlogic/pi-mono) and Herdr, shipped with the `bm` CLI (`@dimbrici/bm`).
 
 It separates proposing, editing, reviewing, and approving across independent roles so no worker ever approves its own work. The architecture rests on one structural rule: four concentric rings (`portable < harness < roles < helpers`) where a file may depend only on its own ring or an inner one, role cards bind skills in YAML front matter resolved by code at launch, and a pre-commit check enforces zero outward references and zero cycles.
 
 ## Quickstart
 
-Install the `yeah` CLI from the latest GitHub Release and place the framework files into a repository:
+Install the `bm` CLI from the latest GitHub Release and place the framework files into a repository:
 
 ```bash
-npm i -g https://github.com/dimbrici/black-museum/releases/latest/download/yeah.tgz
+npm i -g https://github.com/dimbrici/black-museum/releases/latest/download/bm.tgz
 
 cd your-project
-yeah init          # installs roles, skills, helpers, and seeds models.yaml under .planning/orch/
-yeah check         # verifies installed files match the recorded commit
-yeah diff          # previews updates before running `yeah init` again
-yeah upgrade       # upgrades the global `yeah` CLI and its bundled framework payload
+bm init          # installs roles, skills, helpers, and seeds models.yaml under .planning/orch/
+bm check         # verifies installed files match the recorded commit
+bm diff          # previews updates before running `bm init` again
+bm upgrade       # upgrades the global `bm` CLI and its bundled framework payload
 ```
 
 One-off use without installing globally:
 
 ```bash
-npx -y https://github.com/dimbrici/black-museum/releases/latest/download/yeah.tgz init
+npx -y https://github.com/dimbrici/black-museum/releases/latest/download/bm.tgz init
 ```
 
-After `yeah init`, edit `.planning/orch/roles/models.yaml` with your provider/model assignments (keeping `implementation` and `reviewer` on different model families). For version pinning, offline resolution, machine-home installs (`yeah install --allow-extensions-root`), and troubleshooting, see [docs/installation.md](docs/installation.md).
+After `bm init`, edit `.planning/orch/roles/models.yaml` with your provider/model assignments (keeping `implementation` and `reviewer` on different model families). For version pinning, offline resolution, machine-home installs (`bm install --allow-extensions-root`), and troubleshooting, see [docs/installation.md](docs/installation.md).
 
 ## How it fits together
 
@@ -80,7 +80,7 @@ Dependencies point strictly inward; [`check_scope.py`](framework/helpers/check_s
 
 ## Requirements
 
-- **`yeah` CLI**: Node.js `>= 22` and npm (no git checkout or git binary required for installed `init`, `check`, or `diff`).
+- **`bm` CLI**: Node.js `>= 22` and npm (no git checkout or git binary required for installed `init`, `check`, or `diff`).
 - **Running the automated orchestration loop**: Pi, Herdr, Git, Bash, Python 3 with PyYAML (for `routing_lookup.py`), and configured model providers in `models.yaml`.
 - **Optional**: Local SearXNG service for `pi-extensions/web_search.ts` (offline coordination does not require it).
 
@@ -91,7 +91,7 @@ Dependencies point strictly inward; [`check_scope.py`](framework/helpers/check_s
 | [docs/how-it-works.md](docs/how-it-works.md) | End-to-end roles, workflow routes, human authorization gates, and the control loop. |
 | [docs/workflows-overview.svg](docs/workflows-overview.svg) | Visual map of control plane, gates, workflows, roles, and relays (source: [`.reladraw`](docs/workflows-overview.reladraw)). |
 | [docs/how-subagents-work.md](docs/how-subagents-work.md) | Deep dive into worker launch, turn-end relays, inbox delivery, and watchdogs. |
-| [docs/installation.md](docs/installation.md) | Installing, upgrading, uninstalling, framework resolution, and troubleshooting `yeah`. |
+| [docs/installation.md](docs/installation.md) | Installing, upgrading, uninstalling, framework resolution, and troubleshooting `bm`. |
 | [docs/layout.md](docs/layout.md) | Authoritative source-to-installed file map, machine-home vs repo-mode paths, and consumer record ownership. |
 | [pi-extensions/orch-dispatch.md](pi-extensions/orch-dispatch.md) | Reference for `orch_dispatch`, `orch_status`, `orch_stop`, `orch_sweep`, and relay internals. |
 | [tools/trial-runner/README.md](tools/trial-runner/README.md) | Running isolated Pi skill trials on Harbor. |
@@ -106,7 +106,7 @@ Install hooks once (`make hooks`) and run checks before opening a pull request:
 ```bash
 make checks   # all pre-commit hooks: lint, privacy, shellcheck, ruff, markdownlint, framework-scope
 make test     # extension tests, .github hook tests, and Python framework helper/scanner tests
-npm test      # yeah CLI test suite (run `npm ci` first to include the tarball pack test)
+npm test      # bm CLI test suite (run `npm ci` first to include the tarball pack test)
 ```
 
 Commit messages and branch names follow Conventional Commits (`<type>/<lowercase-slug>`); see [docs/contributing-checks.md](docs/contributing-checks.md).

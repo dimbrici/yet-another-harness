@@ -4,9 +4,9 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { YeahError, isUnder, sha256OfFile, walkTree } from './util.ts';
+import { BmError, isUnder, sha256OfFile, walkTree } from './util.ts';
 
-export const TABLE_VERSION = 'yeah-owned-table/v1';
+export const TABLE_VERSION = 'bm-owned-table/v1';
 
 export type OwnedBase = 'frameworkHome' | 'home';
 
@@ -170,7 +170,7 @@ export function findProtectedViolation(targetAbs: string, roots: string[]): stri
 export function assertWritable(targetAbs: string, roots: string[]): void {
   const violation = findProtectedViolation(targetAbs, roots);
   if (violation !== null) {
-    throw new YeahError(
+    throw new BmError(
       'guard',
       `refusing to write ${targetAbs}: it resolves under protected path ${violation}`,
     );
@@ -207,13 +207,13 @@ function pickFromSelection(
     return selection.files.map((name) => {
       const sourcePath = `${selection.from}/${name}`;
       if (!fs.existsSync(path.join(repoRoot, sourcePath))) {
-        throw new YeahError('fetch', `payload incomplete: ${sourcePath} is missing from the fetched ref`);
+        throw new BmError('fetch', `payload incomplete: ${sourcePath} is missing from the fetched ref`);
       }
       return { sourcePath, relInRoot: name };
     });
   }
   if (!fs.existsSync(fromAbs)) {
-    throw new YeahError('fetch', `payload incomplete: source directory ${selection.from} is missing from the fetched ref`);
+    throw new BmError('fetch', `payload incomplete: source directory ${selection.from} is missing from the fetched ref`);
   }
   const entries = walkTree(fromAbs).filter((entry) => entry.kind === 'file');
   const picked: Picked[] = [];
@@ -257,20 +257,20 @@ function collect(repoRoot: string, includeRoot: (root: OwnedRoot) => boolean): R
   }
   for (const owned of table.files) {
     if (!fs.existsSync(path.join(repoRoot, owned.source))) {
-      throw new YeahError('fetch', `payload incomplete: ${owned.source} is missing from the fetched ref`);
+      throw new BmError('fetch', `payload incomplete: ${owned.source} is missing from the fetched ref`);
     }
     files.push(describeRepoFile(repoRoot, owned.source, null, path.basename(owned.destRel)));
   }
   for (const seed of table.seeds) {
     if (!fs.existsSync(path.join(repoRoot, seed.source))) {
-      throw new YeahError('fetch', `payload incomplete: ${seed.source} is missing from the fetched ref`);
+      throw new BmError('fetch', `payload incomplete: ${seed.source} is missing from the fetched ref`);
     }
     files.push(describeRepoFile(repoRoot, seed.source, null, path.basename(seed.destRel)));
   }
   const seen = new Set<string>();
   for (const file of files) {
     if (seen.has(file.sourcePath)) {
-      throw new YeahError('internal', `owned-path table maps ${file.sourcePath} more than once`);
+      throw new BmError('internal', `owned-path table maps ${file.sourcePath} more than once`);
     }
     seen.add(file.sourcePath);
   }

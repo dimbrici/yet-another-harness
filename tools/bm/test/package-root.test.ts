@@ -1,7 +1,7 @@
 // Package-root resolution, the framework default, the remote default and the
 // version line, for both layouts the CLI runs from: the git checkout (where
 // REPO_ROOT is the package root) and the published package (where the bundled
-// dist/yeah.js sits next to the package.json naming @dimbrici/yeah). The published
+// dist/bm.js sits next to the package.json naming @dimbrici/bm). The published
 // layout is simulated with plain directories so no build is needed.
 
 import assert from 'node:assert/strict';
@@ -20,13 +20,13 @@ test('packageRoot walks up to the package.json naming the package, skipping othe
   const root = tempDir('package-root');
   try {
     const pkg = path.join(root, 'pkg');
-    writeJson(path.join(pkg, 'package.json'), { name: '@dimbrici/yeah', version: '9.9.9' });
-    writeJson(path.join(pkg, 'tools', 'yeah', 'package.json'), { private: true });
+    writeJson(path.join(pkg, 'package.json'), { name: '@dimbrici/bm', version: '9.9.9' });
+    writeJson(path.join(pkg, 'tools', 'bm', 'package.json'), { private: true });
     fs.mkdirSync(path.join(pkg, 'dist'), { recursive: true });
     fs.mkdirSync(path.join(pkg, 'tools'), { recursive: true });
     fs.writeFileSync(path.join(pkg, 'tools', 'package.json'), '{not json');
 
-    assert.equal(packageRoot(path.join(pkg, 'tools', 'yeah')), pkg);
+    assert.equal(packageRoot(path.join(pkg, 'tools', 'bm')), pkg);
     assert.equal(packageRoot(path.join(pkg, 'dist')), pkg);
   } finally {
     cleanup(root);
@@ -46,21 +46,21 @@ test('packageRoot() with no arguments from the checkout returns the repository r
   assert.equal(packageRoot(), REPO_ROOT);
 });
 
-test('defaultFramework honours a non-empty YEAH_FRAMEWORK and otherwise uses the package root', () => {
-  assert.equal(defaultFramework({ YEAH_FRAMEWORK: '/x/y' }), '/x/y');
-  assert.equal(defaultFramework({ YEAH_FRAMEWORK: '' }), REPO_ROOT);
+test('defaultFramework honours a non-empty BM_FRAMEWORK and otherwise uses the package root', () => {
+  assert.equal(defaultFramework({ BM_FRAMEWORK: '/x/y' }), '/x/y');
+  assert.equal(defaultFramework({ BM_FRAMEWORK: '' }), REPO_ROOT);
   assert.equal(defaultFramework({}), REPO_ROOT);
 });
 
-test('parseArgs: --framework beats YEAH_FRAMEWORK, which beats the package root', () => {
-  const saved = process.env.YEAH_FRAMEWORK;
-  process.env.YEAH_FRAMEWORK = '/from-env';
+test('parseArgs: --framework beats BM_FRAMEWORK, which beats the package root', () => {
+  const saved = process.env.BM_FRAMEWORK;
+  process.env.BM_FRAMEWORK = '/from-env';
   try {
     assert.equal(parseArgs(['init', '--framework', '/explicit']).frameworkRepo, '/explicit');
     assert.equal(parseArgs(['init']).frameworkRepo, '/from-env');
   } finally {
-    if (saved === undefined) delete process.env.YEAH_FRAMEWORK;
-    else process.env.YEAH_FRAMEWORK = saved;
+    if (saved === undefined) delete process.env.BM_FRAMEWORK;
+    else process.env.BM_FRAMEWORK = saved;
   }
 });
 
@@ -68,7 +68,7 @@ test('defaultRemote: a non-git package uses the repository field (object form)',
   const dir = tempDir('remote-object');
   try {
     writeJson(path.join(dir, 'package.json'), {
-      name: '@dimbrici/yeah',
+      name: '@dimbrici/bm',
       repository: { type: 'git', url: 'git+https://example.com/a/b.git' },
     });
     const found = defaultRemote(dir);
@@ -84,7 +84,7 @@ test('defaultRemote: a non-git package uses the repository field (string form)',
   const dir = tempDir('remote-string');
   try {
     writeJson(path.join(dir, 'package.json'), {
-      name: '@dimbrici/yeah',
+      name: '@dimbrici/bm',
       repository: 'https://example.com/c.git',
     });
     assert.equal(defaultRemote(dir)?.url, 'https://example.com/c.git');
@@ -97,7 +97,7 @@ test('defaultRemote: a git checkout without an origin returns null, not the repo
   const dir = tempDir('remote-checkout');
   try {
     writeJson(path.join(dir, 'package.json'), {
-      name: '@dimbrici/yeah',
+      name: '@dimbrici/bm',
       repository: { type: 'git', url: 'git+https://example.com/a/b.git' },
     });
     git(['init', '--quiet', '--initial-branch=main'], dir);
@@ -111,7 +111,7 @@ test('defaultRemote: a git checkout with an origin uses that origin', () => {
   const dir = tempDir('remote-origin');
   try {
     writeJson(path.join(dir, 'package.json'), {
-      name: '@dimbrici/yeah',
+      name: '@dimbrici/bm',
       repository: { type: 'git', url: 'git+https://example.com/a/b.git' },
     });
     git(['init', '--quiet', '--initial-branch=main'], dir);
@@ -128,7 +128,7 @@ test('defaultRemote: a git checkout with an origin uses that origin', () => {
 test('defaultRemote: a non-git package without a repository field returns null', () => {
   const dir = tempDir('remote-none');
   try {
-    writeJson(path.join(dir, 'package.json'), { name: '@dimbrici/yeah', version: '1.0.0' });
+    writeJson(path.join(dir, 'package.json'), { name: '@dimbrici/bm', version: '1.0.0' });
     assert.equal(defaultRemote(dir), null);
   } finally {
     cleanup(dir);
@@ -155,7 +155,7 @@ test('--help still exits 0 and prints usage', () => {
   try {
     const result = runCli(['--help'], cliEnv(home));
     assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, /^yeah — /);
+    assert.match(result.stdout, /^bm — /);
     assert.match(result.stdout, /usage:/);
   } finally {
     cleanup(home);

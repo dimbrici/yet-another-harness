@@ -1,13 +1,13 @@
 # Source layout and installed paths
 
-This reference maps editable files in this repository to where `yeah` installs them and defines which directories belong to the consumer repository.
+This reference maps editable files in this repository to where `bm` installs them and defines which directories belong to the consumer repository.
 
 ## Two install modes
 
-`yeah` supports two distinct installation modes (implemented in [`tools/yeah/map.ts`](../tools/yeah/map.ts)):
+`bm` supports two distinct installation modes (implemented in [`tools/bm/map.ts`](../tools/bm/map.ts)):
 
-1. **Repo mode (`yeah init`, `yeah check`, `yeah diff`) — offline.** Installs the framework payload directly into one consumer repository under `<project>/.planning/orch/`, records owned files in `<project>/.planning/orch/init-record.json`, and seeds `<project>/.planning/orch/roles/models.yaml` once. Repo mode never touches `~/.pi/agent/extensions/` or `<project>/.pi/`.
-2. **Machine-home mode (`yeah install`, `yeah check`) — fetches from a git remote.** Installs the framework payload into `~/.pi/agent/orch/framework/.planning/orch/`. When given explicit Gate 1 authority (`--allow-extensions-root`), it also installs `pi-extensions/**` into `~/.pi/agent/extensions/**`.
+1. **Repo mode (`bm init`, `bm check`, `bm diff`) — offline.** Installs the framework payload directly into one consumer repository under `<project>/.planning/orch/`, records owned files in `<project>/.planning/orch/init-record.json`, and seeds `<project>/.planning/orch/roles/models.yaml` once. Repo mode never touches `~/.pi/agent/extensions/` or `<project>/.pi/`.
+2. **Machine-home mode (`bm install`, `bm check`) — fetches from a git remote.** Installs the framework payload into `~/.pi/agent/orch/framework/.planning/orch/`. When given explicit Gate 1 authority (`--allow-extensions-root`), it also installs `pi-extensions/**` into `~/.pi/agent/extensions/**`.
 
 ## Source-to-installed placement map
 
@@ -27,7 +27,7 @@ Paths under `.planning/orch/` below are relative to `<project>/` in repo mode an
 | `framework/helpers/check_scope.py` | Repository pre-commit check only; excluded from consumer payload |
 | `framework/helpers/tests/**` | Repository test suite only; excluded from consumer payload |
 | `.uml/policy.json` | Repository ring-boundary policy shared by `check_scope.py` and `sketch-design`; excluded from payload |
-| `tools/yeah/**` | Source for the `@dimbrici/yeah` CLI (`dist/yeah.js` is bundled at pack time) |
+| `tools/bm/**` | Source for the `@dimbrici/bm` CLI (`dist/bm.js` is bundled at pack time) |
 | `tools/trial-runner/**` | Repository evaluation harness for isolated skill trials on Harbor; excluded from payload |
 | `docs/**` | Supporting documentation (including historical `docs/legacy/REVIEWER-BRIEF-template.md`); excluded from payload |
 | `README.md`, `LICENSE`, `CHANGELOG.md` | Repository root docs and license (`LICENSE` and `package.json` ship with the npm tarball) |
@@ -37,7 +37,7 @@ Installed `start-agent.sh` expects `models.yaml`, `routing_lookup.py`, and `reso
 
 ## Consumer-owned records (protected)
 
-`yeah` guards six consumer-owned directories and refuses any write that resolves inside them:
+`bm` guards six consumer-owned directories and refuses any write that resolves inside them:
 
 - `.planning/ledger/` — Orchestrator sole writer (task and decision-item state).
 - `.planning/specs/` — Architect sole writer (living specifications).
@@ -46,4 +46,4 @@ Installed `start-agent.sh` expects `models.yaml`, `routing_lookup.py`, and `reso
 - `.planning/workflow/` — Existing legacy workflow files.
 - `.planning/orch/handoffs/` — Consumer handoff notes.
 
-Any layout or ownership change must update [`tools/yeah/map.ts`](../tools/yeah/map.ts), [`package.json`](../package.json), and this file together.
+Any layout or ownership change must update [`tools/bm/map.ts`](../tools/bm/map.ts), [`package.json`](../package.json), and this file together.

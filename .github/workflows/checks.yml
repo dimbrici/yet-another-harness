@@ -41,9 +41,9 @@ jobs:
       - name: Run the hooks
         uses: $/.github/actions/run-hooks
 
-  # Says whether a pull request touches what the yeah suite tests: the CLI's own
+  # Says whether a pull request touches what the bm suite tests: the CLI's own
   # folder, the package manifest and lockfile, the LICENSE the package ships, the
-  # actions its job calls, and this file, whose node matrix a yeah test reads. Pushes
+  # actions its job calls, and this file, whose node matrix a bm test reads. Pushes
   # to main always run the suite, and the release workflow runs it again before
   # every release.
   changes:
@@ -53,29 +53,29 @@ jobs:
     permissions:
       pull-requests: read # paths-filter lists a pull request's files through the API
     outputs:
-      yeah: ${{ github.event_name != 'pull_request' || contains(fromJSON(steps.filter.outputs.changes || '[]'), 'yeah') }}
+      bm: ${{ github.event_name != 'pull_request' || contains(fromJSON(steps.filter.outputs.changes || '[]'), 'bm') }}
     steps:
-      - name: Does it touch yeah?
+      - name: Does it touch bm?
         id: filter
         if: github.event_name == 'pull_request'
         uses: $/.github/actions/detect-changes
         with:
           filters: |
-            yeah:
-              - 'tools/yeah/**'
+            bm:
+              - 'tools/bm/**'
               - 'package.json'
               - 'package-lock.json'
               - 'LICENSE'
               - '.github/workflows/checks.yml'
               - '.github/actions/setup-node-deps/**'
 
-  # The yeah CLI suite, including the pack test that builds, packs and installs the
+  # The bm CLI suite, including the pack test that builds, packs and installs the
   # package. It needs the esbuild devDependency, so it runs here and never in a hook.
   # A job skipped by its if reports as skipped, so a required check is not left waiting.
-  yeah:
-    name: yeah tests (${{ matrix.os }}, node ${{ matrix.node }})
+  bm:
+    name: bm tests (${{ matrix.os }}, node ${{ matrix.node }})
     needs: changes
-    if: needs.changes.outputs.yeah == 'true'
+    if: needs.changes.outputs.bm == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     permissions:

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Packs @dimbrici/yeah into the release tarball and checks what it carries.
+# Packs @dimbrici/bm into the release tarball and checks what it carries.
 #
 # Usage: .github/scripts/pack-tarball.sh
 #
 # Run from the repository root after `npm ci`. `npm pack` runs prepack (build
 # dist/ and write the marker) and postpack (remove the marker again). The script
 # leaves two identical files in the current directory:
-#   yeah.tgz                    the stable name behind releases/latest/download/yeah.tgz
-#   dimbrici-yeah-<version>.tgz the versioned name npm gives the tarball
+#   bm.tgz                    the stable name behind releases/latest/download/bm.tgz
+#   dimbrici-bm-<version>.tgz the versioned name npm gives the tarball
 # It prints the versioned file name on stdout and, inside GitHub Actions, also
 # writes it to $GITHUB_OUTPUT as `versioned`.
 set -euo pipefail
 
-STABLE_NAME=yeah.tgz
-REQUIRED_FILES=(dist/yeah.js .yeah-framework.json package.json LICENSE)
+STABLE_NAME=bm.tgz
+REQUIRED_FILES=(dist/bm.js .bm-framework.json package.json LICENSE)
 
 pack_json="$(mktemp)"
 trap 'rm -f "$pack_json"' EXIT

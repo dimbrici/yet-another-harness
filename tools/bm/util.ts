@@ -1,4 +1,4 @@
-// Shared primitives for the `yeah` installer: errors, hashing, tree walking,
+// Shared primitives for the `bm` installer: errors, hashing, tree walking,
 // atomic file writes and subprocess calls.
 //
 // Deviation from plan §4's six-file list: these helpers are used by every module,
@@ -35,12 +35,12 @@ export const EXIT_CODES: Record<ErrorKind, number> = {
   internal: 9,
 };
 
-export class YeahError extends Error {
+export class BmError extends Error {
   readonly kind: ErrorKind;
 
   constructor(kind: ErrorKind, message: string) {
     super(message);
-    this.name = 'YeahError';
+    this.name = 'BmError';
     this.kind = kind;
   }
 }
@@ -139,7 +139,7 @@ export function writeFileAtomic(absPath: string, bytes: Uint8Array | string, mod
   ensureDir(path.dirname(absPath));
   const tmp = path.join(
     path.dirname(absPath),
-    `.yeah-tmp-${path.basename(absPath)}-${process.pid}-${Date.now()}`,
+    `.bm-tmp-${path.basename(absPath)}-${process.pid}-${Date.now()}`,
   );
   fs.writeFileSync(tmp, bytes, { mode });
   fs.chmodSync(tmp, mode);
@@ -191,7 +191,7 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
   });
   const shown = `${command} ${args.join(' ')}`;
   if (result.error) {
-    throw new YeahError('internal', `cannot run ${shown}: ${result.error.message}`);
+    throw new BmError('internal', `cannot run ${shown}: ${result.error.message}`);
   }
   return {
     code: result.status === null ? -1 : result.status,
@@ -211,7 +211,7 @@ export function runOrThrow(
   const result = run(command, args, options);
   if (result.code !== 0) {
     const detail = (result.stderr || result.stdout).trim().split('\n').slice(-3).join(' | ');
-    throw new YeahError(kind, `${what} failed (${result.command}): ${detail}`);
+    throw new BmError(kind, `${what} failed (${result.command}): ${detail}`);
   }
   return result;
 }

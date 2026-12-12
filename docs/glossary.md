@@ -262,9 +262,9 @@ Payload is installed framework material, excluding supporting docs. Runtime stat
 
 Paths locate files; directories group files; roots are base directories. Globs match paths; home prefix ~ denotes the user's home directory.
 
-### yeah, loader, and synchronization
+### bm, loader, and synchronization
 
-`yeah` (`@dimbrici/yeah`) is the CLI installer that places and verifies owned framework files in repo mode (`init`, `check`, `diff`), installs into machine home (`install`, with `--allow-extensions-root` for `pi-extensions/`), and upgrades itself (`upgrade`). Pi loads extensions from `~/.pi/agent/extensions/`; editing source files does not update installed copies until re-installed or re-deployed.
+`bm` (`@dimbrici/bm`) is the CLI installer that places and verifies owned framework files in repo mode (`init`, `check`, `diff`), installs into machine home (`install`, with `--allow-extensions-root` for `pi-extensions/`), and upgrades itself (`upgrade`). Pi loads extensions from `~/.pi/agent/extensions/`; editing source files does not update installed copies until re-installed or re-deployed.
 
 ### Golden output and validation battery
 

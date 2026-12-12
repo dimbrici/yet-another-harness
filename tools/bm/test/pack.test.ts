@@ -80,10 +80,10 @@ const GIT_ENV: NodeJS.ProcessEnv = {
   ...process.env,
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'yeah test',
-  GIT_AUTHOR_EMAIL: 'yeah-test@example.com',
-  GIT_COMMITTER_NAME: 'yeah test',
-  GIT_COMMITTER_EMAIL: 'yeah-test@example.com',
+  GIT_AUTHOR_NAME: 'bm test',
+  GIT_AUTHOR_EMAIL: 'bm-test@example.com',
+  GIT_COMMITTER_NAME: 'bm test',
+  GIT_COMMITTER_EMAIL: 'bm-test@example.com',
 };
 
 const PACK_ENV: NodeJS.ProcessEnv = {
@@ -148,8 +148,8 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     for (const rel of payload) {
       assert.ok(packedPaths.has(rel), `payload file ${rel} is missing from the tarball`);
     }
-    assert.ok(packedPaths.has('dist/yeah.js'), 'the tarball ships dist/yeah.js');
-    assert.ok(packedPaths.has('.yeah-framework.json'), 'the tarball ships the framework marker');
+    assert.ok(packedPaths.has('dist/bm.js'), 'the tarball ships dist/bm.js');
+    assert.ok(packedPaths.has('.bm-framework.json'), 'the tarball ships the framework marker');
     assert.ok(packedPaths.has('package.json'), 'the tarball ships package.json');
     assert.deepEqual(
       [...packedPaths].filter((p) => p.startsWith('framework/')).sort(),
@@ -163,7 +163,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     const testFiles = [...packedPaths].filter((p) => /\.test\.|(^|\/)test\//.test(p));
     assert.deepEqual(testFiles, [], 'the tarball ships no test files');
     assert.ok(
-      !fs.existsSync(path.join(copy, '.yeah-framework.json')),
+      !fs.existsSync(path.join(copy, '.bm-framework.json')),
       'postpack removed the marker from the working copy',
     );
 
@@ -173,10 +173,10 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
       sh('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', tgz], { env: PACK_ENV }),
       'npm i -g',
     );
-    const pkgDir = path.join(prefix, 'lib', 'node_modules', '@dimbrici', 'yeah');
+    const pkgDir = path.join(prefix, 'lib', 'node_modules', '@dimbrici', 'bm');
     assert.equal(fs.lstatSync(pkgDir).isSymbolicLink(), false, 'a real copy, not a link to a folder');
     assert.ok(fs.lstatSync(pkgDir).isDirectory(), 'a real copy, not a link to a folder');
-    const marker = JSON.parse(fs.readFileSync(path.join(pkgDir, '.yeah-framework.json'), 'utf8')) as {
+    const marker = JSON.parse(fs.readFileSync(path.join(pkgDir, '.bm-framework.json'), 'utf8')) as {
       schemaVersion?: number;
       sha?: string;
       shortSha?: string;
@@ -185,7 +185,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     assert.equal(marker.schemaVersion, 1, 'the installed marker has schemaVersion 1');
     assert.ok(marker.shortSha, 'the installed marker carries a shortSha');
     const shortSha = marker.shortSha as string;
-    const bin = path.join(prefix, 'bin', 'yeah');
+    const bin = path.join(prefix, 'bin', 'bm');
 
     // Step 5: run the installed bin (`cliEnv` already puts node's directory first on PATH).
     const home = path.join(root, 'home');
@@ -193,32 +193,32 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     const env = cliEnv(home);
 
     const help = sh(bin, ['--help'], { env });
-    ok(help, 'yeah --help');
-    assert.ok(help.stdout.startsWith('yeah — '), `yeah --help starts with the banner: ${help.stdout}`);
+    ok(help, 'bm --help');
+    assert.ok(help.stdout.startsWith('bm — '), `bm --help starts with the banner: ${help.stdout}`);
 
     const version = sh(bin, ['--version'], { env });
-    ok(version, 'yeah --version');
+    ok(version, 'bm --version');
     const pkgVersion = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as { version: string })
       .version;
-    assert.equal(version.stdout.trim(), `${pkgVersion} (${shortSha})`, 'yeah --version names the package and commit');
+    assert.equal(version.stdout.trim(), `${pkgVersion} (${shortSha})`, 'bm --version names the package and commit');
 
     const projectA = makeRepoProject(path.join(root, 'project-a'));
     const dry = sh(bin, ['init', '--project', projectA, '--dry-run'], { env });
-    ok(dry, 'yeah init --dry-run');
+    ok(dry, 'bm init --dry-run');
     assert.ok(dry.stdout.includes(`sha=${shortSha}`), `dry run names the installed commit: ${dry.stdout}`);
     assert.ok(!fs.existsSync(path.join(projectA, '.planning')), 'a dry run writes nothing');
 
     const init = sh(bin, ['init', '--project', projectA], { env });
-    ok(init, 'yeah init');
+    ok(init, 'bm init');
     assert.equal(readInitRecordFile(projectA).sha, headSha, 'the init record names the packed commit');
-    assert.match(init.stdout, /guidance: .*npm i -g https:\/\/github\.com\/dimbrici\/black-museum\/releases\/latest\/download\/yeah\.tgz/, 'the first init names the release tarball');
+    assert.match(init.stdout, /guidance: .*npm i -g https:\/\/github\.com\/dimbrici\/black-museum\/releases\/latest\/download\/bm\.tgz/, 'the first init names the release tarball');
     assert.ok(!dry.stdout.includes('is an installed copy of'), `default ref is not noisy: ${dry.stdout}`);
     assert.ok(!init.stdout.includes('is an installed copy of'), `default ref is not noisy: ${init.stdout}`);
 
     // A symbolic ref against the installed copy resolves to its one commit, and says so.
     const projectRef = makeRepoProject(path.join(root, 'project-ref'));
     const otherRef = sh(bin, ['init', '--project', projectRef, '--dry-run', '--ref', 'some-other-ref'], { env });
-    ok(otherRef, 'yeah init --dry-run --ref some-other-ref');
+    ok(otherRef, 'bm init --dry-run --ref some-other-ref');
     assert.ok(
       otherRef.stdout.includes('--ref some-other-ref resolves to that commit'),
       `a symbolic ref against an installed copy is named: ${otherRef.stdout}`,
@@ -229,7 +229,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     const projectB = makeRepoProject(path.join(root, 'project-b'));
     const checkout = spawnSync(
       process.execPath,
-      [path.join(copy, 'tools', 'yeah', 'cli.ts'), 'init', '--project', projectB, '--framework', copy],
+      [path.join(copy, 'tools', 'bm', 'cli.ts'), 'init', '--project', projectB, '--framework', copy],
       { cwd: copy, env, encoding: 'utf8' },
     );
     assert.equal(checkout.status, 0, `checkout init failed:\n${checkout.stdout}\n${checkout.stderr}`);
@@ -241,7 +241,7 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     treeB.delete('init-record.json');
     assert.ok(treeA.size > 0, 'the installed init wrote a payload');
     for (const rel of treeA.keys()) {
-      assert.ok(!rel.endsWith('.yeah-framework.json'), `the marker never becomes a payload path: ${rel}`);
+      assert.ok(!rel.endsWith('.bm-framework.json'), `the marker never becomes a payload path: ${rel}`);
     }
     assert.deepEqual(
       [...treeA.entries()],
@@ -259,14 +259,14 @@ test('pack: the tarball installs a real copy that runs with no checkout behind i
     fs.rmSync(tgz);
     fs.rmSync(copy, { recursive: true, force: true });
     const check = sh(bin, ['check', '--project', projectA], { env });
-    ok(check, 'yeah check after the tarball and working copy are removed');
+    ok(check, 'bm check after the tarball and working copy are removed');
     assert.match(check.stdout, /^check: pass /m, 'the installed copy works with the tarball and the working copy gone');
   } finally {
     cleanup(root);
   }
 });
 
-test('pack: installed yeah upgrade updates in place, is idempotent, and supports --to', {
+test('pack: installed bm upgrade updates in place, is idempotent, and supports --to', {
   skip: SKIP,
   timeout: 300_000,
 }, async () => {
@@ -282,8 +282,8 @@ test('pack: installed yeah upgrade updates in place, is idempotent, and supports
       return;
     }
     const prefix = '/dimbrici/black-museum/releases/download/';
-    if (reqUrl.startsWith(prefix) && reqUrl.endsWith('/yeah.tgz')) {
-      const tag = reqUrl.slice(prefix.length, -'/yeah.tgz'.length);
+    if (reqUrl.startsWith(prefix) && reqUrl.endsWith('/bm.tgz')) {
+      const tag = reqUrl.slice(prefix.length, -'/bm.tgz'.length);
       const body = assets.get(tag);
       if (body !== undefined) {
         res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': String(body.length) });
@@ -332,37 +332,37 @@ test('pack: installed yeah upgrade updates in place, is idempotent, and supports
     // Install v0.1.0 into a temporary global prefix.
     const prefix = path.join(root, 'prefix');
     ok(sh('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', v1.tgz], { env: PACK_ENV }), 'install 0.1.0');
-    const bin = path.join(prefix, 'bin', 'yeah');
+    const bin = path.join(prefix, 'bin', 'bm');
     const home = path.join(root, 'home');
     fs.mkdirSync(home, { recursive: true });
     const env = cliEnv(home);
 
     const before = await shAsync(bin, ['--version'], { env });
-    ok(before, 'yeah --version before upgrade');
+    ok(before, 'bm --version before upgrade');
     assert.equal(before.stdout.trim(), `0.1.0 (${v1.shortSha})`);
 
     // Dry run writes nothing.
     const dry = await shAsync(bin, ['upgrade', '--dry-run'], { env });
-    ok(dry, 'yeah upgrade --dry-run');
+    ok(dry, 'bm upgrade --dry-run');
     assert.match(dry.stdout, /dry-run: would upgrade 0\.1\.0 -> 0\.2\.0/);
     const stillV1 = await shAsync(bin, ['--version'], { env });
     assert.equal(stillV1.stdout.trim(), `0.1.0 (${v1.shortSha})`);
 
     // Real upgrade 0.1.0 -> 0.2.0.
     const upgraded = await shAsync(bin, ['upgrade'], { env });
-    ok(upgraded, 'yeah upgrade');
+    ok(upgraded, 'bm upgrade');
     assert.match(upgraded.stdout, new RegExp(`upgrade: upgrade complete 0\\.1\\.0 -> 0\\.2\\.0 \\(${v2.shortSha}\\)`));
     const after = await shAsync(bin, ['--version'], { env });
     assert.equal(after.stdout.trim(), `0.2.0 (${v2.shortSha})`);
 
     // Second run is an idempotent no-op.
     const repeat = await shAsync(bin, ['upgrade'], { env });
-    ok(repeat, 'yeah upgrade repeat');
+    ok(repeat, 'bm upgrade repeat');
     assert.match(repeat.stdout, /upgrade: already up to date \(0\.2\.0\)/);
 
     // Explicit --to downgrades cleanly to v0.1.0.
     const downgraded = await shAsync(bin, ['upgrade', '--to', '0.1.0'], { env });
-    ok(downgraded, 'yeah upgrade --to 0.1.0');
+    ok(downgraded, 'bm upgrade --to 0.1.0');
     assert.match(downgraded.stdout, new RegExp(`upgrade: downgrade complete 0\\.2\\.0 -> 0\\.1\\.0 \\(${v1.shortSha}\\)`));
     const back = await shAsync(bin, ['--version'], { env });
     assert.equal(back.stdout.trim(), `0.1.0 (${v1.shortSha})`);

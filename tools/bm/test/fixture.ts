@@ -1,4 +1,4 @@
-// Shared offline fixtures for the yeah installer tests.
+// Shared offline fixtures for the bm installer tests.
 //
 // Everything is local: a bare repository built from FIXTURE_TREE in a temporary
 // directory, a throw-away home, a throw-away consumer project, and a subprocess
@@ -12,7 +12,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
-export const CLI_PATH = path.join(REPO_ROOT, 'tools', 'yeah', 'cli.ts');
+export const CLI_PATH = path.join(REPO_ROOT, 'tools', 'bm', 'cli.ts');
 
 // The fixture repository mirrors the shape the owned-path table cares about:
 // roles plus the seed routing file, recursive skills (a skill with a nested
@@ -72,15 +72,15 @@ const GIT_ENV: Record<string, string> = {
   ...(process.env as Record<string, string>),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'yeah test',
-  GIT_AUTHOR_EMAIL: 'yeah-test@example.com',
-  GIT_COMMITTER_NAME: 'yeah test',
-  GIT_COMMITTER_EMAIL: 'yeah-test@example.com',
+  GIT_AUTHOR_NAME: 'bm test',
+  GIT_AUTHOR_EMAIL: 'bm-test@example.com',
+  GIT_COMMITTER_NAME: 'bm test',
+  GIT_COMMITTER_EMAIL: 'bm-test@example.com',
   GIT_TERMINAL_PROMPT: '0',
 };
 
 export function tempDir(label: string): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), `yeah-test-${label}-`));
+  return fs.mkdtempSync(path.join(os.tmpdir(), `bm-test-${label}-`));
 }
 
 export function cleanup(target: string): void {

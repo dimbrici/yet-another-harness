@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs a yeah tarball into a throwaway npm prefix and checks `yeah --version`.
+# Installs a bm tarball into a throwaway npm prefix and checks `bm --version`.
 #
 # Usage: .github/scripts/smoke-install.sh <tarball path or URL> <expected version> [attempts]
 #
@@ -24,7 +24,7 @@ pause_seconds=10
 for ((attempt = 1; attempt <= attempts; attempt++)); do
   prefix="$(mktemp -d)"
   if npm i -g --prefix "$prefix" --no-audit --no-fund "$source" >&2; then
-    out="$("$prefix/bin/yeah" --version 2>&1 || true)"
+    out="$("$prefix/bin/bm" --version 2>&1 || true)"
     if [[ "$out" == "$version ("* ]]; then
       echo "smoke test passed on attempt $attempt: $out"
       rm -rf "$prefix"

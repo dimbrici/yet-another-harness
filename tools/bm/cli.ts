@@ -1,10 +1,10 @@
-// yeah — install the machine-home payload from a git remote, and install, check
+// bm — install the machine-home payload from a git remote, and install, check
 // or preview the framework payload inside one consumer repository.
 //
-// Direct invocation works from a checkout (`node tools/yeah/cli.ts <verb>`). The
-// released form is the `@dimbrici/yeah` package tarball attached to each GitHub
-// Release (`npm i -g <release asset url>`), whose `yeah` bin is `tools/yeah/bin.ts`,
-// bundled to `dist/yeah.js`.
+// Direct invocation works from a checkout (`node tools/bm/cli.ts <verb>`). The
+// released form is the `@dimbrici/bm` package tarball attached to each GitHub
+// Release (`npm i -g <release asset url>`), whose `bm` bin is `tools/bm/bin.ts`,
+// bundled to `dist/bm.js`.
 //
 // Every machine-home run prints the resolved short sha, including runs that fail.
 // When the ref cannot be resolved at all, it prints `sha=unresolved` and says why.
@@ -35,7 +35,7 @@ import { materialize, resolveRef, shortShaOf } from './source.ts';
 import { parseTargetVersion, runUpgrade, type ReleaseVersion } from './upgrade.ts';
 import {
   EXIT_CODES,
-  YeahError,
+  BmError,
   exitCodeFor,
   isEntryPoint,
   removeTree,
@@ -43,7 +43,7 @@ import {
   type ErrorKind,
 } from './util.ts';
 
-export const PACKAGE_NAME = '@dimbrici/yeah';
+export const PACKAGE_NAME = '@dimbrici/bm';
 
 // Walks up from `start` to the nearest package.json naming this package. In a
 // checkout that is the repository root; when bundled, it is the package directory.
@@ -63,7 +63,7 @@ export function packageRoot(start: string = import.meta.dirname): string {
     if (parent === dir) break;
     dir = parent;
   }
-  throw new YeahError('internal', `cannot find the ${PACKAGE_NAME} package.json above ${start}`);
+  throw new BmError('internal', `cannot find the ${PACKAGE_NAME} package.json above ${start}`);
 }
 
 type PackageJson = { version?: string; repository?: string | { url?: string } };
@@ -73,14 +73,14 @@ function readPackageJson(root: string): PackageJson {
 }
 
 export function defaultFramework(env: NodeJS.ProcessEnv = process.env): string {
-  const fromEnv = env.YEAH_FRAMEWORK;
+  const fromEnv = env.BM_FRAMEWORK;
   if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
   return packageRoot();
 }
 
 // `install` and machine-home `check` reach a git remote; `init`, repo `check` and
 // `diff` work on one consumer repository from a local framework checkout;
-// `upgrade` updates a globally installed `@dimbrici/yeah` CLI in place.
+// `upgrade` updates a globally installed `@dimbrici/bm` CLI in place.
 type Verbs = 'install' | 'check' | 'init' | 'diff' | 'upgrade';
 
 type Options = {
@@ -105,18 +105,18 @@ type Options = {
 
 export function usage(): string[] {
   return [
-    'yeah — install and check the orch framework payload from a git remote',
+    'bm — install and check the orch framework payload from a git remote',
     '',
     'usage:',
-    '  yeah install --identity <recorded|current-ref> [options]',
-    '  yeah check   --identity <recorded|current-ref> [options]',
-    '  yeah init    [--project <dir>] [--framework <checkout>] [--ref <ref>]',
+    '  bm install --identity <recorded|current-ref> [options]',
+    '  bm check   --identity <recorded|current-ref> [options]',
+    '  bm init    [--project <dir>] [--framework <checkout>] [--ref <ref>]',
     '               [--dry-run] [--overwrite]',
-    '  yeah check   [--project <dir>] [--framework <checkout>]   repo mode',
-    '  yeah diff    [--project <dir>] [--framework <checkout>] [--ref <ref>]   repo mode',
-    '  yeah upgrade [--to <version>] [--dry-run] [--force]',
-    '  yeah --help',
-    '  yeah --version',
+    '  bm check   [--project <dir>] [--framework <checkout>]   repo mode',
+    '  bm diff    [--project <dir>] [--framework <checkout>] [--ref <ref>]   repo mode',
+    '  bm upgrade [--to <version>] [--dry-run] [--force]',
+    '  bm --help',
+    '  bm --version',
     '',
     'Without --identity, `check` inspects the consumer repository against its own',
     'init-record.json and needs no remote. With --identity it is machine-home mode.',
@@ -164,7 +164,7 @@ function isRepoMode(options: Options): boolean {
 function takeValue(args: string[], index: number, flag: string): string {
   const value = args[index + 1];
   if (value === undefined || value.startsWith('--')) {
-    throw new YeahError('usage', `${flag} needs a value`);
+    throw new BmError('usage', `${flag} needs a value`);
   }
   return value;
 }
@@ -212,14 +212,14 @@ function parseUpgradeArgs(args: string[]): Options {
         options.help = true;
         break;
       default:
-        throw new YeahError('usage', `unknown option ${JSON.stringify(arg)} for upgrade`);
+        throw new BmError('usage', `unknown option ${JSON.stringify(arg)} for upgrade`);
     }
   }
   return options;
 }
 
 export function parseArgs(argv: string[]): Options {
-  if (argv.length === 0) throw new YeahError('usage', 'no verb given');
+  if (argv.length === 0) throw new BmError('usage', 'no verb given');
   const first = argv[0];
   if (first === '--help' || first === '-h' || first === 'help' || first === '--version' || first === '-V') {
     // Help and version never read the framework, so they must not resolve it:
@@ -232,7 +232,7 @@ export function parseArgs(argv: string[]): Options {
   }
   if (first === 'upgrade') return parseUpgradeArgs(argv.slice(1));
   if (first !== 'install' && first !== 'check' && first !== 'init' && first !== 'diff') {
-    throw new YeahError(
+    throw new BmError(
       'usage',
       `unknown verb ${JSON.stringify(first)}; expected install, check, init, diff or upgrade`,
     );
@@ -272,7 +272,7 @@ export function parseArgs(argv: string[]): Options {
       case '--identity': {
         const value = takeValue(argv, i, arg);
         if (!CHECK_IDENTITIES.includes(value as CheckIdentity)) {
-          throw new YeahError(
+          throw new BmError(
             'usage',
             `unknown identity ${JSON.stringify(value)}; expected one of ${CHECK_IDENTITIES.join(', ')}`,
           );
@@ -296,7 +296,7 @@ export function parseArgs(argv: string[]): Options {
         options.help = true;
         break;
       default:
-        throw new YeahError('usage', `unknown option ${JSON.stringify(arg)}`);
+        throw new BmError('usage', `unknown option ${JSON.stringify(arg)}`);
     }
   }
 
@@ -304,7 +304,7 @@ export function parseArgs(argv: string[]): Options {
   if (isRepoMode(options)) {
     // Repo mode: one consumer repository, no remote, no machine home.
     if (options.remote !== '') {
-      throw new YeahError(
+      throw new BmError(
         'usage',
         `${options.verb} reads the local framework checkout given by --framework; --remote belongs to install and machine-home check`,
       );
@@ -314,14 +314,14 @@ export function parseArgs(argv: string[]): Options {
   // Repo-only flags on a machine-home verb are a usage error, never silently ignored.
   for (const flag of [options.dryRun ? '--dry-run' : '', options.overwrite ? '--overwrite' : '']) {
     if (flag !== '') {
-      throw new YeahError(
+      throw new BmError(
         'usage',
         `${flag} applies to repo verbs (init, diff, repo check); ${options.verb} has no preview and no overwrite`,
       );
     }
   }
   if (options.identity === null) {
-    throw new YeahError(
+    throw new BmError(
       'usage',
       '--identity is required: Gate 2 (recorded sha versus current ref) is open and this tool does not choose',
     );
@@ -329,7 +329,7 @@ export function parseArgs(argv: string[]): Options {
   if (options.remote === '') {
     const found = defaultRemote();
     if (found === null) {
-      throw new YeahError(
+      throw new BmError(
         'usage',
         `no --remote given and ${packageRoot()} has no origin remote or package.json repository to read the payload from`,
       );
@@ -365,7 +365,7 @@ export function defaultRemote(root: string = packageRoot()): { url: string; sour
   return url === '' ? null : { url, source: `repository of ${PACKAGE_NAME} ${root}` };
 }
 
-// `yeah --version`: the package version and the short sha of the framework it
+// `bm --version`: the package version and the short sha of the framework it
 // carries. Never throws; any failure falls back to `unknown`.
 export function versionString(): string {
   try {
@@ -395,7 +395,7 @@ function print(lines: string[]): void {
 
 function describeRepositories(options: Options): string[] {
   const origin = options.remoteOrigin === null ? '' : ` (${options.remoteOrigin})`;
-  return [`yeah ${options.verb} identity=${options.identity}`, `remote=${options.remote}${origin}`, `ref=${options.ref}`];
+  return [`bm ${options.verb} identity=${options.identity}`, `remote=${options.remote}${origin}`, `ref=${options.ref}`];
 }
 
 function repoContext(options: Options): RepoContext {
@@ -411,7 +411,7 @@ function repoContext(options: Options): RepoContext {
 }
 
 function reportError(error: unknown): ErrorKind {
-  const kind: ErrorKind = error instanceof YeahError ? error.kind : 'internal';
+  const kind: ErrorKind = error instanceof BmError ? error.kind : 'internal';
   const message = error instanceof Error ? error.message : String(error);
   print([`error (${kind}): ${message}`]);
   return kind;
@@ -448,7 +448,7 @@ async function runUpgradeVerb(options: Options): Promise<number> {
 }
 
 function stagingDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'yeah-stage-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'bm-stage-'));
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -456,11 +456,11 @@ export async function main(argv: string[]): Promise<number> {
   try {
     options = parseArgs(argv);
   } catch (error) {
-    if (error instanceof YeahError) {
-      print([`yeah: ${error.message}`, 'sha=unresolved', '', ...usage()]);
+    if (error instanceof BmError) {
+      print([`bm: ${error.message}`, 'sha=unresolved', '', ...usage()]);
       return exitCodeFor(error.kind);
     }
-    print([`yeah: ${error instanceof Error ? error.message : String(error)}`, 'sha=unresolved']);
+    print([`bm: ${error instanceof Error ? error.message : String(error)}`, 'sha=unresolved']);
     return EXIT_CODES.internal;
   }
 
@@ -496,7 +496,7 @@ export async function main(argv: string[]): Promise<number> {
     resolved = resolveRef(options.remote, options.ref);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const kind = error instanceof YeahError ? error.kind : 'internal';
+    const kind = error instanceof BmError ? error.kind : 'internal';
     print([...describeRepositories(options), 'sha=unresolved', `error (${kind}): ${message}`]);
     return exitCodeFor(kind);
   }

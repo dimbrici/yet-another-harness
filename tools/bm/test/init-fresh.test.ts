@@ -68,7 +68,7 @@ test('init: a fresh consumer repo gets exactly the owned set, the seed, and the 
     const record = readInitRecordFile(project);
     assert.deepEqual(Object.keys(record).sort(), [...RECORD_FIELDS].sort());
     assert.equal(record.schemaVersion, 1);
-    assert.equal(record.tableVersion, 'yeah-owned-table/v1');
+    assert.equal(record.tableVersion, 'bm-owned-table/v1');
     assert.equal(record.sha, framework.sha());
     assert.equal(record.shortSha, framework.sha().slice(0, 12));
     assert.match(String(record.initiatedAt), /^\d{4}-\d{2}-\d{2}T/);

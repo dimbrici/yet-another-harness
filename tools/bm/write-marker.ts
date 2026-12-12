@@ -1,4 +1,4 @@
-// Writes `.yeah-framework.json` at the package root for `npm pack`
+// Writes `.bm-framework.json` at the package root for `npm pack`
 // (`prepack`), naming the commit the package is built from, so an installed package
 // resolves the same shas a checkout does. `--remove` (`postpack`) deletes it again,
 // so a checkout never looks like an installed root afterwards: repo.ts treats a
