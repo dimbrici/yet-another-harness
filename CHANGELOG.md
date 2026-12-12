@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.0](https://github.com/dimbrici/black-museum/compare/v0.2.0...v0.3.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename the harness to black-museum and the yeah CLI to bm ([#62](https://github.com/dimbrici/black-museum/issues/62))
+
+### Features
+
+* **pi-extensions:** add ledger_update, the Orchestrator's only ledger writer ([#26](https://github.com/dimbrici/black-museum/issues/26)) ([378a198](https://github.com/dimbrici/black-museum/commit/378a1988eb6e8fade535d4b40b2d433f677a0901))
+* **pi-extensions:** let a ledger correction name the section it supersedes ([#59](https://github.com/dimbrici/black-museum/issues/59)) ([5df19dd](https://github.com/dimbrici/black-museum/commit/5df19dd949c04e88abeeab97433cf2e0eea9da0d))
+* rename the harness to black-museum and the yeah CLI to bm ([#62](https://github.com/dimbrici/black-museum/issues/62)) ([5a96741](https://github.com/dimbrici/black-museum/commit/5a967415618c6185a3d68d76e377f1165dd3433d))
+
+
+### Bug Fixes
+
+* **orch:** a failed herdr agent list kills no relays in orch_sweep ([#54](https://github.com/dimbrici/black-museum/issues/54)) ([77f95d1](https://github.com/dimbrici/black-museum/commit/77f95d110f9b371980e4cf1378d3fea2010557d3))
+* **relay:** treat a herdr timeout as unknown, not gone; four more gaps ([#31](https://github.com/dimbrici/black-museum/issues/31)) ([2b7571a](https://github.com/dimbrici/black-museum/commit/2b7571afd850a5a69a8c1f524ca048b311f7427c))
+
 ## [0.2.0](https://github.com/dimbrici/yet-another-harness/compare/v0.1.0...v0.2.0) (2026-12-11)
 
 
