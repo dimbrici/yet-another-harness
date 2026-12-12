@@ -223,14 +223,15 @@ describe("meterFile", () => {
     root = mkdtempSync(join(tmpdir(), "meter-file-test-"));
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
-  const plain = { env: {}, home: "/home/u" };
+  const home = join(tmpdir(), "meter-home");
+  const plain = { env: {}, home };
 
   test("in a project with .planning/ it is .planning/meter/<name>.jsonl", () => {
     mkdirSync(join(root, ".planning"));
     assert.equal(meterFile(root, "worker-1", plain), join(root, ".planning", "meter", "worker-1.jsonl"));
   });
   test("anywhere else it goes under ~/.pi/agent/meter, so a plain pi project gets no new folder", () => {
-    assert.equal(meterFile(root, "worker-1", plain), join("/home/u", ".pi", "agent", "meter", "worker-1.jsonl"));
+    assert.equal(meterFile(root, "worker-1", plain), join(home, ".pi", "agent", "meter", "worker-1.jsonl"));
   });
   test("PI_METER_DIR wins over both", () => {
     mkdirSync(join(root, ".planning"));
